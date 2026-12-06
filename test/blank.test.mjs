@@ -70,6 +70,7 @@ test("unblank: a blank window nothing covers is rebuilt from screen pixels", asy
 	const img = decodePng(r.frame.data);
 	assert.equal(img.width, 20);
 	assert.deepEqual([...img.rgba.subarray(0, 4)], [255, 0, 0, 255]);
+	assert.deepEqual(r.pixels, img);
 });
 
 test("unblank: a covered window keeps its frame and names what covers it", async () => {

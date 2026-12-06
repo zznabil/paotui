@@ -41,14 +41,14 @@ function bounds(before, after) {
 	return rect.width * rect.height > width * height * MAX_CROP_FRACTION ? { full: true } : { rect };
 }
 
-/** Compare two full PNGs in the same input coordinate frame. */
-export function screenshotDelta(before, after, width, height) {
+/** Compare two full PNGs in the same input coordinate frame, reusing decoded after pixels if available. */
+export function screenshotDelta(before, after, width, height, afterPixels) {
 	let a, b;
 	try {
 		a = decodePng(before);
 		if (a?.width !== width || a.height !== height) return { unreadable: true };
 		if (Buffer.compare(before, after) === 0) return {};
-		b = decodePng(after);
+		b = afterPixels ?? decodePng(after);
 	} catch {
 		return { unreadable: true };
 	}
