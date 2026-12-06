@@ -1,6 +1,6 @@
 {
   "name": "paotui",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "private": true,
   "description": "Windows 11 desktop computer use for agent hosts, backed by the oh-my-pi desktop addon",
   "type": "module",
