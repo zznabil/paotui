@@ -1155,7 +1155,7 @@ export async function unblank(openProbe, target, frame) {
 		img = decodePng(frame.data);
 	} catch {} // A corrupt PNG can throw during decompression.
 	if (!img) return uncertain("The window image could not be decoded to check for a blank capture.");
-	if (!isUniform(img)) return usable;
+	if (!isUniform(img)) return { ...usable, pixels: img };
 	const hint = "blank: window capture returned one flat colour, which GPU-drawn windows (Electron, Chromium) often do";
 	const keep = reason => uncertain(`${hint}. ${reason}`);
 	try {
@@ -1230,6 +1230,7 @@ export async function unblank(openProbe, target, frame) {
 		return {
 			frame: { ...frame, data: encodePng(out) },
 			usability: "usable",
+			pixels: out,
 			note: `${hint}, so this image uses screen pixels from display ${d.id} at the window's bounds. Anything drawn over the window during the read would show. Input coordinates are still this window's frame.`,
 		};
 	} catch (error) {
@@ -1363,14 +1364,14 @@ async function changesScreenshot(session, ctx, args) {
 	// A full capture updates the native input frame of its session. Compare on the
 	// probe, and only refresh the main frame when returning a full image.
 	const probe = await getProbe(ctx);
-	const { frame, usability, note } = await unblank(() => probe, target, await probe.capture(target, options));
+	const { frame, usability, note, pixels } = await unblank(() => probe, target, await probe.capture(target, options));
 	if (frame.screenLocked || frame.covered)
 		return full("The comparison frame is locked or covered. Returning a full screenshot.");
 	if (usability === "blank-uncertain")
 		return full("The comparison frame was blank-uncertain. Returning a full screenshot.");
 	if (baseline.geometry !== screenshotGeometry(frame) || baseline.geometry !== state.frame?.geometry)
 		return full("The target size, scale, or display layout changed. Returning a full screenshot.");
-	const delta = screenshotDelta(baseline.data, frame.data, frame.coordinateWidth, frame.coordinateHeight);
+	const delta = screenshotDelta(baseline.data, frame.data, frame.coordinateWidth, frame.coordinateHeight, pixels);
 	if (delta.unreadable) return full("A frame could not be compared. Returning a full screenshot.");
 	if (delta.full) return full("The changed region covers most of the frame. Returning a full screenshot.");
 	const input = `input coordinate frame ${frame.coordinateWidth}x${frame.coordinateHeight}`;

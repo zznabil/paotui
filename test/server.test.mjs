@@ -1,6 +1,8 @@
 // Server-layer behaviour against a stand-in addon: no native code, no desktop.
 import assert from "node:assert/strict";
+import { syncBuiltinESMExports } from "node:module";
 import { beforeEach, test } from "node:test";
+import zlib from "node:zlib";
 import { decodePng, encodePng } from "../server/blank.mjs";
 import { tidyNativeError } from "../server/mcp.mjs";
 import { win32Values } from "../server/win32-value.mjs";
@@ -1872,6 +1874,30 @@ test("#23 a small RGBA change returns a padded crop relative to the same full fr
 		assert.equal(png.rgba[(4 * 9 + 4) * 4 + 3], 150);
 	}
 	assert.equal(called("capture").length, 3);
+});
+
+test("a changed window screenshot inflates the baseline and comparison once each", async () => {
+	let paint;
+	impl.capture = async target => deltaFrame(target, { paint });
+	await start("screenshot", { target: "7" });
+	paint = (rgba, width) => { rgba[(20 * width + 33) * 4 + 3] = 150; };
+
+	const inflate = zlib.inflateSync;
+	let inflations = 0;
+	zlib.inflateSync = (...args) => {
+		inflations++;
+		return inflate(...args);
+	};
+	syncBuiltinESMExports();
+	let delta;
+	try {
+		delta = await start("screenshot", { target: "7", changes: true });
+	} finally {
+		zlib.inflateSync = inflate;
+		syncBuiltinESMExports();
+	}
+	assert.match(textOf(delta), /^changes 7 /);
+	assert.equal(inflations, 2);
 });
 
 test("#23 a large change returns a full frame and replaces the baseline", async () => {

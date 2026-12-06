@@ -4,6 +4,13 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-07
+
+### Changed
+
+- Reuse already decoded window pixels for screenshot changes instead of decoding the comparison image twice. Keep the existing window identity, fallback and crop behaviour.
+
+
 ## [0.12.0] - 2026-12-05
 
 ### Changed
