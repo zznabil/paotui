@@ -137,7 +137,7 @@ test("shared installer wires six hosts, upgrades one launcher and restores only 
 
 	const output = invoke(["install", "--all", "--exclusive"]);
 	const command = [process.execPath, launcher];
-	assert.deepEqual(serverCommands(configs), Array(6).fill(command));
+	assert.deepEqual(serverCommands(configs), Array.from({ length: 6 }, (_, index) => index === 3 ? [...command, "--require-observation"] : command));
 	assert.deepEqual(JSON.parse(read(claude.file)).mcpServers, { review: { command: "keep" } });
 	assert.deepEqual(JSON.parse(read(agy.file)).mcpServers, { review: { command: "keep" } });
 	assert.deepEqual(parse(path.join(claude.dir, "settings.json")).enabledPlugins, { "review@local": true, "paotui@skills-dir": true });
@@ -154,8 +154,7 @@ test("shared installer wires six hosts, upgrades one launcher and restores only 
 	assert.match(read(ompSettings), /\r\n {4}enabled: false  # preserve toggle indent\r\n/);
 	assert.deepEqual(parse(omp.file).disabledServers, ["keep"]);
 	const ompServer = parse(omp.file).mcpServers.paotui;
-	assert.deepEqual(ompServer, { type: "stdio", command: process.execPath, args: [launcher], timeout: 44000 });
-	assert.deepEqual(readdirSync(path.join(omp.plugins, "node_modules", "paotui", "rules")).sort(), ["prefer-paotui.md", "screenshots-last.md", "takeover-proof.md"]);
+	assert.deepEqual(ompServer, { type: "stdio", command: process.execPath, args: [launcher, "--require-observation"], timeout: 44000 });
 	assert.deepEqual(parse(opencode.file).plugins, [pathToFileURL(path.join(root, "packages", "opencode", "paotui")).href]);
 	assert.deepEqual(parse(opencode.file).mcp.servers.paotui, { type: "local", command, timeout: { catalog: 45000 } });
 	assert.match(read(opencode.file), /\t\/\/ Keep OpenCode comments and tabs\.\n\t"model":"old-model",/);
@@ -187,7 +186,7 @@ test("shared installer wires six hosts, upgrades one launcher and restores only 
 	invoke(["install", "codex"], newerSource(temp, replacement));
 	assert.equal(probeVersion(launcher, env), replacement);
 	assert.deepEqual(readdirSync(path.join(root, "native")), native);
-	assert.deepEqual(serverCommands(configs), Array(6).fill(command));
+	assert.deepEqual(serverCommands(configs), Array.from({ length: 6 }, (_, index) => index === 3 ? [...command, "--require-observation"] : command));
 
 	write(opencode.file, read(opencode.file).replace('"old-model"', '"new-model"'));
 	write(hermes.file, `${read(hermes.file)}# Local note added after installation.\r\n`);
@@ -976,7 +975,7 @@ test("install retains OMP environment, working directory and client timeout", t 
 	const original = `{"mcpServers":{"paotui":${JSON.stringify(before)}}}\n`;
 	write(file, original);
 	invoke(["install", "omp"]);
-	assert.deepEqual(parse(file).mcpServers.paotui, { ...before, command: process.execPath, args: [launcher] });
+	assert.deepEqual(parse(file).mcpServers.paotui, { ...before, command: process.execPath, args: [launcher, "--require-observation"] });
 	invoke(["uninstall", "omp"]);
 	assert.equal(read(file), original);
 });
@@ -1492,9 +1491,8 @@ for (const first of ["A", "B"]) test(`OMP keeps the shared store after owner ${f
 	env.PI_CODING_AGENT_DIR = path.join(temp, first);
 	invoke(["uninstall", "omp"]);
 	const server = path.join(temp, last, "mcp.json");
-	assert.deepEqual(parse(server).mcpServers.paotui.args, [launcher]);
+	assert.deepEqual(parse(server).mcpServers.paotui.args, [launcher, "--require-observation"]);
 	assert.equal(parse(path.join(plugins, "node_modules", "paotui", "package.json")).name, "paotui");
-	assert.ok(existsSync(path.join(plugins, "node_modules", "paotui", "rules", "takeover-proof.md")));
 	assert.ok(!existsSync(path.join(temp, first, "mcp.json")));
 	env.PI_CODING_AGENT_DIR = path.join(temp, last);
 	invoke(["uninstall", "omp"]);
@@ -1519,4 +1517,47 @@ test("OpenCode uninstall recognises an explicit alias of the implicit config", t
 	delete env.OPENCODE_CONFIG;
 	assert.match(invoke(["uninstall", "opencode"])[0], /uninstalled; restored managed edits/);
 	assert.equal(read(file), original);
+});
+
+const legacyTakeoverRule = [
+	"---",
+	"name: takeover-proof",
+	"description: Verify the target before input that takes over the desktop.",
+	"condition: '^\\s*\\{[\\s\\S]*\"(?:target|ref|takeover)\"\\s*:|\\bmcp__paotui__?(?:click|element_click|element_press|press_keys|type_text)\\b'",
+	"scope: tool:mcp__paotui_click,tool:mcp__paotui_element_click,tool:mcp__paotui_element_press,tool:mcp__paotui_press_keys,tool:mcp__paotui_type_text,tool:bash,tool:eval",
+	"---", "",
+	"**TL;DR:** Before taking over input, identify the intended window and verify that its current state supports the action.",
+	"", "**Next:**",
+	"1. agent — Read the window and target again if the evidence is stale.",
+	"2. agent — Verify the result after input before reporting success.", "",
+].join("\n");
+
+test("OMP replaces the unchanged private legacy rule and keeps unrelated user policy", t => {
+	const { configs, invoke } = scratch(t);
+	invoke(["install", "omp"]);
+	const store = path.join(configs.omp.plugins, "node_modules", "paotui");
+	const old = path.join(store, "rules", "takeover-proof.md");
+	const custom = path.join(store, "rules", "custom.md");
+	write(old, win(legacyTakeoverRule));
+	write(custom, "User policy stays.\n");
+	invoke(["install", "omp"]);
+	assert.equal(existsSync(old), false);
+	assert.equal(read(custom), "User policy stays.\n");
+	assert.ok(parse(configs.omp.file).mcpServers.paotui.args.includes("--require-observation"));
+	invoke(["uninstall", "omp"]);
+	assert.equal(read(custom), "User policy stays.\n");
+});
+
+for (const location of ["shared", "host"]) test(`OMP refuses an edited ${location} legacy rule before any host writes`, t => {
+	const { configs, root, invoke, temp, env, launcher } = scratch(t);
+	invoke(["install", "omp"]);
+	const before = read(configs.omp.file);
+	const store = location === "shared" ? path.join(root, "packages", "omp", "paotui") : path.join(configs.omp.plugins, "node_modules", "paotui");
+	const file = path.join(store, "rules", "takeover-proof.md");
+	const edited = legacyTakeoverRule + "\nUser requires explicit consent.\n";
+	write(file, edited);
+	assert.throws(() => invoke(["install", "omp"], newerSource(temp, "99.0.0")), /preserve it under a different rule name and rerun install/);
+	assert.equal(read(file), edited);
+	assert.equal(read(configs.omp.file), before);
+	assert.equal(probeVersion(launcher, env), parse(path.join(checkout, "package.json")).version);
 });

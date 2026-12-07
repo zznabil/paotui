@@ -4,6 +4,16 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-08
+
+### Fixed
+
+- OMP checks actual Paotui tool execution rather than matching input-tool names inside help requests or inert examples.
+- Managed OMP input requires a server-owned observation of the exact target, checked again before native delivery. Changed or unavailable evidence refuses input.
+- The upgrade replaces an unchanged managed takeover reminder with blocking verification. Edited or user-owned rules stop migration before host changes.
+- Required approvals, physical Escape, takeover preferences, Windows permissions and locked-screen protections remain in force. This is a verification correction, not YOLO mode.
+
+
 ## [0.12.3] - 2026-12-07
 
 ### Changed

@@ -11,6 +11,8 @@ import { captureCaps, estimateImageTokens, imageCostLine } from "./image-cost.mj
 import { screenshotDelta } from "./delta.mjs";
 import { layoutAxFrames, renderAxFrame } from "./ax-frames.mjs";
 import { win32Values } from "./win32-value.mjs";
+import { OBSERVATION_PROTOCOL, observationRequired, observedActions, pointerActions, requiresObservation,
+	Observations, guardSession, sessionIdentity, observationDigest, observationFailure } from "./verification.mjs";
 
 const TAKEOVER = SETTINGS.takeover;
 const MAX_W = SETTINGS.max_width;
@@ -67,6 +69,8 @@ let escapeSeen;
 let queue = Promise.resolve();
 /** Calls queued or running, by request id, so a client cancel reaches the right one. */
 const calls = new Map();
+const observations = new Observations();
+onMainDropped(() => observations.clear());
 /** Grace for a cancelled call to settle before its session is abandoned. */
 const CANCEL_GRACE_MS = 1000;
 
@@ -86,7 +90,21 @@ async function getSession(ctx) {
 	const s = await openSession("main", ctx.budget);
 	// A replacement worker can start a new counter. Keep unreported stops on the current worker.
 	escapeSeen = Math.min(escapeSeen ?? s.escapeStops, s.escapeStops);
-	return s;
+	if (!observationRequired) return s;
+	if (ctx.nativeSession !== s) {
+		ctx.nativeSession = s;
+		ctx.guardedSession = guardSession(s, async () => {
+			checkInputReady(ctx, s);
+			if (!requiresObservation(ctx.name, ctx.actionArgs ?? {})) return;
+			if (!ctx.observationChecked) {
+				if (!ctx.checkObservation) throw observationFailure("the action has no server-owned observation");
+				await ctx.checkObservation();
+				checkInputReady(ctx, s);
+				ctx.observationChecked = true;
+			}
+		});
+	}
+	return ctx.guardedSession;
 }
 
 /** The session for stateless reads. */
@@ -307,7 +325,7 @@ function wpfClickPoint(s, args, node, window) {
 	if (args.ref !== undefined)
 		return node?.width > 0 && node?.height > 0 ? { x: node.x + node.width / 2, y: node.y + node.height / 2 } : undefined;
 	if (args.frame === "window") return { x: window.x + args.x, y: window.y + args.y };
-	const frame = inputFrames.get(s)?.get(args.target)?.frame;
+	const frame = inputFrames.get(sessionIdentity(s))?.get(args.target)?.frame;
 	if (frame && frame.windowWidth === window.width && frame.windowHeight === window.height) {
 		return {
 			x: window.x + args.x * window.width / frame.coordinateWidth,
@@ -1290,6 +1308,7 @@ function screenshotGeometry(frame) {
 }
 
 function inputFrameState(session, target) {
+	session = sessionIdentity(session);
 	let frames = inputFrames.get(session);
 	if (!frames) inputFrames.set(session, frames = new Map());
 	let state = frames.get(target);
@@ -1311,6 +1330,7 @@ function rememberInputFrame(state, frame, options, window) {
 }
 
 function rememberScreenshot(session, frame, options, id, geometry) {
+	session = sessionIdentity(session);
 	let entries = screenshotBaselines.get(session);
 	if (!entries) screenshotBaselines.set(session, entries = new Map());
 	entries.delete(frame.target);
@@ -1343,6 +1363,7 @@ async function fullScreenshot(session, ctx, target, options, { reason, axOptions
 	const status = blank ? " (blank-uncertain)" : captionStatus(frame);
 	const supersedes = status ? undefined : state.lastUsableId;
 	if (!status) state.lastUsableId = id;
+	if (observationRequired && !status) ctx.pixelObservation = { target, options, frame, kind: "pixels" };
 	// Keep tracking the native input geometry, but do not replace the last usable pixels.
 	if (!blank) {
 		inputFrame.id = id;
@@ -1356,7 +1377,7 @@ async function fullScreenshot(session, ctx, target, options, { reason, axOptions
 
 async function changesScreenshot(session, ctx, args) {
 	const { target } = args;
-	const baseline = screenshotBaselines.get(session)?.get(target);
+	const baseline = screenshotBaselines.get(sessionIdentity(session))?.get(target);
 	const state = inputFrameState(session, target);
 	const options = caps(args, baseline?.options ?? state.frame?.options ?? state.requestedCaps);
 	const full = reason => fullScreenshot(session, ctx, target, options, { reason });
@@ -1375,6 +1396,7 @@ async function changesScreenshot(session, ctx, args) {
 	const delta = screenshotDelta(baseline.data, frame.data, frame.coordinateWidth, frame.coordinateHeight, pixels);
 	if (delta.unreadable) return full("A frame could not be compared. Returning a full screenshot.");
 	if (delta.full) return full("The changed region covers most of the frame. Returning a full screenshot.");
+	if (observationRequired) ctx.pixelObservation = { target, options, frame, kind: "pixels" };
 	const input = `input coordinate frame ${frame.coordinateWidth}x${frame.coordinateHeight}`;
 	const summary = delta.rect
 		? `changes ${target} ${JSON.stringify(delta.rect)}; ${input}\nAdd the crop's x,y to points in the image for input.`
@@ -1522,13 +1544,120 @@ const AX_PROPS = {
 	all: bool("Include nodes normally pruned as uninteresting."),
 };
 
+
+const observationReads = new Set(["ax_tree", "ax_find", "ax_element", "ax_element_at", "ax_focused", "list_applications", "screenshot", "observe", "menu_items"]);
+const evidenceRefs = content => [...new Set([...String(content[0]?.text ?? "").matchAll(/"ref"\s*:\s*"(e\d+)"|\[ref=(e\d+)\]/g)].map(match => match[1] ?? match[2]))];
+const evidenceNodes = content => {
+	let value;
+	try { value = JSON.parse(content[0]?.text ?? "null"); } catch { return []; }
+	const nodes = Array.isArray(value) ? value : value?.node ? [value.node, ...(value.children ?? []), value.parent] : [value];
+	return nodes.filter(node => node?.ref);
+};
+const observedWindow = window => window && [String(window.id), window.pid, window.x, window.y, window.width, window.height, window.title];
+
+/** The receipt describes the result actually delivered, not a later hidden inspection. */
+async function rememberObservation(entry, args, ctx, content) {
+	if (!observationReads.has(ctx.name) || /(?:^|\n)covered:|"covered"\s*:\s*true/.test(content[0]?.text ?? "")) return;
+	if (ctx.name === "list_applications") {
+		const apps = JSON.parse(content[0].text);
+		const names = new Set();
+		for (const app of apps) for (const key of ["id", "name", "path"]) if (typeof app[key] === "string") names.add(app[key]);
+		const expected = observationDigest(content[0].text);
+		return observations.remember({ kind: "applications", applications: [...names], verify: async (name, action, active) => {
+			const current = await entry.run(args, active);
+			if (observationDigest(current[0].text) !== expected) throw observationFailure("the inspected applications changed");
+		} });
+	}
+	const s = await getSession(ctx);
+	const raw = sessionIdentity(s);
+	const probe = await getProbe(ctx);
+	const windows = await snapshotWindows(probe);
+	if (s.screenState?.screenLocked || probe.screenState?.screenLocked) return;
+	const nodes = evidenceNodes(content);
+	let target = ctx.pixelObservation?.target ?? args.target ?? args.id ?? refTargets.get(args.ref);
+	if ((!target || target === "desktop") && !ctx.pixelObservation && nodes[0]) {
+		const owner = await owningAxWindow(s, nodes[0], await s.axAttributes(nodes[0].ref), windows, { verifyPid: true });
+		target = owner?.id;
+	}
+	if (!target) return;
+	target = String(target);
+	const screen = isScreen(target);
+	const owner = windows?.find(window => String(window.id) === target);
+	if (!screen && !owner) return;
+	const identity = observationDigest(screen ? windows.map(observedWindow) : observedWindow(owner));
+	const refs = evidenceRefs(content);
+	noteRefs(target, refs);
+	const focused = await s.axFocused();
+	const focusFingerprint = observationDigest(focused);
+	let focusTarget = focused?.ref && refTargets.get(focused.ref);
+	if (focused?.ref && !focusTarget)
+		focusTarget = (await owningAxWindow(s, focused, await s.axAttributes(focused.ref), windows, { verifyPid: true }))?.id;
+	const pixel = ctx.pixelObservation;
+	if ((ctx.name === "screenshot" || ctx.name === "observe") && !pixel) return;
+	const frameId = inputFrameState(s, target).frame?.id;
+	const pixelFingerprint = pixel && observationDigest(pixel.frame.data);
+	const geometry = pixel && screenshotGeometry(pixel.frame);
+	let expected = observationDigest(content[0]?.text ?? "");
+	let read = async active => (await entry.run(args, active))[0]?.text ?? "";
+	if (ctx.name === "menu_items") {
+		const tree = await s.axSnapshot(target, {});
+		if (tree.covered) return;
+		content.push(treeContent(tree));
+		expected = observationDigest(tree.text ?? "");
+		read = async () => (await s.axSnapshot(target, {})).text ?? "";
+	}
+	content.push(json({ observedFocus: focused }));
+	return observations.remember({ target, refs, kind: pixel ? "pixels" : "ax", frame: frameId, verify: async (name, action, active) => {
+		if (raw !== peekSession("main")) throw observationFailure("the native session changed");
+		const currentWindows = await snapshotWindows(probe);
+		if (probe.screenState?.screenLocked || s.screenState?.screenLocked) throw observationFailure("the Windows session is locked or unavailable");
+		const currentOwner = currentWindows?.find(window => String(window.id) === target);
+		if (identity !== observationDigest(screen ? currentWindows.map(observedWindow) : observedWindow(currentOwner)))
+			throw observationFailure("the target window identity or geometry changed");
+		if (pixel) {
+			const capture = pixel.region ? await probe.captureRegion(target, pixel.region, pixel.options) : await probe.capture(target, pixel.options);
+			if (capture.covered || capture.screenLocked || screenshotGeometry(capture) !== geometry || observationDigest(capture.data) !== pixelFingerprint)
+				throw observationFailure("the inspected pixels changed or cannot be verified");
+			if (frameId !== inputFrameState(s, target).frame?.id) throw observationFailure("the input coordinate frame changed");
+			if (pointerActions.has(name) && !frameId) throw observationFailure("the inspected region has no full input coordinate frame");
+			if (pixel.region && pointerActions.has(name)) {
+				const frame = inputFrameState(s, target).frame;
+				for (const point of action.path ?? [action]) {
+					const x = action.frame === "window" ? point.x * frame.coordinateWidth / currentOwner.width : point.x;
+					const y = action.frame === "window" ? point.y * frame.coordinateHeight / currentOwner.height : point.y;
+					if (x < pixel.region.x || y < pixel.region.y || x >= pixel.region.x + pixel.region.width || y >= pixel.region.y + pixel.region.height)
+						throw observationFailure("the input point lies outside the inspected screenshot region");
+				}
+			}
+		} else if (observationDigest(await read(active)) !== expected) {
+			throw observationFailure("the inspected accessibility state changed");
+		}
+		if (["type_text", "press_keys", "hold_keys"].includes(name) && !screen && String(focusTarget) !== target)
+			throw new Error("ObservationRequired: the inspected window has no verified focused control; no input was sent. Inspect the intended field with ax_find, then use element_type or element_press_keys by its ref.");
+		if (["type_text", "press_keys", "hold_keys"].includes(name) && observationDigest(await s.axFocused()) !== focusFingerprint)
+			throw observationFailure("keyboard focus changed after inspection");
+		if (pointerActions.has(name) && !pixel) {
+			if (screen || !currentOwner) throw observationFailure("screen coordinate input requires an inspected screenshot frame");
+			if (action.frame !== "window") throw observationFailure("coordinate input has no inspected screenshot frame");
+			const points = action.path ?? [action];
+			for (const point of points) {
+				const x = currentOwner.x + point.x, y = currentOwner.y + point.y;
+				const hit = await s.axElementAt(target, x, y);
+				if (!nodes.some(node => node.ref === hit?.ref && x >= node.x && y >= node.y &&
+					x < node.x + node.width && y < node.y + node.height))
+					throw observationFailure("the input point is not an inspected control");
+			}
+		}
+	} });
+}
 // ---------- catalogue ----------
 const TOOLS = [
 	// ----- inspection (read-only) -----
 	tool("capabilities", "Computer capabilities", "Backend, permissions, display count, lock state, takeover setting, and running server and tool schema versions.", obj({}), RO, async (a, ctx) => {
 		const s = await getProbe(ctx);
 		const stops = (peekSession("main") ?? s).escapeStops;
-		return [json({ ...s.capabilities, screenState: s.screenState, serverVersion: VERSION, toolSchemaVersion: TOOL_SCHEMA_VERSION, takeoverSetting: TAKEOVER, escapeStops: stops, host: HOST, dataDir: dataDir(), settings: SETTINGS, settingSources: SETTING_SOURCES, settingsFile: SETTINGS_FILE, platform: `win32-${process.arch}` })];
+		return [json({ ...s.capabilities, screenState: s.screenState, serverVersion: VERSION, toolSchemaVersion: TOOL_SCHEMA_VERSION, takeoverSetting: TAKEOVER, escapeStops: stops, host: HOST, dataDir: dataDir(), settings: SETTINGS, settingSources: SETTING_SOURCES, settingsFile: SETTINGS_FILE, platform: `win32-${process.arch}`,
+			observationVerification: { protocol: OBSERVATION_PROTOCOL, required: observationRequired } })];
 	}),
 	tool("list_displays", "List displays", "Monitors with global logical geometry and pixel size.", obj({}), RO, async (a, ctx) => [json(await (await getProbe(ctx)).listDisplays())]),
 	tool(
@@ -1598,6 +1727,8 @@ const TOOLS = [
 				const title = await captionTitle(ctx, a.target);
 				const caption = frameCaption(a.target, title, frame.width, frame.height,
 					`zoom ${captionRegion(frame.region ?? a.region)}${captionStatus(frame)}`, { base: state.frame?.id });
+				if (observationRequired && !frame.covered && !frame.screenLocked)
+					ctx.pixelObservation = { target: a.target, options, frame, region: a.region, kind: "pixels" };
 				return imageContent(frame, "zoom", undefined, caption);
 			}
 			if (a.changes) return changesScreenshot(s, ctx, a);
@@ -2154,6 +2285,9 @@ function validate(schema, args, quiet = false) {
 	return true;
 }
 
+if (observationRequired) for (const entry of TOOLS) if (observedActions.has(entry.def.name))
+	entry.def.inputSchema.properties.observation = { ...str("Server-owned observation identifier supplied by the OMP verification extension."), "x-paotui-observation": OBSERVATION_PROTOCOL };
+
 export const toolDefs = TOOLS.map(t => t.def);
 // Identifies the tool catalogue even across builds with the same package version.
 const TOOL_SCHEMA_VERSION = createHash("sha256").update(JSON.stringify(toolDefs)).digest("hex").slice(0, 16);
@@ -2201,6 +2335,7 @@ async function execute(entry, name, rawArgs, call) {
 	const budget = base + extraMs;
 	const ctx = { name, budget, deadline: performance.now() + budget, used: new Set(), over: false,
 		get cancelled() { return call.cancelled; } };
+	ctx.actionArgs = args;
 	call.context = ctx;
 	const after = entry.def.annotations.readOnlyHint
 		? "It only reads, so nothing was sent."
@@ -2254,6 +2389,10 @@ async function execute(entry, name, rawArgs, call) {
 		};
 	});
 	try {
+		if (observationRequired && requiresObservation(name, args)) {
+			const verify = observations.prepare(name, args);
+			ctx.checkObservation = () => verify(ctx);
+		}
 		const running = entry.run(args, ctx);
 		running.catch(() => {});
 		const content = await Promise.race([running, stop]);
@@ -2263,7 +2402,10 @@ async function execute(entry, name, rawArgs, call) {
 			checkValueWriteStop(ctx, ctx.valueWriteSession);
 		}
 		if (ctx.axTakeover) content.push(text(axTakeoverNote(ctx)));
-		return { content };
+		if (!observationRequired) return { content };
+		const observation = await Promise.race([rememberObservation(entry, args, ctx, content), stop]);
+		return { content, structuredContent: { observationVerification: { protocol: OBSERVATION_PROTOCOL, required: true },
+			...(observation ? { paotuiObservation: observation } : {}) } };
 	} catch (error) {
 		const message = error?.message ?? String(error);
 		const writer = ctx.valueWriteSession;

@@ -39,7 +39,7 @@ jobs:
           version="${PAOTUI_RELEASE_TAG#v}"
           mkdir -p dist stage
           git archive --format=tar --prefix=paotui/ HEAD | tar -xf - -C stage
-          (cd stage/paotui && npm install --omit=optional --no-package-lock --ignore-scripts --no-audit --no-fund)
+          (cd stage/paotui && npm install --omit=dev --omit=optional --no-package-lock --ignore-scripts --no-audit --no-fund)
           node -p 'Object.entries(require("./package.json").optionalDependencies).map(([n, v]) => `${n}@${v}`).join("\n")' > addons.txt
           while IFS= read -r spec; do
             dest="stage/paotui/node_modules/${spec%@*}"

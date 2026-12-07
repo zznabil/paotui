@@ -33,6 +33,11 @@ Use `list_windows` to get the window ID. Prefer accessibility text from `ax_tree
 
 If accessibility cannot identify the control, use pixels from the latest full `screenshot` of that same target. A reply that says input was sent does not prove the app acted. Read the result back.
 
+**OMP 19.4.8+:** the managed plugin verifies actual input calls, including bash and eval, without treating help or inert examples as actions.
+The server rechecks an inspected target before delivery; changed or expired observations require reinspection.
+[Verified input in OMP](docs/reference.md#verified-input-in-omp)
+
+
 ### A scratch Notepad edit
 
 ![A cropped Windows Notepad capture shows “Paotui sample”, “Written through element_set_value.” and “This scratch file is not saved.”](assets/notepad-readback.png)

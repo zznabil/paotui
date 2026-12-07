@@ -7,13 +7,13 @@ import {
 } from "../server/settings.mjs";
 import { claudeRegistry } from "./claude-cli.mjs";
 import { configComments, editConfig, readConfig } from "./config-text.mjs";
-import { directoryIdentity, json, physicalPath } from "./files.mjs";
+import { directoryIdentity, json, keyFor, physicalPath } from "./files.mjs";
 
 const description = "Inspect and act on desktop windows with paotui. Read before using desktop tools.";
 const codexMarket = "paotui-local";
 const codexPlugin = `paotui@${codexMarket}`;
 const codexComputer = ["computer-use@openai-bundled", "unified-computer-use@openai-bundled"];
-const ompRules = ["prefer-paotui", "screenshots-last", "takeover-proof"];
+const ompRules = ["prefer-paotui", "screenshots-last"];
 const executables = { claude: ["claude"], agy: ["agy", "antigravity"], codex: ["codex"], omp: ["omp"], opencode: ["opencode2", "opencode"], hermes: ["hermes"] };
 const firstFile = (...files) => files.find(existsSync) ?? files[0];
 const skill = guidance => `---\nname: paotui\ndescription: ${description}\n---\n\n${guidance}`;
@@ -410,10 +410,20 @@ function codexPackage(plan, dir, ctx) {
 	plan.text(path.join(dir, "skills", "paotui", "SKILL.md"), skill(ctx.guidance));
 }
 
+function retireTakeoverRule(plan, file) {
+	const current = plan.file(file).before.text;
+	if (current === null) return;
+	const history = plan.history.get(file);
+	if (keyFor(current.replaceAll("\r\n", "\n")) !== "80f0282b68eb3a400bb4dfc8" || history && (current !== history.after || history.before !== null))
+		throw new Error(`${file}: the old takeover rule contains edited or unmanaged policy; preserve it under a different rule name and rerun install`);
+	plan.text(file, null);
+}
+
 function ompPackageFiles(ctx) {
 	return [
-		["package.json", json({ ...manifest(ctx), private: true, omp: {} })],
+		["package.json", json({ ...manifest(ctx), private: true, omp: { extensions: ["./omp-extension.mjs"] } })],
 		[path.join("skills", "paotui", "SKILL.md"), skill(ctx.guidance)],
+		...["omp-extension.mjs", "verification.mjs"].map(file => [file, readFileSync(path.join(ctx.source, "server", file), "utf8")]),
 		...ompRules.map(rule => {
 			const file = `${rule}.md`;
 			return [path.join("rules", file), readFileSync(path.join(ctx.source, "installer", "omp-rules", file), "utf8").replaceAll("\r\n", "\n")];
@@ -431,6 +441,7 @@ export function sharedPackages(plan, ctx) {
 	}));
 	codexPackage(plan, path.join(market, "plugins", "paotui"), ctx);
 	for (const [file, text] of ctx.ompFiles) plan.text(path.join(ompPackage(ctx), file), text);
+	retireTakeoverRule(plan, path.join(ompPackage(ctx), "rules", "takeover-proof.md"));
 	const open = opencodePackage(ctx);
 	plan.text(path.join(open, "package.json"), json({
 		// Older V1 versions load the package root as a function.
@@ -451,6 +462,7 @@ export function writeOmpStore(plan, plugins, ctx) {
 	const link = path.relative(plugins, ompPackage(ctx)).replaceAll("\\", "/");
 	plan.config(path.join(plugins, "package.json"), "json", [put(["dependencies", "paotui"], `file:${link}`)]);
 	for (const [name, text] of ctx.ompFiles) plan.text(path.join(plugins, "node_modules", "paotui", name), text);
+	retireTakeoverRule(plan, path.join(plugins, "node_modules", "paotui", "rules", "takeover-proof.md"));
 }
 
 const legacyOpenCodeServer = server => server?.type === "local" || server?.type === "remote" || typeof server?.enabled === "boolean";
@@ -551,6 +563,7 @@ export const hostWriters = {
 		ctx.collectSettings?.(existing.env, file);
 		const changes = [
 			put([...server, "type"], "stdio"), ...stdioFields(server, ctx),
+			put([...server, "args"], [ctx.launcher, "--require-observation"]),
 			...dropFields(server, existing, "url", "headers", "auth", "oauth"),
 		];
 		plan.config(file, "json", changes, [[...server, "enabled"]]);

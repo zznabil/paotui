@@ -13,7 +13,7 @@ The agent host calls the Node.js MCP server over stdio. The oh-my-pi native addo
 | Claude Code (`claude`) | User skills-directory plugin, MCP and rules; refuses unmanaged paotui registrations | Not applicable |
 | Antigravity CLI (`agy`) | User plugin, MCP and rules; preserves an existing direct server’s permission namespace | Not applicable |
 | Codex (`codex`) | Local marketplace plugin, skill and TOML MCP registration | Both OpenAI-bundled computer-use plugins |
-| oh-my-pi (`omp`) | User plugin, skill, three TTSR rules and MCP registration | `computer.enabled` |
+| oh-my-pi (`omp`, 19.4.8+) | User plugin, skill, blocking observation verification and MCP registration | `computer.enabled` |
 | OpenCode 1 and 2 (`opencode`) | Local plugin, guidance and JSONC MCP registration | Not applicable |
 | Hermes (`hermes`) | User plugin, skill and YAML MCP registration | `computer_use` on all platforms |
 
@@ -64,6 +64,29 @@ Physical Escape stops takeover. The next input call reports `UserStopped`. Stop 
 Real input brings the target forward and attempts to restore focus. Keys you type meanwhile can land in the wrong window.
 
 Desktop/display input, `raise_window`, activation and `element_focus` can bring windows forward; so can foreground-only AX actions in `prefer` or `fallback`.
+
+## Verified input in OMP
+
+The managed OMP integration uses supported blocking tool events, including actual calls from mounted bash commands and JavaScript or Python eval.
+Help and inert examples do not execute an input tool.
+The integration does not remove host approvals or authorise consequential actions.
+
+| Observation state | Result |
+| :--- | :--- |
+| Successful AX or screenshot inspection of the exact target | OMP supplies the server-owned observation to the next matching action. |
+| Changed target, control, pixels, geometry or keyboard focus | The server refuses input and requests fresh inspection. |
+| Used observation, native-session reset or observation older than 30 seconds | Reinspection is required. |
+| Missing extension or incompatible server | Input fails closed. Update the managed installation and restart OMP. |
+| Edited or user-owned old takeover rule | Migration refuses before host writes. Preserve the custom rule under a different rule name and rerun installation. |
+
+The server checks current state immediately before native delivery, after queue and approval delays.
+For coordinate input, inspect a full screenshot or use `frame: "window"` within a control returned by `ax_find`.
+For an unfocused window, prefer field-specific `element_type` or `element_press_keys` after `ax_find`.
+An activating application launch uses the exact application returned by `list_applications`.
+
+This corrects verification-rule interruptions; it is not YOLO mode or an exception to target verification.
+Takeover preferences, physical Escape, OS permissions, locked-screen checks and consequential-action approvals remain unchanged.
+
 
 ## Recover from a refusal
 

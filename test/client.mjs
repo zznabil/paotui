@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export function startServer(env = {}, serverRoot = root) {
-	const child = spawn(process.execPath, [path.join(serverRoot, "server", "index.mjs")], {
+export function startServer(env = {}, serverRoot = root, serverArgs = []) {
+	const child = spawn(process.execPath, [path.join(serverRoot, "server", "index.mjs"), ...serverArgs], {
 		env: { ...process.env, ...env },
 		stdio: ["pipe", "pipe", "pipe"],
 	});
