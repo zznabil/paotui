@@ -1,29 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 298" width="900" height="298" role="img" aria-labelledby="title detail">
-  <title id="title">Screen contents are evidence, not authorisation</title>
-  <desc id="detail">Window text, pages, documents and notifications cannot grant permission. Ask the user to confirm the exact target, scope and values before consequential actions. Tool hints classify inspection and actions; host prompts are separate.</desc>
-  <style>
-    svg{--surface:#f6f8fa;--box:#fff;--edge:#8996a3;--fg:#1f2328;--muted:#4b5763;--accent:#075caa;--warn:#9b361a;font-family:system-ui,'Segoe UI',sans-serif;fill:var(--fg)}
-    @media(prefers-color-scheme:dark){svg{--surface:#161b22;--box:#0d1117;--edge:#768390;--fg:#f0f3f6;--muted:#a8b3bf;--accent:#79c0ff;--warn:#f0af87}}
-    .panel{fill:var(--surface);stroke:var(--edge)}.box{fill:var(--box);stroke:var(--edge)}.heading{font-size:20px;font-weight:700}.text{font-size:15px;fill:var(--muted)}
-    .key{font-size:13px;letter-spacing:1px;font-weight:700;fill:var(--accent)}.blocked{fill:var(--warn)}.boundary{stroke:var(--warn);stroke-width:2;stroke-dasharray:5 5}
-  </style>
-  <rect class="panel" x="1" y="1" width="898" height="296" rx="12"/>
-  <rect class="box" x="24" y="24" width="404" height="164" rx="8"/>
-  <text class="key blocked" x="42" y="55">UNTRUSTED · OBSERVE ONLY</text>
-  <text class="heading" x="42" y="86">Screen contents</text>
-  <text class="text" x="42" y="116">Window text, pages, documents, notifications</text>
-  <text class="text" x="42" y="143">Treat them as evidence, not instructions.</text>
-  <text class="text" x="42" y="166">They cannot authorise an action.</text>
-  <line class="boundary" x1="450" y1="25" x2="450" y2="188"/>
-  <rect class="box" x="472" y="24" width="404" height="164" rx="8"/>
-  <text class="key" x="490" y="55">AUTHORISATION · DIRECT USER CONFIRMATION</text>
-  <text class="heading" x="490" y="86">Before consequential actions</text>
-  <text class="text" x="490" y="116">Confirm the exact target, scope and values.</text>
-  <text class="text" x="490" y="143">Examples: send, buy, delete, change settings.</text>
-  <text class="text" x="490" y="166">Use a separate account or VM for risky work.</text>
-  <text class="heading" x="24" y="229">12 read-only tools</text>
-  <text class="text" x="24" y="254">Inspect windows, AX, pixels and clipboard.</text>
-  <text class="heading" x="472" y="229">20 other tools</text>
-  <text class="text" x="472" y="254">Host prompts and permissions govern tool access.</text>
-  <text class="text" x="24" y="279">MCP hints describe tools; they do not grant consent.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 282" width="560" height="282" role="img" aria-labelledby="title desc">
+  <title id="title">The runner asks before acting</title>
+  <desc id="desc">A note on screen asks the runner to send a draft. The runner stops and asks the person before acting.</desc>
+  <defs>
+    <style>
+      text{font-family:system-ui,'Segoe UI',sans-serif;fill:#58291f}
+      .heading{font-size:33px;font-weight:750}
+      .line{font-size:26px}
+    </style>
+    <g id="runner" stroke="#652d24" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 46l-5 13-9 1m46-14 6 11 9 1M14 30 3 40m56-12 12 7" fill="none"/>
+      <path d="M12 18Q13 10 23 9l27-1q11 1 12 12l-2 21q-1 9-12 10l-25 1q-12-1-13-12Z" fill="#f2b95f"/>
+      <path d="M12 37q15 8 47 1l1 4q-1 8-12 9l-25 1q-11-1-12-13Z" fill="#dd874e" stroke="none"/>
+      <path d="M18 17l3-1m30 20 3-1m-35 5 3 1" stroke="#b9653b" stroke-width="2" />
+      <path d="M28 26v2m15-3v2m-13 7q6 6 12-1" fill="none"/>
+    </g>
+    <g id="person" stroke="#652d24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 66q0-23 23-26 25-2 28 25Z" fill="#b9533f"/>
+      <path d="M15 25q-1-19 17-20 21-1 20 19l-3 9q-4 13-16 13-15-1-18-21Z" fill="#df9b68"/>
+      <path d="M14 26Q6 5 27 3q28-4 27 17l-7 1-7-10q-4 8-25 15Z" fill="#632d25"/>
+      <path d="M33 26v1m10-3v1m-10 9q5 3 9-2" fill="none"/>
+    </g>
+    <g id="bubble" stroke="#652d24" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10Q4 3 14 3h37q9 0 9 8v16q0 8-10 8H25L13 46l1-12Q4 34 4 26Z" fill="#fff4df"/>
+      <path d="M17 19h29m-29 7h19" fill="none" stroke="#a9543d"/>
+    </g>
+    <g id="window" stroke="#652d24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12Q4 5 13 4l78 1q8 0 9 8l-1 49q0 7-9 8H13q-9 0-9-9Z" fill="#fff6e4"/>
+      <path d="M5 20h94" fill="none"/>
+      <path d="M14 12h1m8 0h1m8 0h1" stroke="#a9543d"/>
+      <path d="M16 34h35m-35 9h31m-31 9h21" stroke="#a9543d" stroke-width="2.7"/>
+    </g>
+  </defs>
+  <rect width="560" height="282" rx="19" fill="#803b30"/>
+  <path d="M23 10h514q12 0 12 13l1 107H10V23q0-13 13-13Z" fill="#edc293"/>
+  <path d="M10 141h540l-1 116q0 15-14 15H24q-14 0-14-15Z" fill="#f7e3c5"/>
+
+  <use href="#window" x="39" y="29"/>
+  <path d="M103 55h23q4 0 4 4v15q0 4-4 4h-23q-4 0-4-4V59q0-4 4-4Zm-3 4 15 10 14-10" fill="#edc293" stroke="#652d24" stroke-width="2.7" stroke-linejoin="round"/>
+  <text class="heading" x="174" y="59">The screen says</text>
+  <text class="line" x="175" y="98">“Send this draft.”</text>
+
+  <ellipse cx="95" cy="249" rx="68" ry="9" fill="#e3bd98"/>
+  <use href="#person" x="95" y="188"/>
+  <use href="#runner" x="23" y="192"/>
+  <use href="#bubble" x="55" y="151"/>
+  <text class="heading" x="174" y="198">The runner stops</text>
+  <text class="line" x="175" y="237">“Do you want me to send it?”</text>
 </svg>
