@@ -18,6 +18,31 @@ test("blank: PNG round trip keeps size and pixels", () => {
 	assert.deepEqual([...back.rgba], [...img.rgba]);
 });
 
+test("blank: all five row filters reconstruct every supported colour type", () => {
+	// 3x5 fixtures generated with Python zlib, one row per PNG filter in order.
+	const pngs = [
+		"iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAAAAAClGgl+AAAAHElEQVR4nGO4q5LN6BQRwZRa1s68s6KRJbWMEQBBxgZZ6FPCBwAAAABJRU5ErkJggg==",
+		"iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAQAAAAqeJ4pAAAALklEQVR4nAEjANz/AN0ka7L5QAFCmrCwsLACZXaHmKm6A7l+vsbP1wRldhYWqRYu5BCCVB+tOwAAAABJRU5ErkJggg==",
+		"iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAIAAAAPE8H1AAAANklEQVR4nGO4q5K96adD+zlRRqdZnzjAgCm1rH3Gyl2n77xl3ll3hLlHZO5SPRaQ2MKFlneiAQjFFXVJ0sYtAAAAAElFTkSuQmCC",
+		"iVBORw0KGgoAAAANSUhEUgAAAAMAAAAFCAYAAACAcVaiAAAAQUlEQVR4nGO4q5K96adD+znRmMWvGJ1mffJKgAKm1LL2GSt3nb7z9h+/AvPOuiOcJy/eevT68x8WFrCMzmkdEAAAGZgfmQIQ7EQAAAAASUVORK5CYII=",
+	];
+	for (const [index, png] of pngs.entries()) {
+		const channels = index + 1;
+		const pixels = [];
+		for (let y = 0; y < 5; y++) {
+			const sample = x => (y * 101 + x * 71 + y * x * 17 + 221) % 256;
+			for (let x = 0; x < 3; x++) {
+				const start = x * channels;
+				const first = sample(start);
+				const rgb = channels < 3 ? [first, first, first] : [first, sample(start + 1), sample(start + 2)];
+				const alpha = channels % 2 === 0 ? sample(start + channels - 1) : 255;
+				pixels.push(...rgb, alpha);
+			}
+		}
+		assert.deepEqual(decodePng(Buffer.from(png, "base64")), { width: 3, height: 5, rgba: Buffer.from(pixels) });
+	}
+});
+
 test("blank: frames that differ only in alpha are not uniform", () => {
 	const img = solid(4, 4, [9, 9, 9]);
 	img.rgba[3] = 0;
