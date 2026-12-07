@@ -4,6 +4,12 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-07
+
+### Changed
+
+- Decode screenshot pixels in place instead of copying every PNG row. Keep pixel output and blank-frame behaviour unchanged.
+
 ## [0.12.2] - 2026-12-07
 
 ### Changed
