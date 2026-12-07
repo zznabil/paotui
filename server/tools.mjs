@@ -1310,12 +1310,12 @@ function rememberInputFrame(state, frame, options, window) {
 	return state.frame;
 }
 
-function rememberScreenshot(session, frame, options, id) {
+function rememberScreenshot(session, frame, options, id, geometry) {
 	let entries = screenshotBaselines.get(session);
 	if (!entries) screenshotBaselines.set(session, entries = new Map());
 	entries.delete(frame.target);
 	if (frame.screenLocked || frame.covered) return;
-	entries.set(frame.target, { id, data: frame.data, geometry: screenshotGeometry(frame), options });
+	entries.set(frame.target, { id, data: frame.data, geometry, options });
 	// Keep recent compressed baselines bounded in long-running sessions.
 	let remainingBytes = 64 * 1024 * 1024;
 	let remainingFrames = 32;
@@ -1325,9 +1325,17 @@ function rememberScreenshot(session, frame, options, id) {
 	}
 }
 
-async function fullImageContent(session, ctx, target, state, options, { frame, usability, note }, reason) {
+async function fullScreenshot(session, ctx, target, options, { reason, axOptions } = {}) {
+	const state = inputFrameState(session, target);
+	state.requestedCaps = options;
+	const { capture, accessibility } = axOptions
+		? await session.observe(target, options, axOptions)
+		: { capture: await session.capture(target, options) };
+	const inputFrame = rememberInputFrame(state, capture, options);
+	if (axOptions) noteTree(target, accessibility);
+	const { frame, usability, note } = await unblank(() => getProbe(ctx), target, capture);
 	const title = await captionTitle(ctx, target);
-	if (ctx.over) return [];
+	if (ctx.over) return axOptions ? [treeContent(accessibility)] : [];
 	const count = (fullFrameCounts.get(target) ?? 0) + 1;
 	fullFrameCounts.set(target, count);
 	const id = `f${count}`;
@@ -1337,20 +1345,13 @@ async function fullImageContent(session, ctx, target, state, options, { frame, u
 	if (!status) state.lastUsableId = id;
 	// Keep tracking the native input geometry, but do not replace the last usable pixels.
 	if (!blank) {
-		state.frame.id = id;
-		rememberScreenshot(session, frame, options, id);
+		inputFrame.id = id;
+		rememberScreenshot(session, frame, options, id, inputFrame.geometry);
 	}
-	return imageContent(frame, "screenshot", [reason, note].filter(Boolean).join("\n"),
+	const content = imageContent(frame, "screenshot", [reason, note].filter(Boolean).join("\n"),
 		frameCaption(target, title, frame.width, frame.height, `full${status}`, { id, supersedes }));
-}
-
-async function fullScreenshot(session, ctx, target, options, reason) {
-	const state = inputFrameState(session, target);
-	state.requestedCaps = options;
-	const capture = await session.capture(target, options);
-	rememberInputFrame(state, capture, options);
-	const result = await unblank(() => getProbe(ctx), target, capture);
-	return fullImageContent(session, ctx, target, state, options, result, reason);
+	if (axOptions) content.push(treeContent(accessibility));
+	return content;
 }
 
 async function changesScreenshot(session, ctx, args) {
@@ -1358,7 +1359,7 @@ async function changesScreenshot(session, ctx, args) {
 	const baseline = screenshotBaselines.get(session)?.get(target);
 	const state = inputFrameState(session, target);
 	const options = caps(args, baseline?.options ?? state.frame?.options ?? state.requestedCaps);
-	const full = reason => fullScreenshot(session, ctx, target, options, reason);
+	const full = reason => fullScreenshot(session, ctx, target, options, { reason });
 	if (!baseline) return full("No earlier full frame for this target. Returning a full screenshot.");
 
 	// A full capture updates the native input frame of its session. Compare on the
@@ -1628,14 +1629,7 @@ const TOOLS = [
 		RO,
 		async (a, ctx) => {
 			const s = await getSession(ctx);
-			const options = caps(a);
-			const state = inputFrameState(s, a.target);
-			state.requestedCaps = options;
-			const o = await s.observe(a.target, options, axOpts(a));
-			rememberInputFrame(state, o.capture, options);
-			noteTree(a.target, o.accessibility);
-			const result = await unblank(() => getProbe(ctx), a.target, o.capture);
-			return [...await fullImageContent(s, ctx, a.target, state, options, result), treeContent(o.accessibility)];
+			return fullScreenshot(s, ctx, a.target, caps(a), { axOptions: axOpts(a) });
 		},
 	),
 	tool(
