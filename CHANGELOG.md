@@ -4,6 +4,13 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-07
+
+### Changed
+
+- Share full-frame processing between screenshot and observe. Keep frame IDs, screenshot deltas and accessibility output compatible.
+
+
 ## [0.12.1] - 2026-12-07
 
 ### Changed
