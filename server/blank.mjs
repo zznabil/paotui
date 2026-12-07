@@ -52,29 +52,37 @@ export function decodePng(bytes) {
 	const out = Buffer.alloc(width * height * 4);
 	let prev = Buffer.alloc(stride);
 	for (let y = 0; y < height; y++) {
-		const filter = raw[y * (stride + 1)];
-		const line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
-		for (let i = 0; i < stride; i++) {
-			const a = i >= channels ? line[i - channels] : 0;
-			const b = prev[i];
-			const c = i >= channels ? prev[i - channels] : 0;
-			let v = line[i];
-			if (filter === 1) v += a;
-			else if (filter === 2) v += b;
-			else if (filter === 3) v += (a + b) >> 1;
-			else if (filter === 4) {
-				const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-				v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-			}
-			line[i] = v & 255;
+		const start = y * (stride + 1);
+		// Reconstruct directly in the inflated buffer. Buffer writes wrap to 8 bits.
+		const line = raw.subarray(start + 1, start + 1 + stride);
+		switch (raw[start]) {
+			case 1:
+				for (let i = channels; i < stride; i++) line[i] += line[i - channels];
+				break;
+			case 2:
+				for (let i = 0; i < stride; i++) line[i] += prev[i];
+				break;
+			case 3:
+				for (let i = 0; i < channels; i++) line[i] += prev[i] >> 1;
+				for (let i = channels; i < stride; i++) line[i] += (line[i - channels] + prev[i]) >> 1;
+				break;
+			case 4:
+				for (let i = 0; i < channels; i++) line[i] += prev[i];
+				for (let i = channels; i < stride; i++) {
+					const a = line[i - channels], b = prev[i], c = prev[i - channels];
+					const pa = Math.abs(b - c), pb = Math.abs(a - c), pc = Math.abs(a + b - 2 * c);
+					line[i] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+				}
+				break;
 		}
-		for (let x = 0; x < width; x++) {
-			const s = x * channels, d = (y * width + x) * 4;
-			if (channels >= 3) {
-				out[d] = line[s]; out[d + 1] = line[s + 1]; out[d + 2] = line[s + 2];
-				out[d + 3] = channels === 4 ? line[s + 3] : 255;
-			} else {
-				out[d] = out[d + 1] = out[d + 2] = line[s];
+		const dest = y * width * 4;
+		if (channels === 4) line.copy(out, dest);
+		else {
+			for (let x = 0; x < width; x++) {
+				const s = x * channels, d = dest + x * 4;
+				out[d] = line[s];
+				out[d + 1] = channels === 3 ? line[s + 1] : line[s];
+				out[d + 2] = channels === 3 ? line[s + 2] : line[s];
 				out[d + 3] = channels === 2 ? line[s + 1] : 255;
 			}
 		}
