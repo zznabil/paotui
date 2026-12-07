@@ -1,27 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 244" width="900" height="244" role="img" aria-labelledby="title detail">
-  <title id="title">How paotui connects a host to a Windows window</title>
-  <desc id="detail">A host calls the Node.js MCP server over stdio. A probe session lists windows while the main session handles access, capture and input through the oh-my-pi native addon.</desc>
-  <style>
-    svg{--surface:#f6f8fa;--box:#fff;--edge:#8996a3;--fg:#1f2328;--muted:#4b5763;--accent:#075caa;font-family:system-ui,'Segoe UI',sans-serif;fill:var(--fg)}
-    @media(prefers-color-scheme:dark){svg{--surface:#161b22;--box:#0d1117;--edge:#768390;--fg:#f0f3f6;--muted:#a8b3bf;--accent:#79c0ff}}
-    .panel{fill:var(--surface);stroke:var(--edge)}.box{fill:var(--box);stroke:var(--edge)}.label{font-size:13px;letter-spacing:1px;font-weight:700;fill:var(--accent)}
-    .title{font-size:20px;font-weight:700}.text{font-size:15px;fill:var(--muted)}.detail{font-size:14px;fill:var(--muted)}.line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-  </style>
-  <rect class="panel" x="1" y="1" width="898" height="242" rx="12"/>
-  <text class="label" x="24" y="33">ARCHITECTURE · ONE SELECTED WINDOW</text>
-  <rect class="box" x="24" y="56" width="218" height="126" rx="8"/>
-  <text class="title" x="40" y="90">Agent host</text>
-  <text class="text" x="40" y="119">Calls an MCP tool</text>
-  <text class="text" x="40" y="144">Receives text or pixels</text>
-  <path class="line" d="M250 119h41m-8-6 8 6-8 6"/>
-  <rect class="box" x="299" y="56" width="299" height="126" rx="8"/>
-  <text class="title" x="315" y="90">paotui · Node.js MCP</text>
-  <text class="text" x="315" y="119">Probe session: window listing</text>
-  <text class="text" x="315" y="144">Main session: AX, capture, input</text>
-  <path class="line" d="M606 119h41m-8-6 8 6-8 6"/>
-  <rect class="box" x="655" y="56" width="221" height="126" rx="8"/>
-  <text class="title" x="671" y="90">Windows</text>
-  <text class="text" x="671" y="119">oh-my-pi native addon</text>
-  <text class="text" x="671" y="144">Window and UI Automation</text>
-  <text class="detail" x="24" y="218">Host transport: stdio · Native interface: Node-API · Window targets come from list_windows</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 390" width="560" height="390" role="img" aria-labelledby="title desc">
+  <title id="title">One errand, one window</title>
+  <desc id="desc">A person asks to update a note. The sponge runner edits it in one chosen window, then reads it back.</desc>
+  <defs>
+    <style>
+      text{font-family:system-ui,'Segoe UI',sans-serif;fill:#58291f}
+      .heading{font-size:33px;font-weight:750}
+      .line{font-size:26px}
+    </style>
+    <g id="runner" stroke="#652d24" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 46l-5 13-9 1m46-14 6 11 9 1M14 30 3 40m56-12 12 7" fill="none"/>
+      <path d="M12 18Q13 10 23 9l27-1q11 1 12 12l-2 21q-1 9-12 10l-25 1q-12-1-13-12Z" fill="#f2b95f"/>
+      <path d="M12 37q15 8 47 1l1 4q-1 8-12 9l-25 1q-11-1-12-13Z" fill="#dd874e" stroke="none"/>
+      <path d="M18 17l3-1m30 20 3-1m-35 5 3 1" stroke="#b9653b" stroke-width="2" />
+      <path d="M28 26v2m15-3v2m-13 7q6 6 12-1" fill="none"/>
+    </g>
+    <g id="person" stroke="#652d24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 66q0-23 23-26 25-2 28 25Z" fill="#b9533f"/>
+      <path d="M15 25q-1-19 17-20 21-1 20 19l-3 9q-4 13-16 13-15-1-18-21Z" fill="#df9b68"/>
+      <path d="M14 26Q6 5 27 3q28-4 27 17l-7 1-7-10q-4 8-25 15Z" fill="#632d25"/>
+      <path d="M33 26v1m10-3v1m-10 9q5 3 9-2" fill="none"/>
+    </g>
+    <g id="bubble" stroke="#652d24" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10Q4 3 14 3h37q9 0 9 8v16q0 8-10 8H25L13 46l1-12Q4 34 4 26Z" fill="#fff4df"/>
+      <path d="M17 19h29m-29 7h19" fill="none" stroke="#a9543d"/>
+    </g>
+    <g id="window" stroke="#652d24" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12Q4 5 13 4l78 1q8 0 9 8l-1 49q0 7-9 8H13q-9 0-9-9Z" fill="#fff6e4"/>
+      <path d="M5 20h94" fill="none"/>
+      <path d="M14 12h1m8 0h1m8 0h1" stroke="#a9543d"/>
+      <path d="M16 34h35m-35 9h31m-31 9h21" stroke="#a9543d" stroke-width="2.7"/>
+    </g>
+  </defs>
+  <rect width="560" height="390" rx="19" fill="#803b30"/>
+  <path d="M23 10h514q12 0 12 13l1 99H10V23q0-13 13-13Z" fill="#f7e3c5"/>
+  <path d="M10 133h540v122H10Z" fill="#edc293"/>
+  <path d="M10 266h540l-1 99q0 15-14 15H24q-14 0-14-15Z" fill="#f7e3c5"/>
+
+  <ellipse cx="91" cy="102" rx="62" ry="9" fill="#e3bd98"/>
+  <use href="#person" x="34" y="36"/>
+  <use href="#bubble" x="88" y="23"/>
+  <text class="heading" x="174" y="58">You ask</text>
+  <text class="line" x="175" y="95">“Update my note.”</text>
+
+  <ellipse cx="93" cy="233" rx="63" ry="9" fill="#d6a36f"/>
+  <use href="#window" x="56" y="151"/>
+  <use href="#runner" x="22" y="176"/>
+  <text class="heading" x="174" y="185">The runner edits</text>
+  <text class="line" x="175" y="224">In the chosen window.</text>
+
+  <ellipse cx="91" cy="358" rx="62" ry="9" fill="#e3bd98"/>
+  <use href="#runner" x="28" y="300"/>
+  <path d="M88 292l52-2 1 55-52 3Z" fill="#fff6e4" stroke="#652d24" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="m100 317 8 8 18-20" fill="none" stroke="#736032" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="heading" x="174" y="319">You see the result</text>
+  <text class="line" x="175" y="356">The runner reads it back.</text>
 </svg>
