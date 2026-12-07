@@ -1371,7 +1371,10 @@ async function fullScreenshot(session, ctx, target, options, { reason, axOptions
 	}
 	const content = imageContent(frame, "screenshot", [reason, note].filter(Boolean).join("\n"),
 		frameCaption(target, title, frame.width, frame.height, `full${status}`, { id, supersedes }));
-	if (axOptions) content.push(treeContent(accessibility));
+	if (axOptions) {
+		content.push(treeContent(accessibility));
+		ctx.axObservation = accessibility;
+	}
 	return content;
 }
 
@@ -1546,7 +1549,7 @@ const AX_PROPS = {
 
 
 const observationReads = new Set(["ax_tree", "ax_find", "ax_element", "ax_element_at", "ax_focused", "list_applications", "screenshot", "observe", "menu_items"]);
-const evidenceRefs = content => [...new Set([...String(content[0]?.text ?? "").matchAll(/"ref"\s*:\s*"(e\d+)"|\[ref=(e\d+)\]/g)].map(match => match[1] ?? match[2]))];
+const evidenceRefs = value => [...new Set([...String(value ?? "").matchAll(/"ref"\s*:\s*"(e\d+)"|\[ref=(e\d+)\]/g)].map(match => match[1] ?? match[2]))];
 const evidenceNodes = content => {
 	let value;
 	try { value = JSON.parse(content[0]?.text ?? "null"); } catch { return []; }
@@ -1557,7 +1560,7 @@ const observedWindow = window => window && [String(window.id), window.pid, windo
 
 /** The receipt describes the result actually delivered, not a later hidden inspection. */
 async function rememberObservation(entry, args, ctx, content) {
-	if (!observationReads.has(ctx.name) || /(?:^|\n)covered:|"covered"\s*:\s*true/.test(content[0]?.text ?? "")) return;
+	if (!observationReads.has(ctx.name) || ctx.axObservation?.covered || /(?:^|\n)covered:|"covered"\s*:\s*true/.test(content[0]?.text ?? "")) return;
 	if (ctx.name === "list_applications") {
 		const apps = JSON.parse(content[0].text);
 		const names = new Set();
@@ -1585,7 +1588,8 @@ async function rememberObservation(entry, args, ctx, content) {
 	const owner = windows?.find(window => String(window.id) === target);
 	if (!screen && !owner) return;
 	const identity = observationDigest(screen ? windows.map(observedWindow) : observedWindow(owner));
-	const refs = evidenceRefs(content);
+	const evidence = ctx.axObservation?.text ?? (ctx.pixelObservation ? "" : content[0]?.text) ?? "";
+	const refs = evidenceRefs(evidence);
 	noteRefs(target, refs);
 	const focused = await s.axFocused();
 	const focusFingerprint = observationDigest(focused);
@@ -1597,8 +1601,15 @@ async function rememberObservation(entry, args, ctx, content) {
 	const frameId = inputFrameState(s, target).frame?.id;
 	const pixelFingerprint = pixel && observationDigest(pixel.frame.data);
 	const geometry = pixel && screenshotGeometry(pixel.frame);
-	let expected = observationDigest(content[0]?.text ?? "");
+	let expected = observationDigest(evidence);
 	let read = async active => (await entry.run(args, active))[0]?.text ?? "";
+	if (ctx.axObservation) {
+		read = async () => {
+			const tree = await s.axSnapshot(target, axOpts(args));
+			if (tree.covered) throw observationFailure("the inspected accessibility state is covered");
+			return tree.text ?? "";
+		};
+	}
 	if (ctx.name === "menu_items") {
 		const tree = await s.axSnapshot(target, {});
 		if (tree.covered) return;
@@ -1629,7 +1640,8 @@ async function rememberObservation(entry, args, ctx, content) {
 						throw observationFailure("the input point lies outside the inspected screenshot region");
 				}
 			}
-		} else if (observationDigest(await read(active)) !== expected) {
+		}
+		if ((!pixel || ctx.axObservation) && observationDigest(await read(active)) !== expected) {
 			throw observationFailure("the inspected accessibility state changed");
 		}
 		if (["type_text", "press_keys", "hold_keys"].includes(name) && !screen && String(focusTarget) !== target)

@@ -19,11 +19,21 @@ assert.equal(process.platform, "win32", "this evidence requires Windows");
 const root = fileURLToPath(new URL("../", import.meta.url));
 const temp = process.argv[3] ?? mkdtempSync(path.join(os.tmpdir(), "paotui-observation-"));
 if (process.argv[2] !== "--child") {
-	const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--child", temp], { stdio: "inherit" });
+	for (const mode of ["mounted", "namespace"]) {
+		const childTemp = path.join(temp, mode);
+		mkdirSync(childTemp, { recursive: true });
+		const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--child", childTemp, mode], { stdio: "inherit" });
+		if (result.error || result.status !== 0) {
+			rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+			if (result.error) throw result.error;
+			process.exit(result.status ?? 1);
+		}
+	}
 	rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-	if (result.error) throw result.error;
-	process.exit(result.status ?? 1);
+	process.exit(0);
 }
+const namespaceMode = process.argv[4] === "namespace";
+console.log(`# real host presentation: ${namespaceMode ? "production-default MCP eval namespaces" : "mounted MCP tools"}`);
 const title = `paotui-observation-${process.pid}`;
 const commandFile = path.join(temp, "command.txt"), ackFile = path.join(temp, "ack.txt");
 const psPath = value => value.replaceAll("'", "''");
@@ -32,12 +42,12 @@ const fixture = [
 	`$f=New-Object Windows.Forms.Form; $f.Text='${title}'; $f.Width=460; $f.Height=250;`,
 	"$a=New-Object Windows.Forms.TextBox; $a.Name='first'; $a.SetBounds(20,30,380,30); $f.Controls.Add($a);",
 	"$b=New-Object Windows.Forms.TextBox; $b.Name='second'; $b.SetBounds(20,100,380,30); $f.Controls.Add($b);",
-	"$script:clicks=0; $c=New-Object Windows.Forms.Button; $c.Text='Click check'; $c.SetBounds(20,150,200,30); $c.Add_Click({$script:clicks++; $b.Text='clicked '+$script:clicks}); $f.Controls.Add($c);",
+	"$script:changes=0; $script:clicks=0; $c=New-Object Windows.Forms.Button; $c.Text='Click check'; $c.SetBounds(20,150,200,30); $c.Add_Click({$script:clicks++; $b.Text='clicked '+$script:clicks}); $f.Controls.Add($c);",
 	"$f.Add_Shown({$a.Focus()});",
 	"$timer=New-Object Windows.Forms.Timer; $timer.Interval=50; $started=Get-Date;",
 	`$timer.Add_Tick({if(((Get-Date)-$started).TotalSeconds -gt 120){$f.Close()}; if(Test-Path '${psPath(commandFile)}'){`,
 	`$cmd=[IO.File]::ReadAllText('${psPath(commandFile)}'); Remove-Item '${psPath(commandFile)}';`,
-	"if($cmd -eq 'change'){$a.Text='fixture changed'}; if($cmd -eq 'move'){$f.Left+=25};",
+	"if($cmd -eq 'change'){$script:changes++; $a.Text='fixture changed '+$script:changes}; if($cmd -eq 'move'){$f.Left+=25};",
 	`[IO.File]::WriteAllText('${psPath(ackFile)}',$cmd)}}); $timer.Start(); [void]$f.ShowDialog();`,
 ].join(" ");
 let session, child, manager;
@@ -69,13 +79,13 @@ try {
 		pi.on("tool_result", event => { lastReceipt = event.details?.structuredContent?.paotuiObservation ?? lastReceipt; });
 	};
 	({ session } = await createAgentSession({ cwd: temp, agentDir: path.join(temp, "agent"),
-		settings: Settings.isolated({ "tools.commands": true, "mcp.evalNamespaces": false }), sessionManager: SessionManager.inMemory(temp), bindProcessState: false,
+		settings: Settings.isolated({ "tools.commands": true, "mcp.evalNamespaces": namespaceMode }), sessionManager: SessionManager.inMemory(temp), bindProcessState: false,
 		model: buildModel({ id: "fixture-no-model-requests", name: "Fixture", api: "openai-completions", provider: "openai", baseUrl: "http://127.0.0.1:1", reasoning: false,
 			input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 10000, maxTokens: 1000 }),
 		mcpManager: manager, mcpTools: tools, enableLsp: false, enableIrc: false, disableExtensionDiscovery: true,
 		extensions: [extension, monitor], rules: [], skills: [], contextFiles: [], noContextFiles: true,
 		prewalk: false, suppressAutoPrewalk: true, cacheWarming: false, autoTitle: false,
-		toolNames: ["bash", "eval", ...tools.map(tool => tool.name)], mountedToolNames: tools.map(tool => tool.name) }));
+		...(namespaceMode ? {} : { toolNames: ["bash", "eval", ...tools.map(tool => tool.name)], mountedToolNames: tools.map(tool => tool.name) }) }));
 	await initializeExtensions(session, { mode: "print" });
 	const execute = async (toolName, args, context) => {
 		const tool = session.getToolForEvalBridge(toolName);
@@ -92,24 +102,29 @@ try {
 	};
 	const writeName = name("element_set_value");
 	await refused(() => call("element_set_value", { ref: "e0", value: "denied" }), "direct dispatch blocks missing evidence");
-	for (const command of [
+	for (const command of namespaceMode ? [] : [
 		`${writeName} --ref e0 --value denied`,
 		`'${writeName}' --ref e0 --value denied`,
 		`${writeName} --ref "$(printf e0)" --value denied`,
 		`${writeName} --help; ${writeName} --ref e0 --value denied`,
 	]) await refused(() => execute("bash", { command }), `mounted dispatch: ${command}`);
-	const beforeHelp = actions.length;
-	const help = await execute("bash", { command: `${writeName} --help` });
-	assert.match(text(help), /ref/);
-	const inert = await execute("bash", { command: `printf '%s' '${writeName} --ref e0 --value inert'` });
-	assert.match(text(inert), /inert/);
-	assert.equal(actions.length, beforeHelp, "help and quoted documentation dispatch no Paotui action");
-	pass("sole help and inert quoted documentation do not fire the action gate");
-	for (const args of [
+	if (!namespaceMode) {
+		const beforeHelp = actions.length;
+		const help = await execute("bash", { command: `${writeName} --help` });
+		assert.match(text(help), /ref/);
+		const inert = await execute("bash", { command: `printf '%s' '${writeName} --ref e0 --value inert'` });
+		assert.match(text(inert), /inert/);
+		assert.equal(actions.length, beforeHelp, "help and quoted documentation dispatch no Paotui action");
+		pass("sole help and inert quoted documentation do not fire the action gate");
+	}
+	for (const args of namespaceMode ? [
+		{ language: "js", code: `await paotui.element_set_value({ref:"e0",value:"denied"})` },
+		{ language: "py", code: `await paotui.element_set_value(ref="e0", value="denied")` },
+	] : [
 		{ language: "js", code: `await tool[${JSON.stringify(writeName)}]({ref:"e0",value:"denied"})` },
 		{ language: "py", code: `await getattr(tool, ${JSON.stringify(writeName)})({"ref":"e0","value":"denied"})` },
 		{ language: "js", code: `await sh(${JSON.stringify(`${writeName} --ref e0 --value denied`)})` },
-	]) await refused(() => execute("eval", args), `${args.language} eval dispatch blocks missing evidence`);
+	]) await refused(() => execute("eval", args), `${args.language} ${namespaceMode ? "MCP namespace" : "tool bridge"} dispatch blocks missing evidence`);
 
 	child = spawn("powershell.exe", ["-NoProfile", "-STA", "-Command", fixture], { stdio: ["ignore", "ignore", "pipe"] });
 	let fixtureErrors = ""; child.stderr.on("data", chunk => { fixtureErrors += chunk; });
@@ -137,13 +152,34 @@ try {
 		assert.equal((await fields()).find(field => field.ref === ref).value, "native verified");
 		pass(`the real host retains the ${policy} approval policy`);
 	}
+	await okay("observe", { target: win.id });
+	await okay("element_set_value", { ref, value: "observe verified" });
+	assert.equal((await fields()).find(field => field.ref === ref).value, "observe verified");
+	pass("observe accessibility content permits a matching native element action");
+	await okay("observe", { target: win.id });
+	revision = async () => { await mutate("change"); };
+	await refused(() => call("element_set_value", { ref, value: "stale observe" }), "observe refuses a native field changed after inspection");
+	revision = undefined;
+	assert.equal((await fields()).find(field => field.ref === ref).value, "fixture changed 1");
+	if (namespaceMode) {
+		for (const language of ["js", "py"]) {
+			const value = `${language} namespace verified`;
+			const code = language === "js"
+				? `await paotui.observe({target:${JSON.stringify(win.id)}}); await paotui.element_set_value({ref:${JSON.stringify(ref)},value:${JSON.stringify(value)}})`
+				: `await paotui.observe(target=${JSON.stringify(win.id)})\nawait paotui.element_set_value(ref=${JSON.stringify(ref)}, value=${JSON.stringify(value)})`;
+			const result = await execute("eval", { language, code });
+			assert.ok(!result.isError && !result.details?.isError, text(result));
+			assert.equal((await fields()).find(field => field.ref === ref).value, value);
+			pass(`${language} production-default MCP namespace observe and native write read back`);
+		}
+	}
 	if (process.env.PAOTUI_TEST_EVIDENCE_DIR) {
 		await requireOwner();
 		const proof = await okay("screenshot", { target: win.id });
 		const image = proof.content.find(item => item.type === "image");
 		assert.ok(image);
 		mkdirSync(process.env.PAOTUI_TEST_EVIDENCE_DIR, { recursive: true });
-		writeFileSync(path.join(process.env.PAOTUI_TEST_EVIDENCE_DIR, "owned-scratch.png"), Buffer.from(image.data, "base64"));
+		writeFileSync(path.join(process.env.PAOTUI_TEST_EVIDENCE_DIR, `owned-scratch-${namespaceMode ? "namespace" : "mounted"}.png`), Buffer.from(image.data, "base64"));
 	}
 	await refused(() => call("element_set_value", { ref: "e999999", value: "wrong ref" }), "wrong ref fails closed");
 	await fields();
@@ -154,7 +190,7 @@ try {
 	revision = async () => { await mutate("change"); };
 	await refused(() => call("element_set_value", { ref, value: "stale" }), "native state changed after the host gate refuses delivery");
 	revision = undefined;
-	assert.equal((await fields()).find(field => field.ref === ref).value, "fixture changed");
+	assert.equal((await fields()).find(field => field.ref === ref).value, "fixture changed 2");
 	await fields();
 	revision = async () => { await mutate("move"); };
 	await refused(() => call("element_set_value", { ref, value: "moved" }), "native geometry changed after the host gate refuses delivery");
