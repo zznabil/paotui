@@ -6,11 +6,11 @@ Third-party notices for the `paotui` plugin (Claude Code and Antigravity)
 
    Used:
    - At runtime, a paotui-patched build of the MIT native addon
-     `@oh-my-pi/pi-natives-win32-<arch>` version 19.4.4-paotui.1 (desktop capture,
+     `@oh-my-pi/pi-natives-win32-x64` version 19.4.4-paotui.2 (desktop capture,
      input, accessibility and clipboard), based on source revision
      a9fcb2a51bc7fc9f35796d872ade47c9298e114e. Paotui maintains the patch in
-     patches/native-advisory.patch and distributes x64 and Arm64 builds in its
-     own GitHub release, not as upstream or npm releases. Each native tarball
+     patches/native-advisory.patch and distributes the Windows x64 build in its
+     own GitHub release, not as an upstream or npm release. The native tarball
      includes the upstream LICENSE and THIRD-PARTY-NOTICES.txt.
    - Design derived from omp's `computer` Eval prelude
      (packages/coding-agent/src/tools/computer/worker.ts,

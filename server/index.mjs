@@ -17,7 +17,7 @@ const [{ loadNative }, { callTool, cancelRequest, setLogger, shutdown, toolDefs 
 ]);
 setLogger(log);
 
-const instructions = `Desktop computer use on Windows 11 (windows, screenshots, accessibility trees, native input, clipboard).
+const instructions = `Desktop computer use on Windows x64 (windows, screenshots, accessibility trees, native input, clipboard).
 
 Workflow:
 - list_windows -> pick a window id -> ax_tree (semantic controls, refs like e12) and/or screenshot (pixels).

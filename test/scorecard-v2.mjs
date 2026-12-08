@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cropScale, decodePng, isUniform } from "../server/blank.mjs";
 import { readAxFrame, readAxRows } from "./ax-frame-ocr.mjs";
+import { waitForOwnedForeground } from "./owned-window-foreground.mjs";
 import { chromiumPressOutcome, classifyAxLookup, earlyKeyRelease, pressKeysDelivery, sameAxRows, seededAxRows, seededTitle, webview2ClickOutcome } from "./scorecard-checks.mjs";
 import { bravePath, chromiumPath } from "./scorecard-machine.mjs";
 
@@ -32,7 +33,7 @@ function webview2Sdk() {
 	if (!existsSync(cache)) return undefined;
 	return readdirSync(cache).map(version => path.join(cache, version)).find(sdk => [
 		"lib/net462/Microsoft.Web.WebView2.Core.dll", "lib/net462/Microsoft.Web.WebView2.WinForms.dll",
-		`runtimes/win-${process.arch}/native/WebView2Loader.dll`,
+		"runtimes/win-x64/native/WebView2Loader.dll",
 	].every(file => existsSync(path.join(sdk, file))));
 }
 
@@ -43,7 +44,7 @@ export const V2_BUDGETS = {
 };
 
 export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record, detail, isolatedClipboard,
-	spawnProcess = spawn, stopProcess = terminateTree, rootOwner = windowOwner }) {
+	foregroundHandoff = false, spawnProcess = spawn, stopProcess = terminateTree, rootOwner = windowOwner }) {
 	const children = new Map();
 	const ownedPids = new Set();
 	const chrome = chromiumPath();
@@ -74,7 +75,7 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 		return { child, win: await ownedWindow(child, title) };
 	};
 	const webview = (title, page, sdk) => launch("powershell.exe", ["-NoProfile", "-STA", "-File", webviewPath,
-		"-Title", title, "-Page", page, "-Profile", path.join(dir, title), "-Sdk", sdk, "-Arch", process.arch]);
+		"-Title", title, "-Page", page, "-Profile", path.join(dir, title), "-Sdk", sdk]);
 	const hasOwnedWindow = (list, child, win) => child.exitCode === null && child.signalCode === null && list.some(current =>
 		current.id === win.id && current.pid === child.pid && current.title === win.title);
 	const localPoint = (win, node) => ({ x: node.x + node.width / 2 - win.x, y: node.y + node.height / 2 - win.y });
@@ -101,6 +102,10 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 		return !!await foreground(target);
 	};
 	const focusCover = async ({ child, win }) => {
+		if (foregroundHandoff) {
+			await waitForOwnedForeground(child, win, windows);
+			return true;
+		}
 		const list = await windows();
 		if (!hasOwnedWindow(list, child, win)) return false;
 		if (list.some(w => w.id === win.id && w.focused)) return true;

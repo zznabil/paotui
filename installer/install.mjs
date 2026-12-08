@@ -3,8 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findBundledAddon, unsupportedHost } from "../server/platform.mjs";
-import { NATIVE_VERSION } from "../server/native.mjs";
+import { findBundledAddon, NATIVE_LEAF, NATIVE_VERSION, unsupportedHost } from "../server/platform.mjs";
 import { listClaudePlugins } from "./claude-cli.mjs";
 import { applyFiles, FilePlan, json, keyFor } from "./files.mjs";
 import { checkClaudeInstall, configRoots, finishClaudeUninstall, hostExecutable, hostWriters, isInstalled, preparePackages, sharedPackages, writeOmpStore } from "./hosts.mjs";
@@ -62,12 +61,12 @@ function stageRelease(root, source, pkg) {
 	return release;
 }
 
-function stageAddon(root, source, leaf, pin) {
-	const relative = `native/${process.arch}-${pin}.node`;
+function stageAddon(root, source) {
+	const relative = `native/x64-${NATIVE_VERSION}.node`;
 	const target = path.join(root, relative);
 	if (!existsSync(target)) {
-		const addon = findBundledAddon(source, leaf, pin);
-		if (!addon) throw new Error(`Missing ${leaf}@${pin}; run npm install in the checkout or use a release archive`);
+		const addon = findBundledAddon(source);
+		if (!addon) throw new Error(`Missing ${NATIVE_LEAF}@${NATIVE_VERSION}; use a Windows x64 release archive`);
 		mkdirSync(path.dirname(target), { recursive: true });
 		const temp = `${target}.${randomUUID()}.tmp`;
 		try {
@@ -160,8 +159,7 @@ export function run(args, { env = process.env, log = console.log, source = packa
 		});
 		migrateSettings(migration, settings, sources);
 		if (!removing) {
-			const leaf = `@oh-my-pi/pi-natives-win32-${process.arch}`;
-			const addon = stageAddon(root, source, leaf, NATIVE_VERSION);
+			const addon = stageAddon(root, source);
 			const release = stageRelease(root, source, pkg);
 			sharedPackages(shared, context);
 			shared.text(context.launcher, launcherScript(addon, release));

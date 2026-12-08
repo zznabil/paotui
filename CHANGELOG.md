@@ -4,6 +4,13 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.15.0]
+
+### Changed
+
+- **BREAKING:** paotui supports Windows x64 only. The installer and server refuse Windows on Arm before downloading dependencies or changing host configuration. Both release archives bundle the x64 addon, and releases publish one x64 native tarball.
+- Source setup checks the physical Windows architecture before starting npm.
+
 ### Fixed
 
 - Confirm Chromium click targets through passive WebView content. Keep warnings when another control is in the way or the pointer hit cannot be confirmed.

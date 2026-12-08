@@ -74,6 +74,10 @@ Total server-internal retries and restarts are unavailable. Per-completion cost 
 
 Requires Windows build 22000 or later. WebView2 checks need the runtime and a cached WinForms SDK in `NUGET_PACKAGES` or the default NuGet cache.
 
+In an approved exclusive slot, diagnostic runs MAY use `--foreground-handoff` with `--owned-window-capture`. If prompted, select the named fixture from the Windows taskbar. Leave its controls untouched.
+
+The runner checks the exact window, process and title before continuing. If the window changes or does not reach the foreground, the run stops.
+
 ## Ownership and cleanup
 
 | Target | What the harness verifies |

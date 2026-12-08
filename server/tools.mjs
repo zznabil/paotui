@@ -1583,7 +1583,7 @@ const TOOLS = [
 	tool("capabilities", "Computer capabilities", "Backend, permissions, display count, lock state, takeover setting, and running server and tool schema versions.", obj({}), RO, async (a, ctx) => {
 		const s = await getProbe(ctx);
 		const stops = (peekSession("main") ?? s).escapeStops;
-		return [json({ ...s.capabilities, screenState: s.screenState, serverVersion: VERSION, toolSchemaVersion: TOOL_SCHEMA_VERSION, takeoverSetting: TAKEOVER, escapeStops: stops, host: HOST, dataDir: dataDir(), settings: SETTINGS, settingSources: SETTING_SOURCES, settingsFile: SETTINGS_FILE, platform: `win32-${process.arch}`,
+		return [json({ ...s.capabilities, screenState: s.screenState, serverVersion: VERSION, toolSchemaVersion: TOOL_SCHEMA_VERSION, takeoverSetting: TAKEOVER, escapeStops: stops, host: HOST, dataDir: dataDir(), settings: SETTINGS, settingSources: SETTING_SOURCES, settingsFile: SETTINGS_FILE, platform: "win32-x64",
 			inputVerification: { blocking: false, capture: "before-after" } })];
 	}),
 	tool("list_displays", "List displays", "Monitors with global logical geometry and pixel size.", obj({}), RO, async (a, ctx) => [json(await (await getProbe(ctx)).listDisplays())]),

@@ -516,7 +516,7 @@ if __name__ == "__main__":
         browser = scratch / "browser" / installed.name
         shutil.copytree(installed.resolve().parent, browser.parent)
         # Reuse an existing cache read-only. The fixture installs into its temporary directory if needed.
-        leaf = f"pi-natives-win32-{'arm64' if os.environ.get('PROCESSOR_ARCHITECTURE') == 'ARM64' else 'x64'}"
+        leaf = "pi-natives-win32-x64"
         cache = Path.home() / ".cache" / "paotui" / "node_modules" / "@oh-my-pi" / leaf
         if (cache / "package.json").is_file():
             shutil.copytree(cache, scratch / "plugin-data" / "node_modules" / "@oh-my-pi" / leaf)

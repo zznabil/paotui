@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { NATIVE_BINARY, NATIVE_LEAF, NATIVE_TARBALL, NATIVE_VERSION } from "../server/platform.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const problems = [];
@@ -29,35 +30,31 @@ if (tagAt > 0) {
 	if (tag !== `v${pkg.version}`) fail(`tag ${tag} != v${pkg.version} (package.json and plugin manifests)`);
 }
 
-// Windows packages: both supported Node architectures use the same archives.
-const arches = ["x64", "arm64"];
-const addonNames = arches.map(arch => `pi-natives-win32-${arch}`);
+// Both release archive formats bundle exactly the pinned Windows x64 addon.
+const addonName = NATIVE_LEAF.split("/")[1];
 const deps = pkg.optionalDependencies ?? {};
-const nativeVersion = /export const NATIVE_VERSION = "([^"]+)"/.exec(readFileSync(path.join(root, "server/native.mjs"), "utf8"))?.[1];
 const exactEntries = (items, expected) =>
 	Array.isArray(items) && items.length === expected.length && expected.every(item => items.includes(item));
-if (!exactEntries(pkg.os, ["win32"]) || !exactEntries(pkg.cpu, arches))
-	fail("package.json must target Windows x64 and Arm64 only");
-if (!/^\d+\.\d+\.\d+-paotui\.\d+$/.test(nativeVersion ?? "") ||
-	!exactEntries(Object.keys(deps), addonNames.map(name => `@oh-my-pi/${name}`)) ||
-	!addonNames.every(name => deps[`@oh-my-pi/${name}`] ===
-		`https://github.com/zznabil/paotui/releases/download/v${pkg.version}/${name}-${nativeVersion}.tgz`))
-	fail("package.json must pin both paotui-built Windows addons from this release");
+if (!exactEntries(pkg.os, ["win32"]) || !exactEntries(pkg.cpu, ["x64"]))
+	fail("package.json must target Windows x64 only");
+if (!/^\d+\.\d+\.\d+-paotui\.\d+$/.test(NATIVE_VERSION) ||
+	!exactEntries(Object.keys(deps), [NATIVE_LEAF]) ||
+	deps[NATIVE_LEAF] !== `https://github.com/zznabil/paotui/releases/download/v${pkg.version}/${NATIVE_TARBALL}`)
+	fail("package.json must pin only the paotui-built Windows x64 addon from this release");
 
 if (process.argv.includes("--bundled")) {
 	const scope = "node_modules/@oh-my-pi";
 	const entries = dir => readdirSync(path.join(root, dir));
-	if (!exists(scope) || !exactEntries(entries(scope), addonNames)) {
-		fail("release archive must bundle both Windows addons and no foreign native targets");
+	if (!exists(scope) || !exactEntries(entries(scope), [addonName])) {
+		fail("release archive must bundle the Windows x64 addon and no other native targets");
 	} else {
-		for (const [index, name] of addonNames.entries()) {
-			const dir = `${scope}/${name}`;
-			const manifest = exists(`${dir}/package.json`) && read(`${dir}/package.json`);
-			if (!manifest || manifest.name !== `@oh-my-pi/${name}` || manifest.version !== nativeVersion ||
-				!exactEntries(manifest.os, ["win32"]) || !exactEntries(manifest.cpu, [arches[index]]) ||
-				!entries(dir).some(file => file.endsWith(".node")))
-				fail(`release archive is missing the pinned Windows ${arches[index]} addon at ${dir}`);
-		}
+		const dir = `${scope}/${addonName}`;
+		const manifest = exists(`${dir}/package.json`) && read(`${dir}/package.json`);
+		if (!manifest || manifest.name !== NATIVE_LEAF || manifest.version !== NATIVE_VERSION ||
+			!exactEntries(manifest.os, ["win32"]) || !exactEntries(manifest.cpu, ["x64"]) ||
+			manifest.main !== `./${NATIVE_BINARY}` ||
+			!exactEntries(entries(dir).filter(file => file.endsWith(".node")), [NATIVE_BINARY]))
+			fail(`release archive is missing the pinned Windows x64 addon at ${dir}`);
 	}
 	const require = createRequire(path.join(root, "package.json"));
 	for (const [name, version] of Object.entries(pkg.dependencies)) {

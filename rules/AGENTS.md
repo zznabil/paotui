@@ -1,6 +1,6 @@
 # paotui plugin: desktop computer use
 
-The `paotui` MCP server runs on Windows 11 only (build 22000 or later). It controls windows, screenshots, accessibility (AX) trees, native input and the clipboard. These rules apply whenever you use its tools.
+The `paotui` MCP server runs on Windows x64 only (Windows 11 or Server 2025, build 22000 or later). It controls windows, screenshots, accessibility (AX) trees, native input and the clipboard. These rules apply whenever you use its tools.
 
 ## Safety (critical)
 

@@ -1,8 +1,8 @@
 {
   "name": "paotui",
   "displayName": "Paotui",
-  "version": "0.14.0",
-  "description": "Windows 11 only. List windows, take screenshots, inspect accessibility trees, send native input and access the clipboard.",
+  "version": "0.15.0",
+  "description": "Windows x64 only. List windows, take screenshots, inspect accessibility trees, send native input and access the clipboard.",
   "author": {
     "name": "zznabil"
   },

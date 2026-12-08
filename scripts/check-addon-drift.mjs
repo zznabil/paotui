@@ -1,11 +1,12 @@
 // Addon drift check. The plugin pins the oh-my-pi desktop addon exactly. This script reports:
-//   1. local mismatch: a pin location disagrees with `server/native.mjs` NATIVE_VERSION
-//   2. upstream drift: npm publishes a newer version of a pinned leaf package
+//   1. local mismatch: a pin location disagrees with `server/platform.mjs` NATIVE_VERSION
+//   2. upstream drift: npm publishes a different version of the Windows x64 leaf package
 // Usage: node scripts/check-addon-drift.mjs [--offline]
 // Exit: 0 in sync, 1 mismatch or drift, 2 npm unreachable (online mode only).
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { NATIVE_LEAF } from "../server/platform.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = rel => readFileSync(path.join(root, rel), "utf8");
@@ -13,29 +14,31 @@ const read = rel => readFileSync(path.join(root, rel), "utf8");
 /** Every place that names the pinned version, as { where, version }. */
 export function collectPins(files) {
 	const pins = [];
-	const nv = /export const NATIVE_VERSION = "([^"]+)"/.exec(files.native);
-	pins.push({ where: "server/native.mjs NATIVE_VERSION", version: nv?.[1] });
+	const nv = /export const NATIVE_VERSION = "([^"]+)"/.exec(files.platform);
+	pins.push({ where: "server/platform.mjs NATIVE_VERSION", version: nv?.[1] });
 	const deps = JSON.parse(files.pkg).optionalDependencies ?? {};
-	for (const [name, spec] of Object.entries(deps))
-		pins.push({ where: `package.json ${name}`, version: /pi-natives-win32-(?:x64|arm64)-([^/]+)\.tgz$/.exec(spec)?.[1] });
+	const spec = deps[NATIVE_LEAF];
+	const packageVersion = typeof spec === "string" ? /\/pi-natives-win32-x64-([^/]+)\.tgz$/.exec(spec)?.[1] : undefined;
+	pins.push({ where: `package.json ${NATIVE_LEAF}`, version: packageVersion });
+	for (const name of Object.keys(deps)) {
+		if (name !== NATIVE_LEAF) pins.push({ where: `package.json unexpected native dependency ${name}` });
+	}
 	const notice = /version ([0-9][^\s,(]*)/.exec(files.notice);
 	pins.push({ where: "NOTICE", version: notice?.[1] });
-	const readme = /pi-natives-win32-<arch>@([0-9][^\s`(,]*)/.exec(files.readme);
+	const readme = /pi-natives-win32-x64@([0-9][^\s`(,]*)/.exec(files.readme);
 	pins.push({ where: "README.md", version: readme?.[1] });
 	return pins;
 }
 
 /** Locations whose version differs from NATIVE_VERSION (a missing version counts as a mismatch). */
 export function localMismatches(pins) {
-	const want = pins.find(p => p.where.startsWith("server/native.mjs"))?.version;
-	return pins.filter(p => p.version !== want).map(p => ({ ...p, want }));
+	const want = pins[0].version;
+	return pins.filter(p => !p.version || p.version !== want).map(p => ({ ...p, want }));
 }
 
-/** Leaf packages whose npm `latest` differs from the pinned version. */
+/** The Windows x64 leaf's npm `latest`, if it differs from the pinned base version. */
 export function upstreamDrift(want, latest) {
-	return Object.entries(latest)
-		.filter(([, version]) => version !== want)
-		.map(([name, version]) => ({ name, pinned: want, latest: version }));
+	return latest === want ? null : { name: NATIVE_LEAF, pinned: want, latest };
 }
 
 async function npmLatest(name) {
@@ -47,7 +50,7 @@ async function npmLatest(name) {
 async function main() {
 	const offline = process.argv.includes("--offline");
 	const files = {
-		native: read("server/native.mjs"),
+		platform: read("server/platform.mjs"),
 		pkg: read("package.json"),
 		// Native builds belong to paotui; upstream drift compares their unpatched base version.
 		notice: read("NOTICE"),
@@ -55,34 +58,31 @@ async function main() {
 	};
 	const pins = collectPins(files);
 	const want = pins[0].version;
-	let failed = false;
 	const bad = localMismatches(pins);
 	console.log(`pinned addon: ${want} (${pins.length} locations)`);
 	for (const m of bad) {
-		failed = true;
 		console.log(`MISMATCH ${m.where}: ${m.version ?? "not found"} (expected ${m.want})`);
 	}
-	if (offline) {
-		console.log(bad.length ? "offline: local pins disagree" : "offline: local pins agree");
-		process.exitCode = failed ? 1 : 0;
+	if (offline || bad.length) {
+		console.log(bad.length ? "local pins disagree" : "offline: local pins agree");
+		process.exitCode = bad.length ? 1 : 0;
 		return;
 	}
-	const leaves = Object.keys(JSON.parse(files.pkg).optionalDependencies ?? {});
 	let latest;
 	try {
-		latest = Object.fromEntries(await Promise.all(leaves.map(async n => [n, await npmLatest(n)])));
+		latest = await npmLatest(NATIVE_LEAF);
 	} catch (error) {
 		console.log(`npm unreachable: ${error.message}`);
 		process.exitCode = 2;
 		return;
 	}
 	const drift = upstreamDrift(want.split("-")[0], latest);
-	for (const d of drift) {
-		failed = true;
-		console.log(`DRIFT ${d.name}: pinned ${d.pinned}, npm latest ${d.latest}`);
+	if (drift) {
+		console.log(`DRIFT ${drift.name}: pinned ${drift.pinned}, npm latest ${drift.latest}`);
+		process.exitCode = 1;
+	} else {
+		console.log(`in sync: ${NATIVE_LEAF} at npm latest ${latest}`);
 	}
-	if (!failed) console.log(`in sync: all ${leaves.length} leaves at npm latest ${want}`);
-	process.exitCode = failed ? 1 : 0;
 }
 
 // A symlinked install directory must not prevent the CLI from running.

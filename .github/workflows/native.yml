@@ -8,16 +8,8 @@ permissions:
 
 jobs:
   build:
-    name: Native Windows ${{ matrix.arch }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
-    runs-on: ${{ matrix.runner }}
+    name: Native Windows x64
+    runs-on: windows-latest
     timeout-minutes: 45
     # Keep dependency sources and patch context in LF form on Windows.
     env:
@@ -38,7 +30,7 @@ jobs:
         id: native
         with:
           path: .native-build/leaf
-          key: paotui-native-${{ matrix.arch }}-${{ hashFiles('patches/native-advisory.patch', 'scripts/build-native.mjs', 'server/native.mjs') }}
+          key: paotui-native-x64-${{ hashFiles('patches/native-advisory.patch', 'scripts/build-native.mjs', 'server/platform.mjs') }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.native.outputs.cache-hit != 'true'
         with:
@@ -66,12 +58,14 @@ jobs:
           path: .native-build/leaf
           key: ${{ steps.native.outputs.cache-primary-key }}
       - name: Pack the native leaf with Windows bsdtar
+        id: pack
         run: |
           mkdir -p .native-build/dist
-          version="$(node -p 'require("./.native-build/leaf/package/package.json").version')"
-          "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -czf ".native-build/dist/pi-natives-win32-${{ matrix.arch }}-$version.tgz" -C .native-build/leaf package
+          archive="$(node --input-type=module -e 'import { NATIVE_TARBALL } from "./server/platform.mjs"; console.log(NATIVE_TARBALL)')"
+          "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -czf ".native-build/dist/$archive" -C .native-build/leaf package
+          echo "archive=.native-build/dist/$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: paotui-native-${{ matrix.arch }}
-          path: .native-build/dist/*.tgz
+          name: paotui-native-x64
+          path: ${{ steps.pack.outputs.archive }}
           if-no-files-found: error

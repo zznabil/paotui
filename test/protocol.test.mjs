@@ -3,7 +3,7 @@
 // guard fails with a native error instead of acting.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -21,21 +21,34 @@ const initialize = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize",
 	protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "host-check", version: "1" },
 } }) + "\n";
 
-function startAs({ platform, release, arch = process.arch }, env = {}) {
-	const index = pathToFileURL(path.join(root, "server", "index.mjs")).href;
+function startAs({ platform, release, arch = process.arch, spawnAttempt }, env = {}, entry = path.join(root, "server/index.mjs"), args = []) {
+	const url = pathToFileURL(entry).href;
 	const bootstrap = `
+		const attempt = ${JSON.stringify(spawnAttempt)};
+		if (attempt) {
+			const { default: childProcess } = await import("node:child_process");
+			const { writeFileSync } = await import("node:fs");
+			for (const api of ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"]) {
+				childProcess[api] = () => {
+					writeFileSync(attempt, api);
+					throw new Error("Host refusal attempted to start a subprocess");
+				};
+			}
+		}
 		import os from "node:os";
 		import { syncBuiltinESMExports } from "node:module";
 		Object.defineProperties(process, {
 			platform: { value: ${JSON.stringify(platform)} },
 			arch: { value: ${JSON.stringify(arch)} },
 		});
+		// Keep the real SystemRoot at process startup for Windows' crypto provider.
+		Object.assign(process.env, ${JSON.stringify(env)});
 		os.release = () => ${JSON.stringify(release)};
 		syncBuiltinESMExports();
-		await import(${JSON.stringify(index)});
+		await import(${JSON.stringify(url)});
 	`;
-	return spawnSync(process.execPath, ["--input-type=module", "-e", bootstrap], {
-		input: initialize, encoding: "utf8", timeout: 5000, env: { ...process.env, ...env },
+	return spawnSync(process.execPath, ["--input-type=module", "-e", bootstrap, "--", entry, ...args], {
+		input: initialize, encoding: "utf8", timeout: 5000,
 	});
 }
 
@@ -44,16 +57,14 @@ test("unsupported hosts exit before answering MCP or reading settings", () => {
 	try {
 		// An eager settings read would produce a second error before the refusal.
 		writeFileSync(path.join(data, "settings.json"), "{ invalid");
-		const refusal = "[paotui] Unsupported host: paotui requires Windows 11 (build 22000 or later). Run paotui on a supported Windows 11 host.\n";
+		const refusal = "[paotui] Unsupported host: paotui requires Windows 11 or Server 2025 (build 22000 or later). Run paotui on a supported Windows x64 host.\n";
 		for (const [host, message] of [
 			[{ platform: "linux", release: "6.12.22000" }, refusal],
 			[{ platform: "darwin", release: "24.0.22000" }, refusal],
 			[{ platform: "win32", release: "10.0.21999" }, refusal],
 			[{ platform: "win32", release: "10.0" }, refusal],
-			[{ platform: "win32", release: "10.0.22000", arch: "ia32" },
-				"[paotui] Unsupported Node.js architecture: ia32. Run paotui with Windows x64 or Arm64 Node.js.\n"],
 		]) {
-			const r = startAs(host, { CLAUDE_PLUGIN_DATA: data });
+			const r = startAs(host, { PAOTUI_DATA_DIR: data, PAOTUI_NATIVE_FILE: "" });
 			assert.equal(r.status, 1, r.error?.message ?? r.stderr);
 			assert.equal(r.stdout, "");
 			assert.equal(r.stderr, message);
@@ -61,6 +72,60 @@ test("unsupported hosts exit before answering MCP or reading settings", () => {
 	} finally {
 		rmSync(data, { recursive: true, force: true });
 	}
+});
+
+test("unsupported architectures refuse before MCP startup, npm or host installation from a cold checkout", async t => {
+	const dir = mkdtempSync(path.join(os.tmpdir(), "paotui-unsupported-arch-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const data = path.join(dir, "data"), home = path.join(dir, "home"), systemRoot = path.join(dir, "Windows");
+	for (const loc of [data, path.join(home, ".codex"), path.join(systemRoot, "System32")]) mkdirSync(loc, { recursive: true });
+	const sourceSetup = path.join("scripts", "install-source.mjs");
+	mkdirSync(path.join(dir, "scripts"));
+	const input = path.join(home, ".codex", "config.toml");
+	writeFileSync(input, 'model = "keep" # untouched\n');
+	writeFileSync(path.join(data, "settings.json"), "{ invalid");
+	const kernel = Buffer.alloc(134);
+	kernel.writeUInt16LE(0x5a4d, 0);
+	kernel.writeUInt32LE(128, 0x3c);
+	kernel.writeUInt32LE(0x4550, 128);
+	kernel.writeUInt16LE(0xaa64, 132);
+	const image = path.join(systemRoot, "System32", "ntoskrnl.exe");
+	writeFileSync(image, kernel);
+	for (const rel of ["server", "bin", "installer", "package.json", sourceSetup])
+		cpSync(path.join(root, rel), path.join(dir, rel), { recursive: true });
+
+	const env = { USERPROFILE: home, HOME: home, CODEX_HOME: path.dirname(input),
+		APPDATA: path.join(home, "roaming"), LOCALAPPDATA: path.join(home, "local"),
+		npm_config_cache: path.join(dir, "npm-cache"), XDG_CACHE_HOME: path.join(home, ".cache"),
+		PAOTUI_INSTALL_DIR: path.join(dir, "shared"), PAOTUI_DATA_DIR: data, PAOTUI_NATIVE_FILE: "" };
+	const spawnAttempt = path.join(dir, "spawn-attempt");
+	const checkoutBefore = readdirSync(dir);
+	for (const [label, arch, message, SystemRoot = systemRoot] of [
+		["Arm64 Node", "arm64", "Unsupported Node.js architecture: arm64. Run paotui with x64 Node.js on a Windows x64 host."],
+		["32-bit Node", "ia32", "Unsupported Node.js architecture: ia32. Run paotui with x64 Node.js on a Windows x64 host."],
+		["x64 emulation on Arm64", "x64", "Unsupported Windows architecture: Arm64. Run paotui on a Windows x64 host."],
+		["unreadable host image", "x64", "Cannot verify Windows architecture: the Windows kernel image is unreadable. Run paotui on a Windows x64 host with readable system files.",
+			path.join(dir, "No Windows image")],
+	]) await t.test(label, () => {
+		const host = { platform: "win32", release: "10.0.22000", arch, spawnAttempt };
+		const isolated = { ...env, SystemRoot };
+		const refused = (r, prefix) => {
+			assert.ifError(r.error);
+			assert.equal(r.status, 1, r.stderr);
+			assert.equal(r.stdout, "");
+			assert.equal(r.stderr, `${prefix}${message}\n`);
+		};
+		refused(startAs(host, isolated, path.join(dir, "server/index.mjs")), "[paotui] ");
+		refused(startAs(host, { ...isolated, PAOTUI_NATIVE_FILE: image }, path.join(dir, "server/index.mjs")), "[paotui] ");
+		for (const command of ["install", "uninstall"])
+			refused(startAs(host, isolated, path.join(dir, "bin/paotui.mjs"), [command, "codex"]), "paotui: ");
+		refused(startAs(host, isolated, path.join(dir, sourceSetup)), "paotui: ");
+		assert.equal(readFileSync(input, "utf8"), 'model = "keep" # untouched\n');
+		assert.equal(readFileSync(path.join(data, "settings.json"), "utf8"), "{ invalid");
+		assert.deepEqual(readdirSync(data), ["settings.json"]);
+		assert.deepEqual(readdirSync(home), [".codex"]);
+		assert.deepEqual(readdirSync(dir), checkoutBefore, "Refusal must not spawn npm or create install, cache or checkout files");
+	});
 });
 
 test("Windows 11's minimum build starts and answers MCP", async () => {
@@ -365,7 +430,7 @@ for (const npmExits of [false, true]) test(npmExits
 		await s.init();
 		const r = await s.call("capabilities");
 		assert.match(textOf(r), /^InstallTimeout: npm install of @oh-my-pi\/pi-natives-.* took longer than 1 ms/);
-		const leaf = `@oh-my-pi/pi-natives-win32-${process.arch}`;
+		const leaf = "@oh-my-pi/pi-natives-win32-x64";
 		const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
 		assert.deepEqual(JSON.parse(readFileSync(path.join(data, "package.json"), "utf8")).dependencies,
 			{ [leaf]: pkg.optionalDependencies[leaf] }, "first-use installation must fetch the paotui release, not stock npm");

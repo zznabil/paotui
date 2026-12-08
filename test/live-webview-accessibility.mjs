@@ -6,6 +6,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { startServer, textOf } from "./client.mjs";
+import { waitForOwnedForeground } from "./owned-window-foreground.mjs";
 import { startProcessInventory } from "./scorecard-processes.mjs";
 
 assert.equal(process.platform, "win32");
@@ -177,10 +178,10 @@ body { margin: 8px; font: 14px sans-serif } .row { display: flex; align-items: c
  </span></div>
  <div class="row"><label><input type="checkbox" onchange="count('checkbox')"> Exposed checkbox</label>
   <label><input type="checkbox" id="mixed"> Mixed checkbox</label>
-  <label><input type="radio" name="choice" checked> First choice</label><label><input type="radio" name="choice"> Second choice</label></div>
+  <label><input type="radio" name="choice" checked> First choice</label><label><input type="radio" name="choice" onchange="count('choice')"> Second choice</label></div>
  <div class="row"><input aria-label="Web edit" value="scratch" onfocus="webFocus(true)" onblur="webFocus(false)"><button onclick="chrome.webview.postMessage('save')">Open scratch Save As</button></div>
  <div class="row"><span id="action">Action count 0</span><span id="cover">Pointer count 0</span><span id="checkbox">Toggle count 0</span><span id="web-focus">Web focus absent</span></div>
- <div class="row"><span id="underlay">Overlay underlay count 0</span><span id="overlay">Overlay top count 0</span></div>
+ <div class="row"><span id="underlay">Overlay underlay count 0</span><span id="overlay">Overlay top count 0</span><span id="choice">Second choice count 0</span></div>
  <table role="grid" aria-label="Fixture table"><tr><th>Amount</th></tr><tr><td>42</td></tr></table>
  <div role="tablist" aria-label="Fixture tabs"><button role="tab" aria-selected="true">Fixture one</button><button role="tab" aria-selected="false">Fixture two</button></div>
  <div class="row"><button>Shared label</button><button>Shared label</button><span id="scroll-status">Not scrolled</span>
@@ -252,9 +253,15 @@ async function pointerAndState(w) {
 		checked: "true", count: 1, warnings: exposedWarnings }));
 	if (checkboxHit?.title === box.title) assert.deepEqual(exposedWarnings, []);
 	else assert.ok(!exposedWarnings.length || (exposedWarnings.length === 1 && /Pointer verification unavailable/.test(exposedWarnings[0])), exposed.text);
-	ok(await click(w, b.title), "select second radio");
-	const selected = [(await node(w, a.title)).selected, (await node(w, b.title)).selected];
-	assert.deepEqual(selected, [false, true]);
+	const radio = await click(w, b.title);
+	ok(radio, "select second radio");
+	console.log(JSON.stringify({ probe: "radio delivery", warnings: pointerWarning(radio) }));
+	await state(w, "Second choice count ", ["Second choice count 1"]);
+	const selected = await wait("second radio selection", async () => {
+		const first = (await node(w, a.title)).selected;
+		const second = (await node(w, b.title)).selected;
+		return first === false && second === true && [first, second];
+	});
 	const beneath = await node(w, "Underlay target");
 	const overlayHit = await hit(w, beneath);
 	if (overlayHit?.role === "button") assert.equal(overlayHit.title, "DOM overlay");
@@ -268,6 +275,7 @@ async function pointerAndState(w) {
 		"-Left", String(Math.floor(target.x - 8)), "-Top", String(Math.floor(target.y - 8)));
 	try {
 		const cover = await identify(app);
+		await activate(cover, app);
 		assert.ok(cover.x <= target.x && cover.y <= target.y && cover.x + cover.width >= target.x + target.width && cover.y + cover.height >= target.y + target.height);
 		assert.equal((await hit(cover, target))?.title, "Cover clicks 0");
 		const reply = await click(w, target.title, { foreground: false });
@@ -280,16 +288,13 @@ async function pointerAndState(w) {
 	} finally { stop(app); }
 }
 
-async function activate(target) {
-	if (!(await owned(target)).focused) ok(await call("raise_window", { id: target.id }), "activate owned fixture");
-	await owned(target, true);
-}
+const activate = (target, app) => waitForOwnedForeground(app.child, target, windows);
 
 const coverArgs = w => ["-MarkerColor", "#2C66BD", "-WatchClicks",
 	"-Left", String(Math.floor(w.x + 8)), "-Top", String(Math.floor(w.y + 8))];
 
-async function activation(w) {
-	await activate(w);
+async function activation(w, app) {
+	await activate(w, app);
 	ok(await press(w, "Action item"), "embedded host already foreground");
 	await state(w, "Action count ", ["Action count 1"]);
 	const scroll = await node(w, "Scroll item");
@@ -302,7 +307,7 @@ async function activation(w) {
 	const ordinary = form("scorecard-form.ps1", "ordinary-cover", ...coverArgs(w));
 	try {
 		const cover = await identify(ordinary);
-		await activate(cover);
+		await activate(cover, ordinary);
 		assert.ok(cover.x < w.x + w.width && cover.x + cover.width > w.x && cover.y < w.y + w.height && cover.y + cover.height > w.y);
 		const refused = await press(w, "Action item", { client: refuse, foreground: false });
 		errorNoSend(refused, "explicit refusal");
@@ -325,7 +330,7 @@ async function deniedActivation(w) {
 	const locked = form("scorecard-form.ps1", "locked-cover", ...coverArgs(w), "-LockOnClick", "-ProbeLog", probeLog);
 	try {
 		const cover = await identify(locked);
-		await activate(cover);
+		await activate(cover, locked);
 		ok(await coordinateClick(cover, "Cover clicks 0", true), "give the owned cover the last pointer input");
 		await state(cover, "Cover clicks ", ["Cover clicks 1"]);
 		const lock = await wait("owned foreground-lock result", () => existsSync(probeLog) && readFileSync(probeLog, "utf8"));
@@ -341,7 +346,7 @@ async function deniedActivation(w) {
 }
 
 async function focusAndModal(w, app) {
-	await activate(w);
+	await activate(w, app);
 	ok(await click(w, "Web edit"), "focus WebView edit");
 	await node(w, "Web focus observed");
 	const webFocus = await focused(w, "Web edit");
@@ -371,13 +376,13 @@ async function focusAndModal(w, app) {
 }
 
 async function savePaths(w, app) {
-	await activate(w);
+	await activate(w, app);
 	for (const [trial, method] of [[1, "press"], [2, "pointer"], [3, "cancel"], [4, "invalid"]]) {
 		const destination = path.join(dir, `saved-${trial}.txt`);
 		ok(await click(w, "Open scratch Save As"), "open native picker from WebView");
 		const dialog = await identify(app, `${app.title} Save As ${trial}`);
 		assert.equal(await rootOwner(dialog), w.id);
-		await activate(dialog);
+		await activate(dialog, app);
 		const filename = async () => (await find(dialog, { role: "textfield", title: "File name:", exact: true, limit: 1 }))[0];
 		const input = await wait("editable picker filename", filename);
 		const value = method === "invalid" ? "paotui-invalid|file.txt" : destination;
@@ -409,6 +414,7 @@ async function savePaths(w, app) {
 	console.log(JSON.stringify({ issue: 92, saveLog, byteExact: [1, 2], invalidFilenameObserved: true }));
 }
 
+const failures = [];
 try {
 	for (const [client, policy] of [[main, "prefer"], [refuse, "refuse"], [before, "prefer"]]) {
 		assert.ok((await client.init()).result, "MCP fixture server did not initialise");
@@ -418,29 +424,34 @@ try {
 		assert.doesNotMatch(String(JSON.stringify(capabilities.screenState)), /"(?:locked|screenLocked)":true/i);
 	}
 	const app = form("scorecard-webview2.ps1", "composition", "-Page", page, "-Profile", path.join(dir, "profile"),
-		"-Sdk", sdk, "-Arch", process.arch, "-Composition");
+		"-Sdk", sdk, "-Composition");
 	const w = await identify(app);
 	await node(w, "Fixture scope");
-	if (!(await owned(w)).focused) ok(await call("raise_window", { id: w.id }), "foreground owned composition host");
-	await owned(w, true);
+	await activate(w, app);
 	await traversal(w);
 	await pointerAndState(w);
-	await activation(w);
+	await activation(w, app);
 	await savePaths(w, app);
 	await focusAndModal(w, app);
 	await deniedActivation(w);
-} finally {
-	try {
-		for (const client of clients) client.close({ force: true });
-		for (const child of children) stop({ child });
-		const cleaned = await wait("all owned worker and WebView processes exit", async () => {
-			const job = await inventory.snapshot();
-			return job.rootPresent && job.active === 1 && job.live.length === 0 &&
-				job.total === job.admissions.length && [...fixturePids].every(pid => job.admissions.includes(pid)) && job;
-		});
-		console.log(JSON.stringify({ cleanup: "verified exit", spawned: cleaned.total - 1 }));
-	} finally {
-		try { await inventory.stop(); }
-		finally { rmSync(dir, { force: true, recursive: true, maxRetries: 8, retryDelay: 200 }); }
-	}
+} catch (error) {
+	failures.push(error);
 }
+try {
+	for (const client of clients) client.close({ force: true });
+	for (const child of children) stop({ child });
+	const cleaned = await wait("all owned worker and WebView processes exit", async () => {
+		const job = await inventory.snapshot();
+		return job.rootPresent && job.active === 1 && job.live.length === 0 &&
+			job.total === job.admissions.length && [...fixturePids].every(pid => job.admissions.includes(pid)) && job;
+	});
+	console.log(JSON.stringify({ cleanup: "verified exit", spawned: cleaned.total - 1 }));
+} catch (error) {
+	failures.push(error);
+}
+try { await inventory.stop(); }
+catch (error) { failures.push(error); }
+try { rmSync(dir, { force: true, recursive: true, maxRetries: 8, retryDelay: 200 }); }
+catch (error) { failures.push(error); }
+if (failures.length === 1) throw failures[0];
+if (failures.length > 1) throw new AggregateError(failures, "The owned journey reported multiple failures");

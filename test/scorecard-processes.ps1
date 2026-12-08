@@ -85,10 +85,12 @@ try {
         $live = foreach ($member in $view.members) {
             if ($member -eq $RootPid) { continue }
             $process = Get-Process -Id $member -ErrorAction SilentlyContinue
-            if ($process) {
-                @{pid=$member; started=$process.StartTime.ToUniversalTime().Ticks.ToString(); name=$process.ProcessName;
-                    titles=@($process.MainWindowTitle | Where-Object { $_ })}
-            }
+            if (!$process) { continue }
+            # The member can exit after Get-Process. Job accounting still records it.
+            $started = $process.StartTime
+            if ($null -eq $started) { continue }
+            @{pid=$member; started=$started.ToUniversalTime().Ticks.ToString(); name=$process.ProcessName;
+                titles=@($process.MainWindowTitle | Where-Object { $_ })}
         }
         @{status='inventory'; total=$view.total; active=$view.active; rootPresent=$view.members -contains $RootPid;
             admissions=$view.admissions; live=@($live | Where-Object { $_ })} | ConvertTo-Json -Depth 4 -Compress

@@ -8,6 +8,8 @@ The agent host calls the Node.js MCP server over stdio. The oh-my-pi native addo
 
 ## Supported hosts
 
+The installer and server require Windows 11 or Server 2025 on x64 with x64 Node.js. Windows on Arm, including x64 emulation, is unsupported.
+
 | Host | Registration | `--exclusive` disables |
 | :--- | :--- | :--- |
 | Claude Code (`claude`) | User skills-directory plugin, MCP and rules; refuses unmanaged paotui registrations | Not applicable |
@@ -44,7 +46,7 @@ npx --offline paotui install codex omp hermes --exclusive
 | Direct Claude Code plugin | Run `claude plugin marketplace add zznabil/paotui`, then `claude plugin install paotui@paotui`. To update, run `claude plugin marketplace update paotui` then `claude plugin update paotui@paotui`. Restart. |
 | Direct Antigravity plugin | Run `agy plugin install https://github.com/zznabil/paotui`. Before updating, close `agy` sessions and rerun the install. Remove with `agy plugin uninstall paotui`. |
 
-Backups remain under `%LOCALAPPDATA%\paotui\backups`. Direct repository plugins download the pinned addon on first use. If migrating from `computer@claude-computer`, remove it and update the allow-lists.
+Backups remain under `%LOCALAPPDATA%\paotui\backups`. Direct repository plugins download the pinned Windows x64 addon on first use. If migrating from `computer@claude-computer`, remove it and update the allow-lists.
 
 To uninstall from oh-my-pi only, run the following command.
 
@@ -153,4 +155,6 @@ Leave screenshots and clipboard reads out of auto-allow lists if you want a prom
 
 ## Development checks
 
-[Development commands](https://github.com/zznabil/paotui/blob/v0.12.0/README.md) · [Addon drift check](../scripts/check-addon-drift.mjs)
+Build and validate the release on Windows x64. Both archive formats MUST contain the same files and bundle the pinned x64 addon. `SHA256SUMS` MUST list both archives and the x64 native tarball.
+
+[Guarded source setup](../README.md#quick-start) · [Addon drift check](../scripts/check-addon-drift.mjs)

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { waitForOwnedForeground } from "./owned-window-foreground.mjs";
 import { chromiumPressOutcome, classifyAxLookup, earlyKeyRelease, failureAfterObservation, matchesObservedCell, pressKeysDelivery, refusalNote, sameAxRows, scorecardNotes, seededAxRows, seededTitle, webview2ClickOutcome, windowListing } from "./scorecard-checks.mjs";
 import { recordActivity, scoreMetrics, startActivity, successfulForegroundRetries, summarizeActivity } from "./scorecard-metrics.mjs";
 import { scorecardV2 } from "./scorecard-v2.mjs";
@@ -49,6 +50,41 @@ test("scorecard distinguishes a failed or truncated listing from an empty listin
 	assert.throws(() => windowListing(reply([win("1")]), 1), /incomplete/);
 	assert.throws(() => windowListing(reply([win("1"), win("1")]), 500), /incomplete/);
 	assert.deepEqual(windowListing(reply([]), 500), []);
+});
+
+test("foreground handoff waits for the inspected fixture, not a different foreground window", async () => {
+	const target = win("2", "Owned WebView");
+	const child = { pid: target.pid, exitCode: null, signalCode: null };
+	const other = { id: "3", pid: 20, title: target.title, focused: true };
+	const foreground = { ...target, focused: true };
+	const samples = [[target, other], [foreground]];
+	assert.equal(await waitForOwnedForeground(child, target, async () => samples.shift()), foreground);
+});
+
+test("foreground handoff stops when the fixture disappears, changes or exits", async () => {
+	const target = win("2", "Owned WebView");
+	const child = { pid: target.pid, exitCode: null, signalCode: null };
+	for (const replacement of [{ id: "3" }, { pid: 124 }, { title: "Other window" }]) {
+		const foreground = { ...target, ...replacement, focused: true };
+		await assert.rejects(waitForOwnedForeground(child, target, async () => [foreground], 0), /identity changed/);
+	}
+	await assert.rejects(waitForOwnedForeground({ ...child, exitCode: 0 }, target,
+		async () => [{ ...target, focused: true }], 0), /identity changed/);
+	await assert.rejects(waitForOwnedForeground(child, target, async () => [], 0), /identity changed/);
+});
+
+test("foreground handoff stops when it cannot read a window listing", async () => {
+	const target = win("2", "Owned WebView");
+	const child = { pid: target.pid, exitCode: null, signalCode: null };
+	await assert.rejects(waitForOwnedForeground(child, target, async () => {
+		throw new Error("listing failed");
+	}), /Could not read the foreground for Owned WebView: listing failed/);
+});
+
+test("foreground handoff times out without accepting an unfocused fixture", async () => {
+	const target = win("2", "Owned WebView");
+	const child = { pid: target.pid, exitCode: null, signalCode: null };
+	await assert.rejects(waitForOwnedForeground(child, target, async () => [target], 0), /Select the owned fixture/);
 });
 
 function fixtureCase(foreign = "") {

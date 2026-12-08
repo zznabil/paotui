@@ -11,7 +11,7 @@ import { collectPins, localMismatches, upstreamDrift } from "../scripts/check-ad
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const files = () => ({
-	native: readFileSync(path.join(root, "server/native.mjs"), "utf8"),
+	platform: readFileSync(path.join(root, "server/platform.mjs"), "utf8"),
 	pkg: readFileSync(path.join(root, "package.json"), "utf8"),
 	// Native cache keys follow build inputs, not the upstream package version.
 	notice: readFileSync(path.join(root, "NOTICE"), "utf8"),
@@ -20,7 +20,6 @@ const files = () => ({
 
 test("every pin location is found and agrees", () => {
 	const pins = collectPins(files());
-	assert.equal(pins.length, 5);
 	assert.ok(pins.every(p => /^\d+\.\d+\.\d+-paotui\.\d+$/.test(p.version ?? "")), JSON.stringify(pins));
 	assert.deepEqual(localMismatches(pins), []);
 });
@@ -34,15 +33,32 @@ test("a changed or unreadable pin is a mismatch", () => {
 	assert.deepEqual(localMismatches(missing).map(m => m.where), ["README.md"]);
 });
 
-test("upstream drift names each leaf that moved", () => {
-	assert.deepEqual(upstreamDrift("1.0.0", { a: "1.0.0", b: "1.0.0" }), []);
-	assert.deepEqual(upstreamDrift("1.0.0", { a: "1.0.0", b: "1.1.0" }), [{ name: "b", pinned: "1.0.0", latest: "1.1.0" }]);
+test("a missing x64 pin or extra native dependency fails the offline drift check", () => {
+	const f = files();
+	const pkg = JSON.parse(f.pkg);
+	const x64 = "@oh-my-pi/pi-natives-win32-x64";
+	const arm64 = "@oh-my-pi/pi-natives-win32-arm64";
+	pkg.optionalDependencies[arm64] = pkg.optionalDependencies[x64].replace("win32-x64", "win32-arm64");
+	const extra = collectPins({ ...f, pkg: JSON.stringify(pkg) });
+	assert.deepEqual(localMismatches(extra).map(m => m.where), [`package.json unexpected native dependency ${arm64}`]);
+	delete pkg.optionalDependencies[x64];
+	const missing = collectPins({ ...f, pkg: JSON.stringify(pkg) });
+	assert.deepEqual(localMismatches(missing).map(m => m.where), [
+		`package.json ${x64}`, `package.json unexpected native dependency ${arm64}`,
+	]);
+});
+
+test("upstream drift names the Windows x64 leaf and its changed version", () => {
+	assert.equal(upstreamDrift("1.0.0", "1.0.0"), null);
+	assert.deepEqual(upstreamDrift("1.0.0", "1.1.0"), {
+		name: "@oh-my-pi/pi-natives-win32-x64", pinned: "1.0.0", latest: "1.1.0",
+	});
 });
 
 test("the script exits 0 when pins agree and 1 when one is broken", () => {
 	const tmp = mkdtempSync(path.join(os.tmpdir(), "drift-"));
 	try {
-		for (const rel of ["scripts/check-addon-drift.mjs", "server/native.mjs", "package.json", "NOTICE", "README.md"]) {
+		for (const rel of ["scripts/check-addon-drift.mjs", "server/platform.mjs", "package.json", "NOTICE", "README.md"]) {
 			mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
 			cpSync(path.join(root, rel), path.join(tmp, rel));
 		}

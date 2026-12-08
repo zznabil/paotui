@@ -9,7 +9,7 @@
 //          [--runs 5] [--stall-runs 2] [--only a,b] [--out <file>]
 //          [--stress-tab N] (adds N unscored Tab+text runs under UIA load)
 //          [--escape-gate] [--isolated-clipboard] [--desktop quiet|contention|diagnostic]
-//          [--owned-window-capture] (requires an explicit real addon)
+//          [--owned-window-capture] [--foreground-handoff]
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +21,7 @@ import { pngDimensions } from "../server/blank.mjs";
 import { inputActions } from "../server/input-audit.mjs";
 import { estimateImageTokens } from "../server/image-cost.mjs";
 import { excelCommand, excelOwnership } from "./scorecard-excel.mjs";
+import { OwnedForegroundError } from "./owned-window-foreground.mjs";
 import { startProcessInventory } from "./scorecard-processes.mjs";
 import { scorecardV2, V2_BUDGETS } from "./scorecard-v2.mjs";
 import { failureAfterObservation, matchesObservedCell, refusalNote, scorecardNotes, windowListing } from "./scorecard-checks.mjs";
@@ -48,6 +49,9 @@ if (!["quiet", "contention", "diagnostic"].includes(desktopMode)) throw new Erro
 const ONLY = desktopMode === "contention" ? new Set(["press_keys_dialog"]) : opt("only") ? new Set(opt("only").split(",")) : null;
 const webview2WriteOnly = ONLY?.size === 1 && ONLY.has("webview2_set_value");
 const ownedWindowCapture = argv.includes("--owned-window-capture");
+const foregroundHandoff = argv.includes("--foreground-handoff");
+if (foregroundHandoff && (desktopMode !== "diagnostic" || !ownedWindowCapture))
+	throw new Error("--foreground-handoff requires --owned-window-capture in diagnostic mode");
 class LiveInputStopped extends Error {}
 const ownedPids = new Set();
 const git = (...a) => {
@@ -676,12 +680,14 @@ const ISSUES = { ax_find_substring: [8], ax_find_exact: [8], type_text_tab: [6],
 const addDetail = (name, value) => (rec(name, V2_BUDGETS[name]).detail ??= []).push(value);
 const started = new Date().toISOString();
 const harnessHash = createHash("sha256");
+harnessHash.update(readFileSync(new URL("./owned-window-foreground.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n")).update("\0");
 for (const file of ["scorecard.mjs", "scorecard-v2.mjs", "scorecard-checks.mjs", "scorecard-metrics.mjs", "scorecard-machine.mjs", "scorecard-form.ps1", "scorecard-clipboard.ps1", "scorecard-webview2.ps1", "ax-frame-ocr.mjs", "scorecard-excel.mjs", "scorecard-excel.ps1", "scorecard-processes.mjs", "scorecard-processes.ps1"])
 	harnessHash.update(readFileSync(path.join(here, "test", file), "utf8").replace(/\r\n/g, "\n")).update("\0");
 if (ownedWindowCapture) harnessHash.update(readFileSync(new URL("./owned-window-capture.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n")).update("\0");
 const harnessSha256 = harnessHash.digest("hex");
 const activity = {};
-const desktop = { mode: desktopMode, disruptions: [], ...(ownedWindowCapture ? { ownedWindowCapture } : {}) };
+const desktop = { mode: desktopMode, disruptions: [], ...(ownedWindowCapture ? { ownedWindowCapture } : {}),
+	...(foregroundHandoff ? { foregroundHandoff } : {}) };
 const census = async (args = []) => {
 	const value = await excelCommand("Inventory", args);
 	if (value.status !== "inventory" || !Array.isArray(value.processes)) throw new Error(value.reason ?? "Process inventory unavailable");
@@ -702,7 +708,7 @@ try {
 	const initialized = await restartUt();
 	machine = machineMetadata({ excel: EXCEL, displays: parse(await ob.call("list_displays", {})), serverRoot, harnessSha256 });
 	v2 = scorecardV2({ ob, call: (...args) => ut.call(...args), parse, windows, wait, sleep, dir, record, detail: addDetail,
-		isolatedClipboard: argv.includes("--isolated-clipboard") });
+		foregroundHandoff, isolatedClipboard: argv.includes("--isolated-clipboard") });
 	if (desktopMode !== "diagnostic" || ownedWindowCapture) {
 		desktop.inputAtStart = await excelCommand("Desktop", []);
 		if (desktop.inputAtStart.name !== "Default") throw new Error("The input desktop is locked or unavailable");
@@ -770,7 +776,7 @@ try {
 				else record(name, V2_BUDGETS[name] ?? 0, { call: { isError: true, timedOut: initialized.timedOut }, effect: false,
 					note: "server under test did not initialize: " + (initialized.error?.message ?? "no initialize result") });
 			} catch (error) {
-				if (error instanceof LiveInputStopped) throw error;
+				if (error instanceof LiveInputStopped || error instanceof OwnedForegroundError) throw error;
 				const runs = rec(name, V2_BUDGETS[name] ?? 0).runs;
 				const note = "observer or harness error: " + String(error?.message ?? error).slice(0, 180);
 				runs[first] = failureAfterObservation({ note, calls: measured.calls, prior: runs[first] });

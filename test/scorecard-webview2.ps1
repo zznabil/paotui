@@ -1,8 +1,8 @@
-param([string]$Title, [string]$Page, [string]$Profile, [string]$Sdk, [string]$Arch,
+param([string]$Title, [string]$Page, [string]$Profile, [string]$Sdk,
     [switch]$Composition, [switch]$CompileOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$env:Path = (Join-Path $Sdk "runtimes/win-$Arch/native") + ';' + $env:Path
+$env:Path = (Join-Path $Sdk 'runtimes/win-x64/native') + ';' + $env:Path
 Add-Type -Path (Join-Path $Sdk 'lib/net462/Microsoft.Web.WebView2.Core.dll')
 if ($Composition) {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml

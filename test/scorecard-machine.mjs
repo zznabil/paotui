@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { NATIVE_LEAF } from "../server/platform.mjs";
 
 export function bravePath() {
 	const override = process.env.PAOTUI_SCORECARD_CHROMIUM;
@@ -27,7 +28,7 @@ export function loadedAddonVersion(line) {
 	if (!loaded) return null;
 	try {
 		const manifest = JSON.parse(readFileSync(path.join(path.dirname(loaded), "package.json"), "utf8"));
-		return manifest.name === `@oh-my-pi/pi-natives-${process.platform}-${process.arch}` && typeof manifest.version === "string" ? manifest.version : null;
+		return manifest.name === NATIVE_LEAF && typeof manifest.version === "string" ? manifest.version : null;
 	} catch { return null; }
 }
 
@@ -65,7 +66,7 @@ export function machineMetadata({ excel, displays, serverRoot, harnessSha256 }) 
 		apps: details.apps ?? null,
 		chromium: browser ? path.basename(browser) : null,
 		serverVersion: manifest?.version ?? null,
-		addonRequestedVersion: manifest?.optionalDependencies?.[`@oh-my-pi/pi-natives-${process.platform}-${process.arch}`] ?? null,
+		addonRequestedVersion: manifest?.optionalDependencies?.[NATIVE_LEAF] ?? null,
 		harnessSha256,
 		...(queryError ? { queryError } : {}),
 	};

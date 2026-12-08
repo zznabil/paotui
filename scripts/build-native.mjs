@@ -6,14 +6,14 @@ import { cpSync, mkdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { NATIVE_VERSION } from "../server/native.mjs";
+import { NATIVE_BINARY, NATIVE_TAG, NATIVE_VERSION, unsupportedHost } from "../server/platform.mjs";
 
 const revision = "a9fcb2a51bc7fc9f35796d872ade47c9298e114e";
+const unsupported = unsupportedHost();
+if (unsupported) throw new Error(unsupported);
 const root = realpathSync(path.resolve(import.meta.dir, ".."));
 const [sourceArg, outputArg] = process.argv.slice(2);
 assert.ok(sourceArg && outputArg, "Usage: bun scripts/build-native.mjs <disposable-source-checkout> <output-directory>");
-assert.equal(process.platform, "win32");
-assert.ok(["x64", "arm64"].includes(process.arch));
 const source = realpathSync(sourceArg);
 const output = path.resolve(outputArg);
 // Never apply our patch to the user's upstream checkout.
@@ -29,19 +29,19 @@ const patch = path.join(root, "patches", "native-advisory.patch");
 run("git", ["apply", "--check", patch]);
 run("git", ["apply", patch]);
 run(process.execPath, ["install", "--frozen-lockfile", "--ignore-scripts"]);
+// The pinned build:bindings script uses an x86-64-v2 CPU baseline.
 run(process.execPath, ["run", "build:bindings"], path.join(source, "packages", "natives"));
 const packageDir = path.join(source, "packages", "natives");
-const tag = `win32-${process.arch}`;
-const binary = path.join(packageDir, "native", `pi_natives.${tag}.node`);
+const binary = path.join(packageDir, "native", NATIVE_BINARY);
 // These helper modules come from the runtime-selected disposable source checkout.
 const { stampNativeVersion } = await import(pathToFileURL(path.join(source, "scripts", "stamp-native-version.ts")).href);
 await stampNativeVersion(binary, NATIVE_VERSION);
 const { generateNpmPackages } = await import(pathToFileURL(path.join(packageDir, "scripts", "gen-npm-packages.ts")).href);
-await generateNpmPackages({ packageDir, version: NATIVE_VERSION, tags: [tag] });
+await generateNpmPackages({ packageDir, version: NATIVE_VERSION, tags: [NATIVE_TAG] });
 const native = createRequire(import.meta.url)(binary);
 assert.equal(native.__piNativesBuildVersion(), NATIVE_VERSION);
 assert.ok(Object.getOwnPropertyDescriptor(native.DesktopSession.prototype, "verificationWarnings")?.get,
 	"built addon must support non-blocking verification");
 mkdirSync(output, { recursive: true });
-cpSync(path.join(packageDir, "npm", tag), path.join(output, "package"), { recursive: true });
-console.log(`Built paotui native ${NATIVE_VERSION} for ${tag} from ${revision}`);
+cpSync(path.join(packageDir, "npm", NATIVE_TAG), path.join(output, "package"), { recursive: true });
+console.log(`Built paotui native ${NATIVE_VERSION} for ${NATIVE_TAG} from ${revision}`);
