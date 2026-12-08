@@ -13,7 +13,7 @@
 | [#39](https://github.com/zznabil/paotui/issues/39) Chromium Invoke can take foreground | In an owned Chromium app behind Notepad, direct UIA Invoke incremented the button counter and changed the foreground HWND. Addon `19.3.0` initially refused before input. | `prefer` and `fallback` verify and activate that window, retry once and hand back focus when safe. `refuse` does not activate it. |
 
 **TL;DR:** These Windows observations separate native limits from paotui’s recovery steps.  
-The initial Excel repros used addon `19.2.1` on build 26300. Later rows label their own evidence; they do not assert every fault still reproduces on `19.4.4`.
+The initial Excel repros used addon `19.2.1` on build 26300. Later rows label their evidence; they do not establish that every fault still reproduces.
 
 ## Native follow-up
 
@@ -22,7 +22,7 @@ The initial Excel repros used addon `19.2.1` on build 26300. Later rows label th
 | UIA walks and modal Invoke | Native time bounds or an abandonable worker; dispatch Invoke without waiting for a new dialog to close. |
 | Posted drags and classic fields | Report `BackgroundUnavailable` when an app needs the real pointer; use verified Win32 control text and change notifications for supported fields. |
 | No prior foreground | A native change could permit takeover and explicitly report that focus was not restored. |
-| Target integrity | [Pinned `uipi_block` source (`19.4.4`)](https://github.com/can1357/oh-my-pi/blob/v19.4.4/crates/natives/src/desktop/win32/window.rs#L512-L564) · [oh-my-pi #21393](https://github.com/can1357/oh-my-pi/issues/21393). Improve the diagnostic while preserving higher-integrity and secure-desktop refusals. |
+| Target integrity | [Pinned `uipi_block` source (`19.4.9`)](https://github.com/can1357/oh-my-pi/blob/67e3ac158b31c811b126d7e0e201ce62c60001b7/crates/natives/src/desktop/win32/window.rs#L512-L564) · [oh-my-pi #21393](https://github.com/can1357/oh-my-pi/issues/21393). Improve the diagnostic while preserving higher-integrity and secure-desktop refusals. |
 
 The Calculator live check verified the AX route after focus, not the Hermes token-query failure. Takeover uses the same native integrity check.  
 [Full repro notes](https://github.com/zznabil/paotui/blob/v0.12.0/docs/upstream-notes.md) · Next: [Recover from a refusal](../README.md#recover-from-a-refusal).

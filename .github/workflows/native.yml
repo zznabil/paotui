@@ -35,7 +35,7 @@ jobs:
         if: steps.native.outputs.cache-hit != 'true'
         with:
           repository: can1357/oh-my-pi
-          ref: a9fcb2a51bc7fc9f35796d872ade47c9298e114e
+          ref: 67e3ac158b31c811b126d7e0e201ce62c60001b7
           path: .native-build/source
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2

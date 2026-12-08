@@ -78,6 +78,16 @@ In an approved exclusive slot, diagnostic runs MAY use `--foreground-handoff` wi
 
 The runner checks the exact window, process and title before continuing. If the window changes or does not reach the foreground, the run stops.
 
+## Run the owned hold check
+
+Use an approved exclusive desktop slot on unlocked Windows. Set `PAOTUI_NATIVE_FILE` to the absolute path of the candidate addon, then run `node test/live-hold.mjs`.
+
+To verify startup without capturing pixels or sending input, run `node test/live-hold.mjs --startup-only`.
+
+The scratch window MUST gain foreground through normal startup. Leave it untouched. The runner stops if the exact window loses foreground or its process identity changes.
+
+The check keeps `prefer` takeover, requires native foreground and pointer checks, and captures only the owned window. It does not retry a refused hold in the background.
+
 ## Ownership and cleanup
 
 | Target | What the harness verifies |

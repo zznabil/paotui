@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { requireSameWindowBounds, withOwnedJobWindow } from "./owned-window-foreground.mjs";
+import { probeOwnedCoverCentre } from "./owned-window-occlusion.mjs";
 
 const script = fileURLToPath(new URL("./scorecard-excel.ps1", import.meta.url));
 const run = promisify(execFile);
@@ -11,6 +13,88 @@ export async function excelCommand(mode, args) {
 	const { stdout } = await run("powershell.exe", ["-NoProfile", "-STA", "-File", script, "-Mode", mode, ...args],
 		{ windowsHide: true, timeout: mode === "OpenDialog" ? EXCEL_OPEN_DIALOG_TIMEOUT_MS : 10_000, encoding: "utf8" });
 	return JSON.parse(stdout);
+}
+
+export function scorecardWorkbook(withWindow, inspect, observer, parse, sleep) {
+	const ready = async use => {
+		if (!await inspect()) throw new Error("Owned Excel workbook changed");
+		return withWindow(use);
+	};
+	const cell = async (name, frame) => {
+		const reply = await withWindow(window => {
+			if (frame) requireSameWindowBounds(frame, window);
+			return observer("ax_find", { target: window.id, title: name, exact: true, limit: 1 });
+		});
+		return parse(reply)?.[0];
+	};
+	const select = async name => {
+		const ref = (await cell(name))?.ref;
+		if (!ref) return false;
+		const clicked = await ready(() => observer("element_click", { ref }));
+		if (clicked.isError || clicked.timedOut) return false;
+		await sleep(150);
+		if (!await inspect()) return false;
+		const current = await cell(name);
+		return current?.selected === true || current?.focused === true;
+	};
+	return { ready, cell, select };
+}
+
+export async function scorecardExcelDrag(name, col, takeover, { closeExtras, workbook, call, sleep, record }) {
+	const source = col + "1", destination = col + "4";
+	const skip = note => record(name, 2000, { setup: false, note });
+	if (!await closeExtras()) return skip("owned Excel workbook was unavailable");
+	if (!await workbook.select(source)) return skip(`Excel did not confirm selection of ${source}`);
+
+	// Selection can scroll the sheet without changing the window rectangle.
+	const win = await workbook.ready();
+	const from = await workbook.cell(source, win);
+	const to = from && await workbook.cell(destination, win);
+	if (!to) return skip("the selected Excel range was unavailable");
+	const shot = await workbook.ready(current => {
+		requireSameWindowBounds(win, current);
+		return call("screenshot", { target: current.id });
+	});
+	const frame = /input coordinate frame (\d+)x(\d+)/.exec(shot.text);
+	if (shot.isError || shot.timedOut || !frame)
+		return record(name, 2000, { call: shot, effect: false, note: "server screenshot did not establish input coordinates" });
+	const reply = await workbook.ready(current => {
+		requireSameWindowBounds(win, current);
+		const sx = Number(frame[1]) / win.width, sy = Number(frame[2]) / win.height;
+		const point = (gx, gy) => ({ x: (gx - win.x) * sx, y: (gy - win.y) * sy });
+		const path = [point(from.x + from.width - 2, from.y + from.height - 2), point(to.x + to.width / 2, to.y + to.height - 3)];
+		return call("drag", { target: current.id, path, takeover });
+	});
+
+	await sleep(400);
+	await workbook.ready();
+	const filled = (await workbook.cell(destination))?.value;
+	const effect = filled === "Apr";
+	// A background drag Excel ignores is still honest when the reply says to rerun it in takeover.
+	const honestMiss = !takeover && !effect && !reply.isError && /takeover: true/.test(reply.text);
+	record(name, 2000, { call: reply, effect, expectedRefusal: honestMiss, note: destination + " reads " + JSON.stringify(filled) + "; " + reply.text });
+}
+
+export async function scorecardExcelCoveredClick(windows, frame, cover, point, ref, { deadline, call, sleep, now = Date.now, probeCentre = probeOwnedCoverCentre }) {
+	const timeout = () => ({ note: "owned scratch cover placement timed out; no input sent" });
+	while (now() < deadline) {
+		const result = await withOwnedJobWindow(windows, frame, undefined, current => {
+			if (now() >= deadline) return timeout();
+			requireSameWindowBounds(frame, current);
+			const placement = probeCentre(frame, cover, point);
+			if (now() >= deadline) return timeout();
+			if (!placement.overlapsCentre)
+				return { note: "owned scratch cover did not overlap the measured cell centre; no input sent" };
+			if (!placement.coverTopmost) return;
+			if (!placement.hitsCover)
+				return { note: "the cell centre did not hit the owned scratch cover; no input sent" };
+			return call("element_click", { ref }).then(reply => ({ call: reply }));
+		}, cover);
+		if (result) return result;
+		const remaining = deadline - now();
+		if (remaining > 0) await sleep(Math.min(100, remaining));
+	}
+	return timeout();
 }
 
 export function excelOwnership({ id, title, inspect, closeDialog, closeWorkbook, wait, sleep }) {

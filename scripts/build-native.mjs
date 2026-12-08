@@ -8,7 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { NATIVE_BINARY, NATIVE_TAG, NATIVE_VERSION, unsupportedHost } from "../server/platform.mjs";
 
-const revision = "a9fcb2a51bc7fc9f35796d872ade47c9298e114e";
+const revision = "67e3ac158b31c811b126d7e0e201ce62c60001b7";
 const unsupported = unsupportedHost();
 if (unsupported) throw new Error(unsupported);
 const root = realpathSync(path.resolve(import.meta.dir, ".."));

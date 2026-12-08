@@ -1,8 +1,26 @@
 param([string]$Title, [switch]$WatchClicks, [string]$KeyLog, [string]$MarkerColor, [int]$Left, [int]$Top,
     [string]$SavePath, [string]$SaveContents, [switch]$DesktopProbe, [switch]$LockOnClick,
-    [string]$ProbeLog)
+    [string]$ProbeLog, [switch]$NoActivate)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-$form = New-Object Windows.Forms.Form
+$form = if ($NoActivate) {
+    Add-Type -ReferencedAssemblies 'System.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll' -TypeDefinition @'
+namespace Scorecard {
+    public sealed class PassiveCover : System.Windows.Forms.Form {
+        protected override bool ShowWithoutActivation { get { return true; } }
+        protected override System.Windows.Forms.CreateParams CreateParams {
+            get { var style = base.CreateParams; style.ExStyle |= 0x08000000; return style; } // WS_EX_NOACTIVATE
+        }
+        protected override void WndProc(ref System.Windows.Forms.Message message) {
+            if (message.Msg == 0x21) { message.Result = new System.IntPtr(3); return; } // MA_NOACTIVATE, do not eat the click
+            base.WndProc(ref message);
+        }
+    }
+}
+'@
+    [Scorecard.PassiveCover]::new()
+} else {
+    New-Object Windows.Forms.Form
+}
 $form.Text = $Title
 $form.ClientSize = New-Object Drawing.Size(960, 540)
 $form.StartPosition = 'CenterScreen'
@@ -41,7 +59,10 @@ if ($MarkerColor) {
         })
         [void]$form.Controls.Add($button)
     }
-    [void]$form.ShowDialog()
+    if ($NoActivate) {
+        try { [Windows.Forms.Application]::Run($form) }
+        finally { $form.Dispose() }
+    } else { [void]$form.ShowDialog() }
     return
 }
 

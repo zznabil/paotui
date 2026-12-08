@@ -96,7 +96,7 @@ Paotui returned `FocusUnconfirmed` after a verified text edit. A field can accep
 
 [Scorecard](docs/scorecard.md) · [Review log](docs/review-log.md) · [Native limits](docs/upstream-notes.md) · [CI](https://github.com/zznabil/paotui/actions/workflows/ci.yml) · [Releases](https://github.com/zznabil/paotui/releases)
 
-Paotui uses a patched build of [oh-my-pi](https://github.com/can1357/oh-my-pi)’s `@oh-my-pi/pi-natives-win32-x64@19.4.4-paotui.2`. The release includes one Windows x64 native tarball. Both the ZIP and tar.gz bundle that addon. Direct repository installs download the pinned tarball on first use.
+Paotui uses a patched build of [oh-my-pi](https://github.com/can1357/oh-my-pi)’s `@oh-my-pi/pi-natives-win32-x64@19.4.9-paotui.1`. The release includes one Windows x64 native tarball. Both the ZIP and tar.gz bundle that addon. Direct repository installs download the pinned tarball on first use.
 
 The addon targets baseline x64 CPUs without requiring AVX2. The [patch](patches/native-advisory.patch) and [build recipe](scripts/build-native.mjs) use pinned upstream source. Nothing is published upstream or to npm.
 

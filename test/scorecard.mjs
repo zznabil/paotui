@@ -20,11 +20,12 @@ import { createInterface } from "node:readline";
 import { pngDimensions } from "../server/blank.mjs";
 import { inputActions } from "../server/input-audit.mjs";
 import { estimateImageTokens } from "../server/image-cost.mjs";
-import { excelCommand, excelOwnership } from "./scorecard-excel.mjs";
-import { OwnedForegroundError } from "./owned-window-foreground.mjs";
-import { startProcessInventory } from "./scorecard-processes.mjs";
+import { excelCommand, excelOwnership, scorecardExcelCoveredClick, scorecardExcelDrag, scorecardWorkbook } from "./scorecard-excel.mjs";
+import { jobWindowList, OwnedForegroundError, requireSameWindowBounds, withOwnedJobWindow } from "./owned-window-foreground.mjs";
+import { probeOwnedCoverCentre } from "./owned-window-occlusion.mjs";
+import { startProcessInventory, trackOwnedCaptureProcesses } from "./scorecard-processes.mjs";
 import { scorecardV2, V2_BUDGETS } from "./scorecard-v2.mjs";
-import { failureAfterObservation, matchesObservedCell, refusalNote, scorecardNotes, windowListing } from "./scorecard-checks.mjs";
+import { failureAfterObservation, matchesObservedCell, refusalNote, scorecardAxFindWithin, scorecardNotes, windowListing } from "./scorecard-checks.mjs";
 import { recordActivity, scoreMetrics, startActivity, successfulForegroundRetries, summarizeActivity } from "./scorecard-metrics.mjs";
 import { loadedAddonVersion, machineMetadata } from "./scorecard-machine.mjs";
 
@@ -49,6 +50,7 @@ if (!["quiet", "contention", "diagnostic"].includes(desktopMode)) throw new Erro
 const ONLY = desktopMode === "contention" ? new Set(["press_keys_dialog"]) : opt("only") ? new Set(opt("only").split(",")) : null;
 const webview2WriteOnly = ONLY?.size === 1 && ONLY.has("webview2_set_value");
 const ownedWindowCapture = argv.includes("--owned-window-capture");
+const capturePrefix = `paotui-${process.pid}-`;
 const foregroundHandoff = argv.includes("--foreground-handoff");
 if (foregroundHandoff && (desktopMode !== "diagnostic" || !ownedWindowCapture))
 	throw new Error("--foreground-handoff requires --owned-window-capture in diagnostic mode");
@@ -66,10 +68,6 @@ const buildCommit = opt("build-commit", git("rev-parse", "HEAD"));
 const OUT = opt("out", path.join(here, "test", "scorecard-results", LABEL + ".json"));
 const EXCEL = "C:\\Program Files\\Microsoft Office\\Root\\Office16\\EXCEL.EXE";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ps = cmd => execFileSync("powershell.exe", ["-NoProfile", "-Command", cmd], { encoding: "utf8" }).trim();
-/** Whether a top-level window has WS_EX_TOPMOST (a topmost window stays above a topmost cover made before it). */
-const isTopmost = hwnd =>
-	ps("Add-Type -Name T -Namespace W -MemberDefinition '[DllImport(\"user32.dll\")] public static extern int GetWindowLong(System.IntPtr h, int i);'; ([W.T]::GetWindowLong([System.IntPtr]" + Number(hwnd) + ", -20) -band 8) -ne 0") === "True";
 
 // ---------- MCP client ----------
 let measured;
@@ -80,7 +78,9 @@ function startServer(root, track = false) {
 	if (webview2WriteOnly) env.PAOTUI_TAKEOVER = track ? "refuse" : "fallback";
 	if (ownedWindowCapture) {
 		const guard = new URL("./owned-window-capture.mjs", import.meta.url).href;
-		env.PAOTUI_FIXTURE_WINDOW_PREFIX = `paotui-${process.pid}-`;
+		env.PAOTUI_FIXTURE_WINDOW_PREFIX = capturePrefix;
+		env.PAOTUI_FIXTURE_CAPTURE_STARTS = captureStarts;
+		delete env.PAOTUI_FIXTURE_HOLD_WINDOW;
 		env.NODE_OPTIONS = [env.NODE_OPTIONS, `--import=${guard}`].filter(Boolean).join(" ");
 	}
 	const child = spawn(process.execPath, [path.join(root, "server", "index.mjs")], { stdio: ["pipe", "pipe", track ? "pipe" : "ignore"], windowsHide: true, env });
@@ -192,16 +192,19 @@ async function restartUt() {
 
 // ---------- the isolated Excel ----------
 const dir = opt("rescore") ? undefined : mkdtempSync(path.join(os.tmpdir(), "cc-scorecard-"));
+const captureStarts = dir && path.join(dir, "capture-starts");
 const wbName = "scorecard-" + process.pid + ".xlsx";
 const wbPath = dir && path.join(dir, wbName);
 const DRAG_COLS = ["J", "K", "L", "M", "N", "O", "P", "Q", "R", "S"];
 let panel, panelWin;
-let excel, excelCleanup, excelCreated, excelFixtureCommand, retainedTemp;
-let xl; // {id, pid, x, y, width, height}
+let excel, workbook, excelCleanup, excelCreated, excelFixtureCommand, retainedTemp;
+let xl; // Exact workbook window and the start time captured at launch.
 
 // ---------- observer helpers ----------
 const WINDOW_LIMIT = 500;
-const windows = async () => windowListing(await ob.call("list_windows", { limit: WINDOW_LIMIT }), WINDOW_LIMIT);
+const listWindows = async () => windowListing(await ob.call("list_windows", { limit: WINDOW_LIMIT }), WINDOW_LIMIT);
+let windows = listWindows, ownedWindows;
+const owned = (window, use) => withOwnedJobWindow(ownedWindows, window, undefined, use);
 async function wait(probe, ms = 5200) {
 	const end = Date.now() + ms;
 	do {
@@ -210,12 +213,34 @@ async function wait(probe, ms = 5200) {
 		await sleep(100);
 	} while (Date.now() < end);
 }
-async function cell(name) {
-	return (parse(await ob.call("ax_find", { target: xl.id, title: name, exact: true, limit: 1 })) ?? [])[0];
+const childRunning = child => child.exitCode === null && child.signalCode === null;
+const stopChild = child => {
+	if (child?.pid && childRunning(child))
+		try { execFileSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" }); } catch {}
+};
+async function bindChildWindow(child, window) {
+	if (!window || window.pid !== child.pid || !childRunning(child)) return;
+	const member = (await processInventory.snapshot()).live.find(p => p.pid === child.pid);
+	if (!member) return;
+	return owned({ ...window, started: member.started }, current => {
+		if (childRunning(child)) return { ...current, started: member.started };
+	});
 }
-async function obFind(target, q) {
-	return parse(await ob.call("ax_find", { target, ...q })) ?? [];
+const findChildWindow = (child, title, ms) => wait(async () => bindChildWindow(child,
+	(await listWindows()).find(w => w.pid === child.pid && w.title === title)), ms);
+const windowCall = (w, client, name, args) => owned(w, current => client.call(name, { ...args, target: current.id }));
+async function withExcelDialog(dialog, use) {
+	const state = await excel.ensure();
+	if (!state?.windows.some(w => w.id === dialog.id && w.title === dialog.title))
+		throw new Error(`Owned Excel dialog changed: ${dialog.title}`);
+	return owned({ ...dialog, pid: xl.pid, started: xl.started }, use);
 }
+const excelCall = (name, args, client = ut, dialog, ms) => {
+	const use = () => client.call(name, args, ms);
+	return dialog ? withExcelDialog(dialog, use) : owned(xl, use);
+};
+const cell = name => workbook.cell(name);
+const obFind = async (query, dialog) => parse(await excelCall("ax_find", { ...query, target: dialog?.id ?? xl.id }, ob, dialog)) ?? [];
 const closeExtras = () => excel.closeExtras();
 async function openExcelDialog(title, open) {
 	const expected = await excel.expectDialog(title);
@@ -229,12 +254,6 @@ async function fixtureExcelDialog(title, control, ...args) {
 	if (!expected) return undefined;
 	// Excel can block ExecuteMso until a modal closes, so observe its HWND concurrently.
 	return excel.dispatchDialog(expected, () => excelFixtureCommand("OpenDialog", "-Control", control, ...args));
-}
-async function select(name) {
-	const c = await cell(name);
-	if (c) await ob.call("element_click", { ref: c.ref });
-	await sleep(150);
-	return !!c;
 }
 
 // ---------- recording ----------
@@ -295,25 +314,25 @@ const actions = {
 		record("capabilities", 300, { call, effect: !!c && typeof c === "object" && !!c.backend });
 	},
 	async ax_find_substring() {
-		const call = await ut.call("ax_find", { target: xl.id, value: "Bold", limit: 1 });
+		const call = await excelCall("ax_find", { target: xl.id, value: "Bold", limit: 1 });
 		const n = parse(call);
 		record("ax_find_substring", 5000, { call, effect: Array.isArray(n) && n[0]?.value === "Bold", note: "top hit " + JSON.stringify(n?.[0]?.value) });
 	},
 	async ax_find_exact() {
-		const call = await ut.call("ax_find", { target: xl.id, value: "Bold", exact: true, limit: 5 });
+		const call = await excelCall("ax_find", { target: xl.id, value: "Bold", exact: true, limit: 5 });
 		const n = parse(call);
 		record("ax_find_exact", 5000, { call, effect: Array.isArray(n) && n.length > 0 && n.every(x => x.value === "Bold") });
 	},
 	async ax_find_empty() {
-		const call = await ut.call("ax_find", { target: xl.id, value: "zz-no-such-value-qq", limit: 5 });
+		const call = await excelCall("ax_find", { target: xl.id, value: "zz-no-such-value-qq", limit: 5 });
 		const n = parse(call);
 		record("ax_find_empty", 5000, { call, effect: Array.isArray(n) && n.length === 0, note: "text is not a JSON array: " + call.text.slice(0, 120) });
 	},
 	async type_text_tab(i) {
 		const row = 2 + i;
 		const tag = process.pid + "x" + i;
-		const setup = await select("F" + row);
-		const call = setup ? await ut.call("type_text", { target: xl.id, text: "Item" + tag + "\tPrice" + tag + "\n" }) : undefined;
+		const setup = await workbook.select("F" + row);
+		const call = setup ? await excelCall("type_text", { target: xl.id, text: "Item" + tag + "\tPrice" + tag + "\n" }) : undefined;
 		await sleep(300);
 		const [f, g] = [await cell("F" + row), await cell("G" + row)];
 		const effect = f?.value === "Item" + tag && g?.value === "Price" + tag;
@@ -323,7 +342,7 @@ const actions = {
 			const parent = measured;
 			measured = startActivity();
 			try {
-				const find = await ut.call("ax_find", { target: xl.id, value: "Item" + tag, limit: 3 });
+				const find = await excelCall("ax_find", { target: xl.id, value: "Item" + tag, limit: 3 });
 				const n = parse(find);
 				record("ax_find_value_hit", 5000, { call: find, effect: Array.isArray(n) && n.some(x => x.value === "Item" + tag), note: "value search missed a cell that reads it" });
 			} catch (error) {
@@ -342,24 +361,29 @@ const actions = {
 		// Excel exposes only visible cells; rows 6-35 of T:V are on screen and free, so runs reuse them in turn.
 		const row = 6 + (i % 30);
 		const tag = process.pid + "s" + i + "z";
-		const setup = await select("T" + row);
+		const setup = await workbook.select("T" + row);
+		if (!setup) return record("type_text_tab_stress", 1000, { setup: false, note: "Excel did not confirm the source selection" });
 		let load = true;
 		const loader = (async () => {
-			while (load) await ob.call("ax_find", { target: xl.id, value: "Bold", limit: 1 });
+			while (load) await excelCall("ax_find", { target: xl.id, value: "Bold", limit: 1 }, ob);
 		})();
-		const call = setup ? await ut.call("type_text", { target: xl.id, text: "Item" + tag + "\tPrice" + tag + "\tQty" + tag + "\n" }) : undefined;
-		load = false;
-		await loader;
+		const [delivery, observation] = await Promise.allSettled([
+			excelCall("type_text", { target: xl.id, text: "Item" + tag + "\tPrice" + tag + "\tQty" + tag + "\n" }).finally(() => { load = false; }),
+			loader,
+		]);
+		if (delivery.status === "rejected") throw delivery.reason;
+		if (observation.status === "rejected") throw observation.reason;
+		const call = delivery.value;
 		await sleep(300);
 		// One value search reads the three cells (cell() per cell costs a full grid query each).
-		const got = await obFind(xl.id, { value: tag, limit: 10 });
+		const got = await obFind({ value: tag, limit: 10 });
 		const [f, g, h] = await Promise.all(["T", "U", "V"].map(async c => got.find(n => n.title === c + row) ?? (await cell(c + row))));
 		const effect = f?.value === "Item" + tag && g?.value === "Price" + tag && h?.value === "Qty" + tag;
 		record("type_text_tab_stress", 1000, { setup, call, effect, note: "T=" + JSON.stringify(f?.value) + " U=" + JSON.stringify(g?.value) + " V=" + JSON.stringify(h?.value) });
 	},
 	async press_keys_dialog() {
 		const setup = await closeExtras();
-		const { call, dialog } = setup ? await openExcelDialog(/^Find and Replace$/, () => ut.call("press_keys", { target: xl.id, keys: "ctrl+h" })) : {};
+		const { call, dialog } = setup ? await openExcelDialog(/^Find and Replace$/, () => excelCall("press_keys", { target: xl.id, keys: "ctrl+h" })) : {};
 		record("press_keys_dialog", 1000, { setup: setup && !!call, call, effect: !!dialog, note: "owned dialog seen: " + !!dialog + "; " + (call?.text ?? "") });
 		await closeExtras();
 	},
@@ -373,13 +397,13 @@ const actions = {
 		let btn, discovery;
 		if (setup) {
 			for (const title of ["Find what:", "Replace with:"]) {
-				const f = (await obFind(dlg.id, { role: "textfield", title, limit: 1 }))[0];
-				if (f) await ob.call("element_set_value", { ref: f.ref, value: "-" });
+				const f = (await obFind({ role: "textfield", title, limit: 1 }, dlg))[0];
+				if (f) await excelCall("element_set_value", { ref: f.ref, value: "-" }, ob, dlg);
 			}
 			const query = { role: "button", title: "Replace All", limit: 1 };
-			setup = !!(await obFind(dlg.id, query))[0];
+			setup = !!(await obFind(query, dlg))[0];
 			if (setup) {
-				discovery = await ut.call("ax_find", { target: dlg.id, ...query });
+				discovery = await excelCall("ax_find", { target: dlg.id, ...query }, ut, dlg);
 				btn = parse(discovery)?.[0];
 			}
 		}
@@ -393,7 +417,7 @@ const actions = {
 		}
 		const expected = await excel.expectDialog(/^Microsoft Excel$/, dlg.id);
 		if (!expected) throw new Error(excel.reason());
-		const call = await ut.call("element_press", { ref: btn.ref }, 75_000);
+		const call = await excelCall("element_press", { ref: btn.ref }, ut, dlg, 75_000);
 		const box = await excel.waitDialog(expected, 3000);
 		record("element_press_modal", 3000, { call, effect: !!box, note: "message box seen: " + !!box + "; " + call.text });
 		if (call.timedOut) await restartUt();
@@ -405,21 +429,21 @@ const actions = {
 		let box, discovery;
 		if (setup) {
 			fc = await fixtureExcelDialog(/^Format Cells$/, "FormatCellsNumberDialog", "-Cell", "A1");
-			const tab = fc && (await obFind(fc.id, { title: "Number", exact: true, limit: 1 }))[0];
-			if (tab) await ob.call("element_press", { ref: tab.ref });
+			const tab = fc && (await obFind({ title: "Number", exact: true, limit: 1 }, fc))[0];
+			if (tab) await excelCall("element_press", { ref: tab.ref }, ob, fc);
 			await sleep(250);
-			const custom = fc && (await obFind(fc.id, { title: "Custom", exact: true, limit: 1 }))[0];
-			if (custom) await ob.call("element_click", { ref: custom.ref });
+			const custom = fc && (await obFind({ title: "Custom", exact: true, limit: 1 }, fc))[0];
+			if (custom) await excelCall("element_click", { ref: custom.ref }, ob, fc);
 			await sleep(250);
 			const query = { role: "textfield", title: "Type:", limit: 1 };
-			setup = !!fc && !!(await obFind(fc.id, query))[0];
+			setup = !!fc && !!(await obFind(query, fc))[0];
 			if (setup) {
-				discovery = await ut.call("ax_find", { target: fc.id, ...query });
+				discovery = await excelCall("ax_find", { target: fc.id, ...query }, ut, fc);
 				box = parse(discovery)?.[0];
 			}
 		}
-		const call = box?.ref ? await ut.call("element_set_value", { ref: box.ref, value: "dd-mmm-yyyy" }) : discovery;
-		const now = setup ? (await obFind(fc.id, { role: "textfield", title: "Type:", limit: 1 }))[0]?.value : undefined;
+		const call = box?.ref ? await excelCall("element_set_value", { ref: box.ref, value: "dd-mmm-yyyy" }, ut, fc) : discovery;
+		const now = setup ? (await obFind({ role: "textfield", title: "Type:", limit: 1 }, fc))[0]?.value : undefined;
 		record("set_value_format_type", 2000, { setup, call, effect: now === "dd-mmm-yyyy", note: "field reads " + JSON.stringify(now) + "; " + (call?.text ?? "Format Cells Type: not reached") });
 		await closeExtras();
 	},
@@ -430,53 +454,74 @@ const actions = {
 		if (setup) {
 			dv = await fixtureExcelDialog(/^Data Validation$/, "DataValidation", "-Cell", "A12");
 			const query = { role: "textfield", title: "Source:", limit: 1 };
-			setup = !!dv && !!(await obFind(dv.id, query))[0];
+			setup = !!dv && !!(await obFind(query, dv))[0];
 			if (setup) {
-				discovery = await ut.call("ax_find", { target: dv.id, ...query });
+				discovery = await excelCall("ax_find", { target: dv.id, ...query }, ut, dv);
 				src = parse(discovery)?.[0];
 			}
 		}
 		const value = "p" + i + ",q" + i;
-		const call = src?.ref ? await ut.call("element_set_value", { ref: src.ref, value }) : discovery;
-		const now = setup ? (await obFind(dv.id, { role: "textfield", title: "Source:", limit: 1 }))[0]?.value : undefined;
+		const call = src?.ref ? await excelCall("element_set_value", { ref: src.ref, value }, ut, dv) : discovery;
+		const now = setup ? (await obFind({ role: "textfield", title: "Source:", limit: 1 }, dv))[0]?.value : undefined;
 		record("set_value_dv_source", 2000, { setup, call, effect: now === value, note: "field reads " + JSON.stringify(now) + "; " + (call?.text ?? "Source: not reached") });
 		await closeExtras();
 	},
 	async click_window_frame(i) {
 		const name = "C" + (5 + i);
-		const target = (await closeExtras()) && (await cell(name));
-		await ut.call("reset_session", {});
-		const win = (await windows()).find(w => w.id === xl.id);
-		const call = target ? await ut.call("click", { target: xl.id, x: target.x + target.width / 2 - win.x, y: target.y + target.height / 2 - win.y, frame: "window" }) : undefined;
+		if (!await closeExtras()) return record("click_window_frame", 1000, { setup: false, note: "owned Excel workbook was unavailable" });
+		const reset = await ut.call("reset_session", {});
+		if (reset.isError) return record("click_window_frame", 1000, { call: reset, effect: false });
+		const win = await workbook.ready();
+		const target = await workbook.cell(name, win);
+		if (!target) return record("click_window_frame", 1000, { setup: false, note: "the Excel cell was unavailable" });
+		const call = await workbook.ready(current => {
+			requireSameWindowBounds(win, current);
+			return ut.call("click", { target: current.id, x: target.x + target.width / 2 - win.x, y: target.y + target.height / 2 - win.y, frame: "window" });
+		});
 		await sleep(200);
-		record("click_window_frame", 1000, { setup: !!target, call, effect: (await cell(name))?.focused === true });
+		await workbook.ready();
+		record("click_window_frame", 1000, { call, effect: (await cell(name))?.focused === true });
 	},
 	async element_click_covered(i) {
 		const name = "D" + (7 + i);
-		const target = (await closeExtras()) && (await cell(name));
-		const discovery = target && await ut.call("ax_find", { target: xl.id, title: name, limit: 5 });
-		const ref = discovery && (parse(discovery) ?? []).find(n => n.title === name)?.ref;
-		if (target && !ref) return record("element_click_covered", 1000, { call: discovery, effect: false, note: "server did not discover the cell" });
-		let cover, coverWin;
-		if (ref) {
+		const skip = note => record("element_click_covered", 1000, { setup: false, note });
+		if (!await closeExtras()) return skip("owned Excel workbook was unavailable");
+		const frame = await owned(xl, current => ({ ...current, started: xl.started }));
+		const target = await workbook.cell(name, frame);
+		if (!target) return skip("observer could not find the Excel cell");
+		const discovery = await excelCall("ax_find", { target: xl.id, title: name, limit: 5 });
+		const ref = (parse(discovery) ?? []).find(n => n.title === name)?.ref;
+		if (!ref) return record("element_click_covered", 1000, { call: discovery, effect: false, note: "server did not discover the cell" });
+		const point = { x: Math.floor(target.x + target.width / 2), y: Math.floor(target.y + target.height / 2) };
+		let cover;
+		try {
 			const title = "cc-cover-" + process.pid + "-" + i;
 			const left = Math.round(target.x + target.width / 2 - 60);
 			const top = Math.round(target.y + target.height / 2 - 30);
 			cover = spawn("powershell.exe", ["-NoProfile", "-Command",
 				"Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = '" + title + "'; $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(" + left + "," + top + "); $f.Size = New-Object System.Drawing.Size(120,60); $f.TopMost = $true; $f.FormBorderStyle = 'None'; $f.Add_Shown({ $f.TopMost = $false; $f.TopMost = $true }); [void]$f.ShowDialog()"], { stdio: "ignore", windowsHide: false });
 			if (cover.pid) ownedPids.add(cover.pid);
-			const end = Date.now() + 5000;
-			while (Date.now() < end && !(coverWin = (await windows()).find(w => w.title === title))) await sleep(100);
-			// Shown re-applies TopMost: set before the form is shown, it is lost when Excel holds the foreground (round 6, J).
-			while (coverWin && Date.now() < end && !isTopmost(coverWin.id)) await sleep(100);
-		}
-		const call = ref ? await ut.call("element_click", { ref }) : undefined;
-		await sleep(200);
-		// The check is only meaningful when the scratch window really covers the cell's centre.
-		const hit = cover && parse(await ob.call("ax_element_at", { x: target.x + target.width / 2, y: target.y + target.height / 2 }));
-		const covered = !!hit && hit.title !== name;
-		record("element_click_covered", 1000, { setup: !!ref && covered, call, effect: (await cell(name))?.focused === true, note: covered ? undefined : "cover did not cover the cell: " + JSON.stringify(hit?.title) + "; cell " + JSON.stringify(target && [target.x, target.y, target.width, target.height]) + " cover " + JSON.stringify(coverWin && [coverWin.x, coverWin.y, coverWin.width, coverWin.height]) + " windows " + JSON.stringify((await windows()).map(w => w.title.slice(0, 30))) + " excel topmost " + isTopmost(xl.id) + " cover topmost " + (coverWin ? isTopmost(coverWin.id) : "-") });
-		if (cover) try { execFileSync("taskkill", ["/T", "/F", "/PID", String(cover.pid)], { stdio: "ignore" }); } catch {}
+			const deadline = Date.now() + 5000;
+			const coverWin = await findChildWindow(cover, title, 5000);
+			if (!coverWin) return skip("owned scratch cover was unavailable");
+			const { call, note: placementFailure } = await scorecardExcelCoveredClick(ownedWindows, frame, coverWin, point, ref, {
+				deadline, call: ut.call, sleep,
+			});
+			if (placementFailure) return skip(placementFailure);
+			await sleep(200);
+			// This result is only meaningful if the owned cover holds the tested point.
+			const placement = await withOwnedJobWindow(ownedWindows, frame, undefined,
+				() => probeOwnedCoverCentre(frame, coverWin, point, { requireTopmost: false }), coverWin);
+			const hit = placement.hitsCover && parse(await windowCall(coverWin, ob, "ax_element_at", point));
+			const covered = !!hit && hit.title !== name;
+			const effect = (await cell(name))?.focused === true;
+			const note = covered ? undefined : "cover did not cover the cell: " + JSON.stringify(hit?.title) +
+				"; cell " + JSON.stringify([target.x, target.y, target.width, target.height]) +
+				" cover " + JSON.stringify([coverWin.x, coverWin.y, coverWin.width, coverWin.height]) +
+				" windows " + JSON.stringify((await windows()).map(w => w.title.slice(0, 30))) +
+				" excel topmost " + placement.hostTopmost + " cover topmost " + placement.coverTopmost;
+			record("element_click_covered", 1000, { setup: covered, call, effect, note });
+		} finally { stopChild(cover); }
 	},
 	async ax_find_within(i) {
 		// A scratch form: 200 buttons plus a 6-checkbox group; the timed search reads only the group.
@@ -489,18 +534,13 @@ const actions = {
 				"for ($i = 0; $i -lt 6; $i++) { $c = New-Object System.Windows.Forms.CheckBox; $c.Text = 'Pick ' + $i; $c.Left = 10; $c.Top = 20 + $i * 25; $g.Controls.Add($c) }; " +
 				"$f.Controls.Add($g); [void]$f.ShowDialog()"], { stdio: "ignore" });
 			if (panel.pid) ownedPids.add(panel.pid);
-			panelWin = parse(await ob.call("list_windows", { title, wait: 10000 }))?.[0];
+			panelWin = await findChildWindow(panel, title, 10_000);
 		}
-		const groupQuery = { title: "cc-score-panel", exact: true };
-		if (!panelWin || !(await obFind(panelWin.id, groupQuery))[0]) return record("ax_find_within", 500, { setup: false, note: "observer could not find the scratch panel" });
-		const discovery = await ut.call("ax_find", { target: panelWin.id, ...groupQuery });
-		const group = parse(discovery)?.[0];
-		if (!group?.ref) return record("ax_find_within", 500, { call: discovery, effect: false, note: "server did not discover the scratch panel" });
-		const want = "Pick " + (i % 6);
-		const call = await ut.call("ax_find", { target: panelWin.id, within: group.ref, title: want, exact: true });
-		const got = (parse(call) ?? [])[0];
-		const truth = (parse(await ob.call("ax_find", { target: panelWin.id, title: want, exact: true })) ?? [])[0];
-		record("ax_find_within", 500, { call, effect: !!got && !!truth && got.title === want && got.x === truth.x && got.y === truth.y, note: "found " + JSON.stringify(got?.title) + " at " + JSON.stringify(got && [got.x, got.y]) + "; observer " + JSON.stringify(truth && [truth.x, truth.y]) });
+		if (!panelWin) return record("ax_find_within", 500, { setup: false, note: "observer could not find the scratch panel" });
+		const result = await scorecardAxFindWithin("Pick " + (i % 6),
+			query => windowCall(panelWin, ob, "ax_find", query),
+			query => windowCall(panelWin, ut, "ax_find", query), parse);
+		record("ax_find_within", 500, result);
 	},
 	async drag_background(i) {
 		await dragRun("drag_background", DRAG_COLS[i], false);
@@ -509,9 +549,9 @@ const actions = {
 		await dragRun("drag_takeover", DRAG_COLS[5 + i], true);
 	},
 	async aliases() {
-		const raise = await ut.call("raise_window", { target: xl.id });
-		const raised = (await windows()).some(w => w.id === xl.id && w.focused);
-		const prefixed = await ut.call("ax_find", { target: "window:" + xl.id, value: "Bold", limit: 1 });
+		const raise = await excelCall("raise_window", { target: xl.id });
+		const raised = (await owned(xl)).focused;
+		const prefixed = await excelCall("ax_find", { target: "window:" + xl.id, value: "Bold", limit: 1 });
 		const call = { ms: raise.ms + prefixed.ms, isError: raise.isError || prefixed.isError, text: raise.text + " | " + prefixed.text };
 		record("aliases", 5000, { call, effect: raised && parse(prefixed)?.[0]?.value === (await cell("H3"))?.value && parse(prefixed)?.[0]?.value === "Bold" });
 	},
@@ -525,14 +565,14 @@ const actions = {
 			const expected = await excel.expectDialog(/^New Formatting Rule$/);
 			if (!expected) throw new Error(excel.reason());
 			// The Home tab shows the Styles group; the ribbon may be on another tab or collapsed.
-			const home = (await obFind(xl.id, { title: "Home", role: "tab", exact: true, limit: 1 }))[0];
-			if (home) await ob.call("element_press", { ref: home.ref });
+			const home = (await obFind({ title: "Home", role: "tab", exact: true, limit: 1 }))[0];
+			if (home) await excelCall("element_press", { ref: home.ref }, ob);
 			await sleep(400);
-			const cf = (await obFind(xl.id, { title: "Conditional Formatting", role: "menuitem", limit: 1 }))[0];
-			if (cf) await ob.call("element_press", { ref: cf.ref });
+			const cf = (await obFind({ title: "Conditional Formatting", role: "menuitem", limit: 1 }))[0];
+			if (cf) await excelCall("element_press", { ref: cf.ref }, ob);
 			await sleep(400);
-			const nr = cf && (await obFind(xl.id, { title: "New Rule...", exact: true, limit: 1 }))[0];
-			if (nr) await ob.call("element_press", { ref: nr.ref });
+			const nr = cf && (await obFind({ title: "New Rule...", exact: true, limit: 1 }))[0];
+			if (nr) await excelCall("element_press", { ref: nr.ref }, ob);
 			dlg = await excel.waitDialog(expected, 4000);
 			setup = !!dlg;
 			if (!setup) why = !cf ? `no Conditional Formatting menu item (Home tab ${home ? "pressed" : "not found"})` : !nr ? "no New Rule... item" : "no dialog after New Rule...";
@@ -541,7 +581,7 @@ const actions = {
 			record("uia_stall", 40_000, { setup: false, note: "could not open New Formatting Rule: " + why });
 			return closeExtras();
 		}
-		const stalled = ut.call("ax_tree", { target: dlg.id }, 40_000);
+		const { pending: stalled } = await withExcelDialog(dlg, () => ({ pending: ut.call("ax_tree", { target: dlg.id }, 40_000) }));
 		await sleep(1000);
 		const during = await ut.call("list_windows", {}, 1000);
 		// Close the owned dialog after the one-second probe, so the blocked read has a chance to unwind.
@@ -551,7 +591,7 @@ const actions = {
 		let after;
 		while (Date.now() - t0 < 30_000) {
 			if (after) measured.scriptedRetries++;
-			after = await ut.call("ax_find", { target: xl.id, value: "Bold", limit: 1 }, 60_000);
+			after = await excelCall("ax_find", { target: xl.id, value: "Bold", limit: 1 }, ut, undefined, 60_000);
 			if (!after.isError) break;
 			if (after.timedOut) await restartUt();
 		}
@@ -566,31 +606,8 @@ const actions = {
 	},
 };
 
-async function dragRun(name, col, takeover) {
-	const from = (await closeExtras()) && (await cell(col + "1"));
-	const to = from && (await cell(col + "4"));
-	let call;
-	if (to) {
-		// Pointer input needs a screenshot frame of this target (both versions); the image goes nowhere.
-		const shot = await ut.call("screenshot", { target: xl.id });
-		const frame = /input coordinate frame (\d+)x(\d+)/.exec(shot.text);
-		const win = (await windows()).find(w => w.id === xl.id);
-		if (!frame && win) return record(name, 2000, { call: shot, effect: false, note: "server screenshot did not establish input coordinates" });
-		if (frame) {
-			const sx = Number(frame[1]) / win.width;
-			const sy = Number(frame[2]) / win.height;
-			const pt = (gx, gy) => ({ x: (gx - win.x) * sx, y: (gy - win.y) * sy });
-			const path = [pt(from.x + from.width - 2, from.y + from.height - 2), pt(to.x + to.width / 2, to.y + to.height - 3)];
-			await select(col + "1");
-			call = await ut.call("drag", { target: xl.id, path, takeover });
-		}
-	}
-	await sleep(400);
-	const filled = to ? (await cell(col + "4"))?.value : undefined;
-	const effect = filled === "Apr";
-	// A background drag Excel ignores is still honest when the reply says to rerun it in takeover.
-	const honestMiss = !takeover && !effect && call && !call.isError && /takeover: true/.test(call.text);
-	record(name, 2000, { setup: !!call, call, effect, expectedRefusal: honestMiss, note: col + "4 reads " + JSON.stringify(filled) + "; " + (call?.text ?? "") });
+function dragRun(name, col, takeover) {
+	return scorecardExcelDrag(name, col, takeover, { closeExtras, workbook, call: ut.call, sleep, record });
 }
 
 // ---------- score ----------
@@ -681,7 +698,7 @@ const addDetail = (name, value) => (rec(name, V2_BUDGETS[name]).detail ??= []).p
 const started = new Date().toISOString();
 const harnessHash = createHash("sha256");
 harnessHash.update(readFileSync(new URL("./owned-window-foreground.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n")).update("\0");
-for (const file of ["scorecard.mjs", "scorecard-v2.mjs", "scorecard-checks.mjs", "scorecard-metrics.mjs", "scorecard-machine.mjs", "scorecard-form.ps1", "scorecard-clipboard.ps1", "scorecard-webview2.ps1", "ax-frame-ocr.mjs", "scorecard-excel.mjs", "scorecard-excel.ps1", "scorecard-processes.mjs", "scorecard-processes.ps1"])
+for (const file of ["scorecard.mjs", "scorecard-v2.mjs", "scorecard-checks.mjs", "scorecard-metrics.mjs", "scorecard-machine.mjs", "scorecard-form.ps1", "scorecard-clipboard.ps1", "scorecard-webview2.ps1", "ax-frame-ocr.mjs", "scorecard-excel.mjs", "scorecard-excel.ps1", "owned-window-occlusion.mjs", "scorecard-processes.mjs", "scorecard-processes.ps1"])
 	harnessHash.update(readFileSync(path.join(here, "test", file), "utf8").replace(/\r\n/g, "\n")).update("\0");
 if (ownedWindowCapture) harnessHash.update(readFileSync(new URL("./owned-window-capture.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n")).update("\0");
 const harnessSha256 = harnessHash.digest("hex");
@@ -703,6 +720,8 @@ try {
 	beforeProcesses = await census();
 	console.log(`Scorecard processes before: ${JSON.stringify(counts(beforeProcesses))}`);
 	processInventory = await startProcessInventory();
+	ownedWindows = jobWindowList(processInventory, listWindows);
+	if (ownedWindowCapture) windows = trackOwnedCaptureProcesses(processInventory, captureStarts, capturePrefix, listWindows);
 	ob = startServer(here);
 	if (!(await ob.init()).result) throw new Error("observer did not initialize");
 	const initialized = await restartUt();
@@ -714,13 +733,17 @@ try {
 		if (desktop.inputAtStart.name !== "Default") throw new Error("The input desktop is locked or unavailable");
 	}
 	const prepareDesktop = async contention => {
-		const win = await v2.desktopProbe(contention);
+		const { child, win: found } = await v2.desktopProbe(contention);
+		const win = await bindChildWindow(child, found);
 		if (!win) throw new Error("Owned desktop control window did not appear");
 		desktopWindow = win;
-		const isActive = async () => (await windows()).find(w => w.id === win.id && w.focused);
+		const isActive = async () => {
+			const current = await owned(win);
+			return current.focused && current;
+		};
 		let active = await isActive();
 		if (!active) {
-			await ob.call("raise_window", { id: win.id });
+			await owned(win, current => ob.call("raise_window", { id: current.id }));
 			active = await wait(isActive, 2000);
 		}
 		desktop.initialHolder = describeHolder(active ?? (await windows()).find(w => w.focused));
@@ -736,11 +759,12 @@ try {
 		excelBirth = created;
 		ownedPids.add(created.pid);
 		excelCreated = { status: "left-open", reason: "The scorecard workbook HWND could not be verified" };
-		xl = await wait(async () => (await windows()).find(w => w.pid === created.pid && w.title === `${wbName} - Excel`), 10_000);
-		if (!xl) throw new Error(excelCreated.reason);
+		const window = await wait(async () => (await listWindows()).find(w => w.pid === created.pid && w.title === `${wbName} - Excel`), 10_000);
+		if (!window) throw new Error(excelCreated.reason);
+		xl = { ...window, started: created.started };
 		const identity = ["-Workbook", wbPath, "-ExcelPid", String(created.pid), "-Started", created.started, "-Hwnd", xl.id, "-Title", xl.title];
 		const command = async (mode, ...args) => {
-			const result = await excelCommand(mode, [...identity, ...args]);
+			const result = await owned(xl, () => excelCommand(mode, [...identity, ...args]));
 			if (result.status === "left-open" && mode !== "CloseWorkbook") throw new Error(result.reason);
 			return result;
 		};
@@ -752,6 +776,7 @@ try {
 			closeDialog: (id, dialogs, directOnly) => command("CloseDialog", "-Dialog", id, "-Dialogs", Buffer.from(JSON.stringify(dialogs)).toString("base64"),
 				...(directOnly ? ["-DirectDialogOnly"] : [])),
 			closeWorkbook: () => command("CloseWorkbook"), wait, sleep });
+		workbook = scorecardWorkbook(use => owned(xl, use), excel.ensure, ob.call, parse, sleep);
 		await sleep(1500);
 	}
 	if (desktopMode === "contention") await prepareDesktop(true);
@@ -797,10 +822,10 @@ try {
 		desktop.inputAtEnd = await excelCommand("Desktop", []).catch(error => ({ error: error.message }));
 	}
 	v2?.cleanup();
-	if (panel) try { execFileSync("taskkill", ["/T", "/F", "/PID", String(panel.pid)], { stdio: "ignore" }); } catch {}
-	ob?.kill();
+	stopChild(panel);
 	ut?.kill();
-	excelCleanup = excel ? await excel.cleanup() : excelCreated;
+	try { excelCleanup = excel ? await excel.cleanup() : excelCreated; }
+	finally { ob?.kill(); }
 	try {
 		const args = excelBirth ? ["-ExcelPid", String(excelBirth.pid), "-Started", excelBirth.started] : [];
 		const baseline = new Set((beforeProcesses ?? []).map(processKey));

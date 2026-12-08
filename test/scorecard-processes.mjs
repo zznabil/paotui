@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -55,4 +57,34 @@ export async function startProcessInventory(rootPid = process.pid) {
 		await stop().catch(() => {});
 		throw error;
 	}
+}
+
+// Pass this profile to the picker process at startup; its Desktop must exist before then.
+export function preparePickerProfile(scratch) {
+	const profile = join(scratch, "picker-home");
+	mkdirSync(join(profile, "Desktop"), { recursive: true });
+	return profile;
+}
+
+export function trackOwnedCaptureProcesses(inventory, directory, prefix, listWindows) {
+	mkdirSync(directory);
+	const pinned = new Set();
+	return async checkProcesses => {
+		let live = checkProcesses ? (await inventory.snapshot()).live : undefined;
+		const observed = await listWindows();
+		let pending;
+		for (const { pid, title } of observed)
+			if (title.startsWith(prefix) && !pinned.has(pid)) (pending ??= new Set()).add(pid);
+		if (pending) ({ live } = await inventory.snapshot());
+		checkProcesses?.(live);
+		if (!pending) return observed;
+		for (const { pid, started } of live) {
+			if (!pending.has(pid) || pinned.has(pid)) continue;
+			writeFileSync(join(directory, String(pid)), started, { flag: "wx" });
+			// Never replace a pin if Windows later reuses its PID.
+			pinned.add(pid);
+		}
+		// Admission awaited the job. Discard that observation and do not admit from the final read.
+		return listWindows();
+	};
 }

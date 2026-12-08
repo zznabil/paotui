@@ -14,7 +14,7 @@ if ($Composition) {
         [Windows.Threading.Dispatcher].Assembly.Location, [System.Xaml.XamlReader].Assembly.Location,
         [Windows.Forms.Form].Assembly.Location, [Drawing.Size].Assembly.Location)
     Add-Type -Path (Join-Path $PSScriptRoot 'scorecard-composition-webview2.cs') -ReferencedAssemblies $references
-    if (!$CompileOnly) { [Scorecard.CompositionHost]::Run($Title, $Page, $Profile) }
+    if (!$CompileOnly) { [Scorecard.CompositionHost]::Run($Title, $Page, $Profile, (Join-Path $PSScriptRoot 'scorecard-form.ps1')) }
     return
 }
 if ($CompileOnly) { return }

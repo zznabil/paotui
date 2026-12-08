@@ -75,6 +75,24 @@ export function matchesObservedCell(nodes, truth) {
 	return !!truth && Array.isArray(nodes) && nodes.some(node => node.role === truth.role && node.title === truth.title && node.value === truth.value);
 }
 
+export async function scorecardAxFindWithin(title, observe, search, parse) {
+	const groupQuery = { title: "cc-score-panel", exact: true };
+	if (!parse(await observe(groupQuery))?.[0])
+		return { setup: false, note: "observer could not find the scratch panel" };
+	const discovery = await search(groupQuery);
+	const group = parse(discovery)?.[0];
+	if (!group?.ref) return { call: discovery, effect: false, note: "server did not discover the scratch panel" };
+
+	const query = { title, exact: true };
+	const call = await search({ ...query, within: group.ref });
+	const got = parse(call)?.[0];
+	// The observer must not use a ref issued by the server under test.
+	const truth = parse(await observe(query))?.[0];
+	return { call, effect: !!got && !!truth && got.title === title && got.x === truth.x && got.y === truth.y,
+		note: "found " + JSON.stringify(got?.title) + " at " + JSON.stringify(got && [got.x, got.y]) +
+			"; observer " + JSON.stringify(truth && [truth.x, truth.y]) };
+}
+
 export function seededAxRows(lines) {
 	const rows = new Map();
 	for (const line of lines) {

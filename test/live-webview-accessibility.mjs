@@ -1,13 +1,14 @@
 // Windows live check: run only in an approved desktop slot. All input targets are disposable.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { startServer, textOf } from "./client.mjs";
-import { waitForOwnedForeground } from "./owned-window-foreground.mjs";
-import { startProcessInventory } from "./scorecard-processes.mjs";
+import { sameOwnedWindow, windowRootAt } from "./owned-window-foreground.mjs";
+import { ok, wait, webviewWindows } from "./live-webview-windows.mjs";
+import { preparePickerProfile, startProcessInventory, trackOwnedCaptureProcesses } from "./scorecard-processes.mjs";
 
 assert.equal(process.platform, "win32");
 const required = name => {
@@ -22,6 +23,7 @@ assert.notEqual(native, baseline);
 const workspace = fileURLToPath(new URL("../.native-build/", import.meta.url));
 const dir = mkdtempSync(path.join(workspace, "ax-live-"));
 const prefix = `paotui-${process.pid}-`;
+const captureStarts = path.join(dir, "capture-starts");
 const guarded = new URL("./owned-window-capture.mjs", import.meta.url).href;
 const fixture = name => fileURLToPath(new URL(name, import.meta.url));
 const clients = [], children = new Set();
@@ -30,33 +32,28 @@ const log = path.join(dir, "app.log");
 const entries = () => existsSync(log) ? readFileSync(log, "utf8").trim().split(/\r?\n/) : [];
 const ps = ["-NoProfile", "-NonInteractive", "-STA"];
 
-async function wait(label, probe, ms = 5500) {
-	const deadline = performance.now() + ms;
-	do {
-		const result = await probe();
-		if (result) return result;
-		await sleep(100);
-	} while (performance.now() < deadline);
-	throw new Error(`Timed out waiting for ${label}`);
-}
 function server(addon, root, takeover) {
 	const client = startServer({ PAOTUI_NATIVE_FILE: addon, PAOTUI_DATA_DIR: path.join(dir, "data"),
 		PAOTUI_FIXTURE_WINDOW_PREFIX: prefix,
+		PAOTUI_FIXTURE_CAPTURE_STARTS: captureStarts, PAOTUI_FIXTURE_HOLD_WINDOW: undefined,
 		NODE_OPTIONS: [process.env.NODE_OPTIONS, `--import=${guarded}`].filter(Boolean).join(" "),
 		PAOTUI_TAKEOVER: takeover, COMPUTER_TAKEOVER: undefined }, root);
 	clients.push(client);
 	return client;
 }
-function form(script, name, ...args) {
+function form(script, name, args, pickerProfile) {
 	const title = prefix + name;
+	const env = { ...process.env, TEMP: dir, TMP: dir };
+	if (pickerProfile) env.USERPROFILE = pickerProfile;
 	const child = spawn("powershell.exe", [...ps, "-File", fixture(script), "-Title", title, ...args], {
-		windowsHide: true, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, TEMP: dir, TMP: dir },
+		// Let Windows handle normal startup; a hidden launcher suppresses WPF's first show.
+		windowsHide: false, stdio: ["ignore", "ignore", "pipe"], env,
 	});
 	assert.ok(child.pid, "Fixture process did not start");
 	children.add(child);
 	fixturePids.add(child.pid);
 	child.stderr.on("data", bytes => process.stderr.write(bytes));
-	return { child, title };
+	return { child, pid: child.pid, title };
 }
 function stop(app) {
 	const { child } = app;
@@ -74,29 +71,11 @@ async function call(name, args = {}, client = main) {
 	if (/UserStopped:/.test(reply.text)) throw new Error(reply.text);
 	return reply;
 }
-function ok(reply, label) {
-	assert.equal(reply.error, false, `${label}: ${reply.text}`);
-	return reply.text;
-}
 const json = async (name, args, client) => JSON.parse(ok(await call(name, args, client), name));
-const windows = () => json("list_windows", { limit: 48 });
-const same = (a, b) => a?.id === b?.id && a?.pid === b?.pid && a?.title === b?.title;
-const findWindow = (list, app, title = app.title) => list.find(w => w.pid === app.child.pid && w.title === title);
-async function identify(app, title) {
-	return wait(title ?? app.title, async () => {
-		assert.equal(app.child.exitCode, null, `Fixture ${app.title} exited`);
-		return findWindow(await windows(), app, title);
-	}, 12_000);
-}
-async function owned(w, foreground = false) {
-	const found = (await windows()).find(item => same(item, w));
-	assert.ok(found, `Owned window changed: ${w.title}`);
-	assert.ok(!foreground || found.focused, `Owned window does not hold foreground: ${w.title}`);
-	return found;
-}
-async function rootOwner(w) {
+const windows = trackOwnedCaptureProcesses(inventory, captureStarts, prefix, () => json("list_windows", { limit: 48 }));
+function rootOwner(w) {
 	assert.match(String(w.id), /^\d+$/);
-	return execFileSync("powershell.exe", [...ps, "-Command", `
+	return owned(w, undefined, () => execFileSync("powershell.exe", [...ps, "-Command", `
 Add-Type -Name Owner -Namespace Scorecard -MemberDefinition @'
 [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint relation);
 public static long RootOwner(long id) {
@@ -107,40 +86,18 @@ public static long RootOwner(long id) {
 }
 '@
 [Scorecard.Owner]::RootOwner(${w.id})
-`], { encoding: "utf8", windowsHide: true }).trim();
+`], { encoding: "utf8", windowsHide: true }).trim());
 }
-const find = (w, args, client) => json("ax_find", { target: w.id, ...args }, client);
+const find = (w, args, client) => readJson(w, "ax_find", args, client);
 const lookup = async (w, title, client) => (await find(w, { title, exact: true, limit: 1 }, client))[0];
 const node = (w, title, client) => wait(title, () => lookup(w, title, client));
-async function refAction(w, title, name, args, { client = main, foreground = true } = {}) {
+async function refAction(w, title, name, args, { client = main, holder = w } = {}) {
 	const ref = (await node(w, title, client)).ref;
-	await owned(w, foreground);
-	return call(name, { ref, ...args }, client);
+	return owned(w, holder, () => call(name, { ref, ...args }, client));
 }
 const press = (w, title, options) => refAction(w, title, "element_press", {}, options);
 const click = (w, title, options) => refAction(w, title, "element_click", {}, options);
-async function hit(w, n) {
-	const x = Math.floor(n.x + n.width / 2), y = Math.floor(n.y + n.height / 2);
-	assert.ok(Number.isSafeInteger(x) && Number.isSafeInteger(y));
-	await owned(w);
-	const top = execFileSync("powershell.exe", [...ps, "-Command",
-		"Add-Type -Name Hit -Namespace Scorecard -MemberDefinition '" +
-		"[StructLayout(LayoutKind.Sequential)] public struct Point { public int x, y; } " +
-		"[DllImport(\"user32.dll\")] private static extern IntPtr WindowFromPoint(Point p); " +
-		"[DllImport(\"user32.dll\")] private static extern IntPtr GetAncestor(IntPtr h,uint flags); " +
-		"[DllImport(\"user32.dll\")] private static extern bool SetProcessDPIAware(); " +
-		"public static long RootAt(int x,int y) { SetProcessDPIAware(); return GetAncestor(WindowFromPoint(new Point { x=x,y=y }),2).ToInt64(); }'; " +
-		`[Scorecard.Hit]::RootAt(${x},${y})`], { encoding: "utf8", windowsHide: true }).trim();
-	assert.equal(top, w.id, "Pointer location must be over the inspected fixture window");
-	return json("ax_element_at", { target: w.id, x, y });
-}
-async function coordinateClick(w, title, takeover) {
-	const target = await node(w, title);
-	assert.equal((await hit(w, target))?.title, title);
-	const window = await owned(w, true);
-	return call("click", { target: w.id, x: Math.floor(target.x + target.width / 2 - window.x),
-		y: Math.floor(target.y + target.height / 2 - window.y), frame: "window", takeover });
-}
+const { owned, read, readJson, hit, identify, pickerError, coordinateClick, coveredClick } = webviewWindows(windows, captureStarts, { node, rootAt: windowRootAt, call });
 const pointerWarning = reply => reply.text.match(/^.*(?:No checked pointer point|Pointer verification (?:failed|unavailable)).*$/gmi) ?? [];
 const errorNoSend = (reply, label) => {
 	assert.ok(reply.error && /^(?:BackgroundUnavailable|InputFailed):.*(?:no (?:action|input) was sent|nothing was (?:sent|done|invoked|clicked))/mi.test(reply.text), `${label}: ${reply.text}`);
@@ -152,16 +109,15 @@ const state = async (w, title, expected) => {
 	assert.deepEqual(await labels(w, title), expected, "Effects must not replay");
 };
 const focused = async (w, label) => {
-	await owned(w, true);
 	if (label) assert.equal((await node(w, label)).focused, true);
-	const result = await json("ax_focused");
+	const result = await owned(w, w, () => json("ax_focused"));
 	if (!label) assert.equal(result, null);
 	else if (result !== null) {
 		assert.equal(result.title, label);
 		assert.equal(result.focused, true);
 	}
-	await owned(w, true);
 	if (label) assert.equal((await lookup(w, label))?.focused, true);
+	await owned(w, w);
 	return result?.title ?? null;
 };
 
@@ -198,7 +154,7 @@ async function traversal(w) {
 	const samples = [];
 	for (const [build, client] of [["before", before], ["candidate", main]]) {
 		await node(w, "Fixture scope", client);
-		const tree = ok(await call("ax_tree", { target: w.id, maxNodes: 120 }, client), "small fixture tree");
+		const tree = ok(await read(w, "ax_tree", { maxNodes: 120 }, client), "small fixture tree");
 		const refs = [...tree.matchAll(/\[ref=(e\d+)\]/g)].map(m => m[1]);
 		const ms = [];
 		let matches;
@@ -220,7 +176,7 @@ async function traversal(w) {
 	const within = (await node(w, "Fixture scope")).ref;
 	const scoped = await find(w, { ...query, within });
 	assert.equal(new Set(scoped.map(n => n.ref)).size, 2);
-	const tiny = ok(await call("ax_tree", { target: w.id, maxNodes: 5 }), "limited tree");
+	const tiny = ok(await read(w, "ax_tree", { maxNodes: 5 }), "limited tree");
 	const limitedNodes = Number(/nodes=(\d+) \(truncated:/.exec(tiny)?.[1]);
 	assert.ok(limitedNodes > 0 && limitedNodes <= 5, tiny);
 	assert.match(tiny, /truncated \(5 nodes\); some children not read/);
@@ -271,14 +227,11 @@ async function pointerAndState(w) {
 	await state(w, "Overlay ", ["Overlay top count 1", "Overlay underlay count 0"]);
 
 	const target = await node(w, "OS covered target");
-	const app = form("scorecard-form.ps1", "topmost-cover", "-MarkerColor", "#FDBC42", "-WatchClicks",
-		"-Left", String(Math.floor(target.x - 8)), "-Top", String(Math.floor(target.y - 8)));
+	const app = form("scorecard-form.ps1", "topmost-cover", ["-MarkerColor", "#FDBC42", "-WatchClicks", "-NoActivate",
+		"-Left", String(Math.floor(target.x - 8)), "-Top", String(Math.floor(target.y - 8))]);
 	try {
 		const cover = await identify(app);
-		await activate(cover, app);
-		assert.ok(cover.x <= target.x && cover.y <= target.y && cover.x + cover.width >= target.x + target.width && cover.y + cover.height >= target.y + target.height);
-		assert.equal((await hit(cover, target))?.title, "Cover clicks 0");
-		const reply = await click(w, target.title, { foreground: false });
+		const reply = await coveredClick(w, cover, target.title);
 		assert.equal(pointerWarning(reply).length, 1, reply.text);
 		if (reply.error) errorNoSend(reply, "covered pointer not sent");
 		await state(cover, "Cover clicks ", [`Cover clicks ${reply.error ? 0 : 1}`]);
@@ -288,13 +241,32 @@ async function pointerAndState(w) {
 	} finally { stop(app); }
 }
 
-const activate = (target, app) => waitForOwnedForeground(app.child, target, windows);
+const activate = w => wait(`exact foreground for ${w.title}`, async () => {
+	const window = await owned(w);
+	return window.focused && window;
+}, 12_000);
 
-const coverArgs = w => ["-MarkerColor", "#2C66BD", "-WatchClicks",
-	"-Left", String(Math.floor(w.x + 8)), "-Top", String(Math.floor(w.y + 8))];
+async function withActiveCover(w, kind, run) {
+	const composition = await activate(w);
+	const ready = path.join(dir, "cover-ready"), request = path.join(dir, "cover-request");
+	writeFileSync(request + ".tmp", `${kind} ${Math.floor(composition.x + 8)} ${Math.floor(composition.y + 8)}`);
+	renameSync(request + ".tmp", request);
+	try {
+		const response = await wait(`owned ${kind} cover launch`, () => existsSync(ready) && readFileSync(ready, "utf8"));
+		assert.match(response, /^[1-9]\d* \d+$/);
+		const [pid, started] = response.split(" ");
+		fixturePids.add(Number(pid));
+		const cover = await identify({ pid: Number(pid), started, title: `${w.title}-${kind}-cover` });
+		await activate(cover);
+		await run(cover);
+	} finally {
+		rmSync(request, { force: true });
+		await wait(`owned ${kind} cover exit`, () => !existsSync(ready));
+	}
+}
 
-async function activation(w, app) {
-	await activate(w, app);
+async function activation(w) {
+	await activate(w);
 	ok(await press(w, "Action item"), "embedded host already foreground");
 	await state(w, "Action count ", ["Action count 1"]);
 	const scroll = await node(w, "Scroll item");
@@ -304,21 +276,18 @@ async function activation(w, app) {
 		await node(w, "Scroll observed");
 	} else assert.ok(scrollReply.error && /pattern|not support|unavailable/i.test(scrollReply.text), scrollReply.text);
 
-	const ordinary = form("scorecard-form.ps1", "ordinary-cover", ...coverArgs(w));
-	try {
-		const cover = await identify(ordinary);
-		await activate(cover, ordinary);
+	await withActiveCover(w, "ordinary", async cover => {
 		assert.ok(cover.x < w.x + w.width && cover.x + cover.width > w.x && cover.y < w.y + w.height && cover.y + cover.height > w.y);
-		const refused = await press(w, "Action item", { client: refuse, foreground: false });
+		const refused = await press(w, "Action item", { client: refuse, holder: cover });
 		errorNoSend(refused, "explicit refusal");
-		await owned(cover, true);
+		await owned(cover, cover);
 		await state(w, "Action count ", ["Action count 1"]);
-		ok(await press(w, "Action item", { foreground: false }), "normal takeover from cover");
+		ok(await press(w, "Action item", { holder: cover }), "normal takeover from cover");
 		await state(w, "Action count ", ["Action count 2"]);
-		await owned(cover, true);
+		await owned(cover, cover);
 		console.log(JSON.stringify({ probe: "activation", foregroundCount: 1, coveredCount: 2, focusReturned: true,
 			refusal: refused.text.split("\n")[0], scroll: scrollReply.text.split("\n")[0] }));
-	} finally { stop(ordinary); }
+	});
 }
 
 async function deniedActivation(w) {
@@ -327,26 +296,23 @@ async function deniedActivation(w) {
 	assert.ok((await client.init()).result, "Could not initialise the isolated activation client");
 	assert.equal((await json("capabilities", {}, client)).takeoverSetting, "prefer");
 	const probeLog = path.join(dir, "foreground-refusal.log");
-	const locked = form("scorecard-form.ps1", "locked-cover", ...coverArgs(w), "-LockOnClick", "-ProbeLog", probeLog);
-	try {
-		const cover = await identify(locked);
-		await activate(cover, locked);
+	await withActiveCover(w, "locked", async cover => {
 		ok(await coordinateClick(cover, "Cover clicks 0", true), "give the owned cover the last pointer input");
 		await state(cover, "Cover clicks ", ["Cover clicks 1"]);
 		const lock = await wait("owned foreground-lock result", () => existsSync(probeLog) && readFileSync(probeLog, "utf8"));
 		assert.equal(lock, "True", "Win32 refused to lock the foreground cover");
-		await owned(cover, true);
-		const denied = await press(w, "Action item", { client, foreground: false });
+		await owned(cover, cover);
+		const denied = await press(w, "Action item", { client, holder: cover });
 		errorNoSend(denied, "foreground activation denied");
 		assert.ok(denied.text.includes(`Window ${w.id} (`), denied.text);
-		await owned(cover, true);
+		await owned(cover, cover);
 		await state(w, "Action count ", ["Action count 2"]);
 		console.log(JSON.stringify({ issue: 91, denied: denied.text.split("\n")[0], focusRetained: true, actions: 2 }));
-	} finally { stop(locked); }
+	});
 }
 
 async function focusAndModal(w, app) {
-	await activate(w, app);
+	await activate(w);
 	ok(await click(w, "Web edit"), "focus WebView edit");
 	await node(w, "Web focus observed");
 	const webFocus = await focused(w, "Web edit");
@@ -365,44 +331,43 @@ async function focusAndModal(w, app) {
 	await wait("owned modal edit has keyboard focus", () => entries().includes("modal keyboard focus"));
 	const modalFocus = await focused(modal, "Modal edit");
 	assert.equal(modalFocus, "Modal edit");
-	const blocked = await press(w, "Action item", { foreground: false });
+	const blocked = await press(w, "Action item", { holder: modal });
 	errorNoSend(blocked, "independent modal boundary");
-	await owned(modal, true);
+	await owned(modal, modal);
 	ok(await press(modal, "Close owned modal"), "close owned modal");
-	await wait("owned modal closed", async () => !(await windows()).some(x => same(x, modal)));
+	await wait("owned modal closed", async () => !(await windows()).some(x => sameOwnedWindow(x, modal)));
 	await state(w, "Action count ", ["Action count 2"]);
 	console.log(JSON.stringify({ issues: [91, 93], actions: 2, modal: blocked.text.split("\n")[0],
 		webFocus, webScopedFocus: true, nativeFocus, modalFocus, noFocus: null }));
 }
 
 async function savePaths(w, app) {
-	await activate(w, app);
+	await activate(w);
 	for (const [trial, method] of [[1, "press"], [2, "pointer"], [3, "cancel"], [4, "invalid"]]) {
 		const destination = path.join(dir, `saved-${trial}.txt`);
 		ok(await click(w, "Open scratch Save As"), "open native picker from WebView");
 		const dialog = await identify(app, `${app.title} Save As ${trial}`);
 		assert.equal(await rootOwner(dialog), w.id);
-		await activate(dialog, app);
+		await activate(dialog);
 		const filename = async () => (await find(dialog, { role: "textfield", title: "File name:", exact: true, limit: 1 }))[0];
 		const input = await wait("editable picker filename", filename);
 		const value = method === "invalid" ? "paotui-invalid|file.txt" : destination;
-		await owned(dialog, true);
-		ok(await call("element_set_value", { ref: input.ref, value }), "write scratch filename");
+		ok(await owned(dialog, dialog, () => call("element_set_value", { ref: input.ref, value })), "write scratch filename");
 		await wait("picker filename readback", async () => (await filename())?.value === value);
 		if (method === "pointer") {
 			ok(await coordinateClick(dialog, "Save"), "coordinate activation of owned Save button");
 		} else ok(await press(dialog, method === "cancel" ? "Cancel" : "Save"), `${method} native picker button`);
 		if (method === "invalid") {
-			const error = await wait("owned picker error", async () => (await windows()).find(x => x.pid === app.child.pid && x.id !== dialog.id && x.id !== w.id && x.focused));
+			const error = await pickerError(w, dialog);
 			assert.equal(await rootOwner(error), w.id);
-			const tree = ok(await call("ax_tree", { target: error.id, maxNodes: 32 }), "picker error read");
+			const tree = ok(await read(error, "ax_tree", { maxNodes: 32 }), "picker error read");
 			assert.match(tree, /file name is not valid|invalid file name/i);
 			assert.doesNotMatch(tree, /dispatching an input-synchronous call/i);
 			assert.equal(existsSync(destination), false);
 			ok(await press(error, "OK"), "dismiss owned filename error");
 			ok(await press(dialog, "Cancel"), "cancel invalid destination");
 		}
-		await wait("picker closed", async () => !(await windows()).some(x => same(x, dialog)));
+		await wait("picker closed", async () => !(await windows()).some(x => sameOwnedWindow(x, dialog)));
 		const saved = trial < 3;
 		await wait("exactly one picker result", () => entries().includes(`${saved ? "save" : "cancel"} ${trial}`));
 		if (saved) assert.deepEqual(readFileSync(destination), Buffer.from(`Paotui owned WebView2 Save As ${trial}\n`));
@@ -423,14 +388,14 @@ try {
 		assert.equal(capabilities.inputVerification.blocking, false);
 		assert.doesNotMatch(String(JSON.stringify(capabilities.screenState)), /"(?:locked|screenLocked)":true/i);
 	}
-	const app = form("scorecard-webview2.ps1", "composition", "-Page", page, "-Profile", path.join(dir, "profile"),
-		"-Sdk", sdk, "-Composition");
+	const app = form("scorecard-webview2.ps1", "composition", ["-Page", page, "-Profile", path.join(dir, "profile"),
+		"-Sdk", sdk, "-Composition"], preparePickerProfile(dir));
 	const w = await identify(app);
 	await node(w, "Fixture scope");
-	await activate(w, app);
+	await activate(w);
 	await traversal(w);
 	await pointerAndState(w);
-	await activation(w, app);
+	await activation(w);
 	await savePaths(w, app);
 	await focusAndModal(w, app);
 	await deniedActivation(w);

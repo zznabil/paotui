@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -7,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Microsoft.Web.WebView2.Wpf;
+using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 namespace Scorecard
@@ -14,12 +17,79 @@ namespace Scorecard
     public static class CompositionHost
     {
         [DllImport("user32.dll")] private static extern IntPtr GetFocus();
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr hwnd);
 
         private sealed class DialogOwner : Forms.IWin32Window
         {
             public DialogOwner(Window window) { Handle = new WindowInteropHelper(window).Handle; }
             public IntPtr Handle { get; private set; }
+        }
+
+        private sealed class CoverLauncher : IDisposable
+        {
+            private readonly Window owner;
+            private readonly string script, request, ready, probeLog;
+            private readonly DispatcherTimer timer;
+            private Process cover;
+
+            public CoverLauncher(Window owner, string script, string scratch)
+            {
+                this.owner = owner;
+                this.script = script;
+                request = Path.Combine(scratch, "cover-request");
+                ready = Path.Combine(scratch, "cover-ready");
+                probeLog = Path.Combine(scratch, "foreground-refusal.log");
+                timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+                timer.Tick += Update;
+                timer.Start();
+            }
+
+            private void Update(object sender, EventArgs args)
+            {
+                if (!File.Exists(request)) { StopCover(); return; }
+                if (cover != null) return;
+                var fields = File.ReadAllText(request).TrimEnd().Split(' ');
+                int left, top;
+                if (fields.Length != 3 || (fields[0] != "ordinary" && fields[0] != "locked") ||
+                    !Int32.TryParse(fields[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out left) ||
+                    !Int32.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out top))
+                    throw new InvalidOperationException("Invalid owned cover request");
+                var title = owner.Title + "-" + fields[0] + "-cover";
+                var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+                var command = String.Format(CultureInfo.InvariantCulture,
+                    "-NoProfile -NonInteractive -STA -File \"{0}\" -Title \"{1}\" -WatchClicks -MarkerColor \"#2C66BD\" -Left {2} -Top {3}",
+                    script, title, left, top);
+                if (fields[0] == "locked") command += " -LockOnClick -ProbeLog \"" + probeLog + "\"";
+                var start = new ProcessStartInfo(shell, command) { UseShellExecute = false };
+                var hwnd = new WindowInteropHelper(owner).Handle;
+                if (hwnd == IntPtr.Zero || GetForegroundWindow() != hwnd)
+                    throw new InvalidOperationException("Exact composition window lost foreground before cover launch");
+                // Normal startup inherits eligibility from the foreground process, not the Node runner.
+                cover = Process.Start(start);
+                File.WriteAllText(ready + ".tmp", String.Format(CultureInfo.InvariantCulture, "{0} {1}",
+                    cover.Id, cover.StartTime.ToUniversalTime().Ticks));
+                File.Move(ready + ".tmp", ready);
+            }
+
+            private void StopCover()
+            {
+                if (cover == null) return;
+                if (!cover.HasExited)
+                {
+                    cover.Kill();
+                    if (!cover.WaitForExit(3000)) throw new TimeoutException("Owned cover did not exit");
+                }
+                cover.Dispose();
+                cover = null;
+                File.Delete(ready);
+            }
+
+            public void Dispose()
+            {
+                timer.Stop();
+                StopCover();
+            }
         }
 
         private static TextBox Edit(string label)
@@ -29,7 +99,7 @@ namespace Scorecard
             return edit;
         }
 
-        public static void Run(string title, string page, string profile)
+        public static void Run(string title, string page, string profile, string coverScript)
         {
             var scratch = Path.GetDirectoryName(profile);
             Action<string> log = entry => File.AppendAllText(Path.Combine(scratch, "app.log"), entry + Environment.NewLine);
@@ -105,7 +175,8 @@ namespace Scorecard
                 web.Source = source;
             };
             window.Closed += delegate { web.Dispose(); };
-            new Application().Run(window);
+            using (new CoverLauncher(window, coverScript, scratch))
+                new Application().Run(window);
         }
     }
 }

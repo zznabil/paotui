@@ -9,6 +9,7 @@ import { readAxFrame, readAxRows } from "./ax-frame-ocr.mjs";
 import { waitForOwnedForeground } from "./owned-window-foreground.mjs";
 import { chromiumPressOutcome, classifyAxLookup, earlyKeyRelease, pressKeysDelivery, sameAxRows, seededAxRows, seededTitle, webview2ClickOutcome } from "./scorecard-checks.mjs";
 import { bravePath, chromiumPath } from "./scorecard-machine.mjs";
+import { preparePickerProfile } from "./scorecard-processes.mjs";
 
 const formPath = fileURLToPath(new URL("./scorecard-form.ps1", import.meta.url));
 const clipboardPath = fileURLToPath(new URL("./scorecard-clipboard.ps1", import.meta.url));
@@ -56,8 +57,8 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 		const reply = await client("ax_find", { target, title, exact: true, limit: 1, role });
 		return { reply, node: parse(reply)?.[0] };
 	};
-	const launch = (exe, args) => {
-		const child = spawnProcess(exe, args, { stdio: "ignore" });
+	const launch = (exe, args, env) => {
+		const child = spawnProcess(exe, args, { stdio: "ignore", env });
 		child.on("error", () => {});
 		if (child.pid) {
 			children.set(child.pid, child);
@@ -70,8 +71,8 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 		try { stopProcess(child.pid); } catch {}
 	};
 	const ownedWindow = (child, title) => wait(async () => (await windows()).find(w => w.pid === child.pid && w.title === title));
-	const form = async (title, ...options) => {
-		const child = launch("powershell.exe", ["-NoProfile", "-STA", "-File", formPath, "-Title", title, ...options]);
+	const form = async (title, options = [], env) => {
+		const child = launch("powershell.exe", ["-NoProfile", "-STA", "-File", formPath, "-Title", title, ...options], env);
 		return { child, win: await ownedWindow(child, title) };
 	};
 	const webview = (title, page, sdk) => launch("powershell.exe", ["-NoProfile", "-STA", "-File", webviewPath,
@@ -220,7 +221,8 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 			const title = tag("save");
 			const dest = path.join(dir, `${title}.txt`);
 			const contents = `Scorecard WinForms Save As ${title}`;
-			const scratch = await form(title, "-SavePath", dest, "-SaveContents", contents);
+			const scratch = await form(title, ["-SavePath", dest, "-SaveContents", contents],
+				{ ...process.env, USERPROFILE: preparePickerProfile(dir) });
 			try {
 				const w = scratch.win;
 				const label = "Open scratch Save As";
@@ -275,7 +277,7 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 			try {
 				const win = await ownedWindow(child, title);
 				if (!win) return skip(name, "owned Chromium app window did not appear");
-				cover = await form(tag("foreground-holder"), "-DesktopProbe", "-HoldForeground");
+				cover = await form(tag("foreground-holder"), ["-DesktopProbe", "-HoldForeground"]);
 				if (!cover.win) return skip(name, "owned foreground fixture did not appear");
 				if (!await focusCover(cover)) return skip(name, "owned fixture did not take the foreground");
 				const fixtureReady = async () => {
@@ -311,7 +313,7 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 				const win = await ownedWindow(child, title);
 				if (!win || !await wait(async () => (await find(win.id, "Count click")).node, 8000))
 					return skip(name, "owned WebView2 button did not appear");
-				cover = await form(tag("webview2-cover"), "-DesktopProbe", "-HoldForeground");
+				cover = await form(tag("webview2-cover"), ["-DesktopProbe", "-HoldForeground"]);
 				if (!cover.win || !await focusCover(cover)) return skip(name, "owned cover did not take the foreground");
 				const fixtureReady = async () => {
 					const list = await windows();
@@ -870,7 +872,7 @@ function count(id, event) {
 				if (!w || !(await find(w.id, "Change patch")).node) return skip("stale_refs", "observer did not find the first scratch button");
 				const { node, reply } = await find(w.id, "Change patch", call);
 				if (!node?.ref) return discoveryFailure("stale_refs", reply, "server did not discover the first scratch button");
-				sibling = await form(name, "-WatchClicks");
+				sibling = await form(name, ["-WatchClicks"]);
 				if (!sibling.win) return skip("stale_refs", "same-title sibling did not appear");
 				stop(owner.child);
 				if (!await wait(async () => !(await windows()).some(x => x.id === w.id))) return skip("stale_refs", "original scratch window did not close");
@@ -955,8 +957,8 @@ function count(id, event) {
 			try {
 				for (const [index, display] of expected.entries()) {
 					const color = Buffer.from([(37 + index * 53) % 256, (211 + index * 97) % 256, (113 + index * 137) % 256]);
-					const scratch = await form(tag("display"), "-MarkerColor", `#${color.toString("hex")}`,
-						"-Left", String(display.x + Math.round(display.width / 3)), "-Top", String(display.y + Math.round(display.height / 3)));
+					const scratch = await form(tag("display"), ["-MarkerColor", `#${color.toString("hex")}`,
+						"-Left", String(display.x + Math.round(display.width / 3)), "-Top", String(display.y + Math.round(display.height / 3))]);
 					const marker = { ...scratch, color, display };
 					samples.push(marker);
 					if (!marker.win) return skip("multi_monitor_dpi", "display marker did not appear");
@@ -988,7 +990,7 @@ function count(id, event) {
 			if (!process.stdin.isTTY) return skip("escape_gate", "a human and an interactive terminal are required");
 			const name = tag("escape");
 			const keyLog = path.join(dir, `${name}.keys`);
-			const scratch = await form(name, "-KeyLog", keyLog);
+			const scratch = await form(name, ["-KeyLog", keyLog]);
 			try {
 				const w = scratch.win;
 				if (!w) return skip("escape_gate", "the scratch key observer did not appear");
@@ -1012,9 +1014,7 @@ function count(id, event) {
 			} finally { stop(scratch.child); }
 		},
 	};
-	const desktopProbe = async contention => {
-		const scratch = await form(tag(contention ? "foreground-contention" : "quiet-desktop"), "-DesktopProbe", ...(contention ? ["-HoldForeground"] : []));
-		return scratch.win;
-	};
+	const desktopProbe = contention => form(tag(contention ? "foreground-contention" : "quiet-desktop"),
+		contention ? ["-DesktopProbe", "-HoldForeground"] : ["-DesktopProbe"]);
 	return { actions, ownedPids, desktopProbe, cleanup: () => { for (const child of children.values()) stop(child); } };
 }

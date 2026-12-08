@@ -2,14 +2,177 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { waitForOwnedForeground } from "./owned-window-foreground.mjs";
-import { chromiumPressOutcome, classifyAxLookup, earlyKeyRelease, failureAfterObservation, matchesObservedCell, pressKeysDelivery, refusalNote, sameAxRows, scorecardNotes, seededAxRows, seededTitle, webview2ClickOutcome, windowListing } from "./scorecard-checks.mjs";
+import { jobWindowList, waitForOwnedForeground, withOwnedJobWindow } from "./owned-window-foreground.mjs";
+import { chromiumPressOutcome, classifyAxLookup, earlyKeyRelease, failureAfterObservation, matchesObservedCell, pressKeysDelivery, refusalNote, sameAxRows, scorecardAxFindWithin, scorecardNotes, seededAxRows, seededTitle, webview2ClickOutcome, windowListing } from "./scorecard-checks.mjs";
 import { recordActivity, scoreMetrics, startActivity, successfulForegroundRetries, summarizeActivity } from "./scorecard-metrics.mjs";
 import { scorecardV2 } from "./scorecard-v2.mjs";
-import { excelOwnership } from "./scorecard-excel.mjs";
+import { excelOwnership, scorecardExcelCoveredClick, scorecardExcelDrag, scorecardWorkbook } from "./scorecard-excel.mjs";
 
 const win = (id, title = "Calculator") => ({ id, pid: 123, title, app: "Calculator" });
 const reply = windows => ({ text: JSON.stringify(windows) });
+
+function dragFixture(takeover, { selection = "confirmed", moved = false, hint = false, lostAt, replacement } = {}) {
+	const name = takeover ? "drag_takeover" : "drag_background";
+	const col = takeover ? "O" : "J", source = col + "1", destination = col + "4";
+	const win = { id: "11", pid: 111, started: "111001", title: "Scratch - Excel", x: 100, y: 200, width: 400, height: 200 };
+	const cells = [], calls = [], records = [];
+	let live = lostAt === "initial" ? [] : [replacement ?? win];
+	let shift = 0, selected = false, captured = false, filled;
+	const windows = jobWindowList({ snapshot: async () => ({ live }) }, async () => [moved && captured ? { ...win, x: 140 } : win]);
+	const sleep = async () => {};
+	const workbook = scorecardWorkbook(use => withOwnedJobWindow(windows, win, undefined, use), async () => true,
+		async (tool, args) => {
+			await Promise.resolve();
+			if (tool === "element_click") {
+				if (selection === "error") return { isError: true };
+				if (selection === "confirmed") {
+					shift = 40;
+					selected = true;
+				}
+				return { isError: false };
+			}
+			assert.equal(tool, "ax_find");
+			assert.equal(args.target, win.id);
+			const title = args.title;
+			cells.push([title, shift]);
+			if ((lostAt === "source" && cells.length === 3) || (lostAt === "destination" && title === destination))
+				live = [];
+			return reply([{ ref: "e1", x: 200 + shift, y: title === source ? 230 : 290, width: 20, height: 20,
+				selected: !takeover && selected && title === source, focused: takeover && selected && title === source, value: filled }]);
+		}, result => JSON.parse(result.text), sleep);
+	return { name, source, destination, cells, calls, records, run: () => scorecardExcelDrag(name, col, takeover, {
+		closeExtras: async () => true, workbook, sleep,
+		call: async (tool, args) => {
+			calls.push({ tool, ...args });
+			if (tool === "screenshot") {
+				captured = true;
+				if (lostAt === "screenshot") live = [];
+				return { text: "input coordinate frame 400x100" };
+			}
+			if (!hint) filled = "Apr";
+			return { text: hint ? "rerun it once with takeover: true" : "drag: sent" };
+		},
+		record: (caseName, budget, result) => records.push({ caseName, ...result }),
+	}) };
+}
+
+for (const takeover of [false, true]) {
+	const mode = takeover ? "takeover" : "background";
+	test(`${mode} drag uses both post-selection endpoints after the sheet scrolls`, async () => {
+		const { name, calls, records, run } = dragFixture(takeover);
+		await run();
+		assert.deepEqual(calls, [
+			{ tool: "screenshot", target: "11" },
+			{ tool: "drag", target: "11", path: [{ x: 158, y: 24 }, { x: 150, y: 53.5 }], takeover },
+		]);
+		assert.equal(records[0].caseName, name);
+		assert.equal(records[0].effect, true);
+	});
+
+	for (const selection of ["error", "unconfirmed"]) {
+		test(`${mode} drag never measures endpoints or dispatches after ${selection} selection`, async () => {
+			const { source, cells, calls, records, run } = dragFixture(takeover, { selection });
+			await run();
+			assert.deepEqual(cells, selection === "error" ? [[source, 0]] : [[source, 0], [source, 0]]);
+			assert.deepEqual(calls, []);
+			assert.equal(records[0].setup, false);
+			assert.match(records[0].note, /did not confirm selection/);
+		});
+	}
+
+	test(`${mode} drag refuses a window that moves after capturing its frame`, async () => {
+		const { calls, run } = dragFixture(takeover, { moved: true });
+		await assert.rejects(run(), /Window geometry changed before coordinate input/);
+		assert.deepEqual(calls, [{ tool: "screenshot", target: "11" }]);
+	});
+
+	for (const lostAt of ["initial", "source", "destination", "screenshot"]) {
+		test(`${mode} drag stops scoped requests after job loss at ${lostAt}`, async () => {
+			const { source, destination, cells, calls, run } = dragFixture(takeover, { lostAt });
+			await assert.rejects(run(), /Owned process changed/);
+			assert.deepEqual(cells.map(([title]) => title), lostAt === "initial" ? [] :
+				lostAt === "source" ? [source, source, source] : [source, source, source, destination]);
+			assert.deepEqual(calls, lostAt === "screenshot" ? [{ tool: "screenshot", target: "11" }] : []);
+		});
+	}
+}
+
+test("only background drag accepts the takeover hint as an honest miss", async () => {
+	for (const takeover of [false, true]) {
+		const { records, run } = dragFixture(takeover, { hint: true });
+		await run();
+		assert.equal(records[0].effect, false);
+		assert.equal(records[0].expectedRefusal, !takeover);
+	}
+});
+
+test("a reused Excel PID with a different start cannot authorise the initial AX lookup", async () => {
+	const { cells, calls, run } = dragFixture(false, { replacement: { pid: 111, started: "111002" } });
+	await assert.rejects(run(), /Owned process changed/);
+	assert.deepEqual(cells, []);
+	assert.deepEqual(calls, []);
+});
+
+for (const placement of ["topmost timeout", "wrong physical root", "no centre overlap", "late window listing", "late physical probe", "unowned cover", "replacement cover window", "valid placement"]) {
+	test(`classic covered click handles ${placement} without sending unverified input`, async () => {
+		const frame = { id: "11", pid: 111, started: "111001", title: "Scratch - Excel", x: 100, y: 200, width: 400, height: 200 };
+		const cover = { id: "12", pid: 120, started: "120001", title: "Scratch cover", x: 180, y: 210, width: 120, height: 60 };
+		const point = { x: 210, y: 240 };
+		const sent = [], sampled = [];
+		let time = 0, physicalRoot = cover.id;
+		const windows = jobWindowList({ snapshot: async () => ({ live: placement === "unowned cover" ? [frame] : [frame, cover] }) }, async () => {
+			await Promise.resolve();
+			if (placement === "wrong physical root") physicalRoot = frame.id;
+			if (placement === "late window listing") time = 200;
+			if (placement === "replacement cover window") return [frame, { ...cover, id: "30" }];
+			return [frame, cover];
+		});
+		const clicked = { text: "element_click: sent\nPointer verification failed", ms: 9 };
+		const result = scorecardExcelCoveredClick(windows, frame, cover, point, "e7", {
+			deadline: 200, now: () => time, sleep: async ms => { time += ms; },
+			probeCentre: (_host, expectedCover, at) => {
+				const overlapsCentre = placement !== "no centre overlap";
+				const coverTopmost = placement !== "topmost timeout" && (placement !== "valid placement" || time > 0);
+				if (coverTopmost && overlapsCentre) sampled.push(at);
+				if (placement === "late physical probe") time = 200;
+				return { overlapsCentre, coverTopmost, hitsCover: coverTopmost && overlapsCentre && physicalRoot === expectedCover.id };
+			},
+			call: async (name, args) => {
+				sent.push({ name, ...args, physicalRoot });
+				return clicked;
+			},
+		});
+		if (placement === "unowned cover") await assert.rejects(result, /Owned process changed: Scratch cover/);
+		else if (placement === "replacement cover window") await assert.rejects(result, /Owned window changed: Scratch cover/);
+		else if (placement === "valid placement") assert.deepEqual(await result, { call: clicked });
+		else assert.match((await result).note, placement === "wrong physical root" ? /did not hit.*no input sent/
+			: placement === "no centre overlap" ? /did not overlap.*no input sent/ : /timed out.*no input sent/);
+		assert.deepEqual(sampled, ["valid placement", "wrong physical root", "late physical probe"].includes(placement) ? [point] : []);
+		assert.deepEqual(sent, placement === "valid placement" ? [{ name: "element_click", ref: "e7", physicalRoot: cover.id }] : []);
+	});
+}
+
+for (const reportedX of [42, 85]) {
+	test(`scoped lookup scores ${reportedX === 42 ? "matching" : "wrong"} coordinates using the independent observer's session`, async () => {
+		const title = "Pick 3", panel = "cc-score-panel";
+		const truth = { title, ref: "e55", x: 42, y: 90 };
+		const observedGroup = { title: panel, ref: "e51" };
+		const candidateGroup = { title: panel, ref: "e2" };
+		const candidate = reply([{ ...truth, ref: "e3", x: reportedX }]);
+		const observe = async query => {
+			assert.equal(query.within, undefined, "The observer cannot resolve the candidate's ref");
+			return reply(query.title === panel ? [observedGroup] : query.title === title && query.exact ? [truth] : []);
+		};
+		const search = async query => {
+			if (query.title === panel) return reply([candidateGroup]);
+			return query.title === title && query.exact && query.within === candidateGroup.ref ? candidate : reply([]);
+		};
+		const result = await scorecardAxFindWithin(title, observe, search, payload => JSON.parse(payload.text));
+		assert.equal(result.call, candidate);
+		assert.equal(result.effect, reportedX === truth.x);
+		assert.match(result.note, /observer \[42,90\]/);
+	});
+}
 
 test("Chromium scorecard requires a settled AX count and one refusal naming the full holder", () => {
 	const text = 'BackgroundUnavailable: Window 1 (Chrome_WidgetWin_1) must be in the foreground for this UI Automation action. No action was sent. ' +
