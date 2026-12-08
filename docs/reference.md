@@ -158,3 +158,18 @@ Leave screenshots and clipboard reads out of auto-allow lists if you want a prom
 Build and validate the release on Windows x64. Both archive formats MUST contain the same files and bundle the pinned x64 addon. `SHA256SUMS` MUST list both archives and the x64 native tarball.
 
 [Guarded source setup](../README.md#quick-start) · [Addon drift check](../scripts/check-addon-drift.mjs)
+
+## Validate and publish a release
+
+Tag pushes do not build or publish a release.
+
+1. Run [Release](https://github.com/zznabil/paotui/actions/workflows/release.yml) on the approved default branch. Exact-commit CI and Release validation MUST pass.
+2. Record the source SHA, validation run ID, artefact ID and SHA256 from the run summary. Download that exact artefact before it expires.
+3. Verify its SHA256, `SHA256SUMS`, both archives and the bundled native bytes. Run fresh focused, native and owned live checks for a changed native binary.
+4. After publication approval, send a `publish-release` [repository dispatch](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event). In `client_payload`, supply `source_sha`, `validation_run_id`, `artifact_id` and `artifact_digest` as strings from the approved candidate.
+
+GitHub loads [Publish release](https://github.com/zznabil/paotui/actions/workflows/publish-release.yml) from the default branch. The workflow checks out only the approved SHA and publishes the retained files without rebuilding them.
+
+The workflow rechecks the current default branch and exact tip before creating the tag, creating the draft and publishing it. GitHub does not combine these reads and writes into one operation.
+
+If publication stops after creating the tag or draft, inspect both before retrying. The workflow never moves a tag or overwrites a release or draft.

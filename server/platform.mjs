@@ -5,7 +5,7 @@ import path from "node:path";
 export const NATIVE_TAG = "win32-x64";
 export const NATIVE_LEAF = `@oh-my-pi/pi-natives-${NATIVE_TAG}`;
 export const NATIVE_BINARY = `pi_natives.${NATIVE_TAG}.node`;
-export const NATIVE_VERSION = "19.4.9-paotui.1";
+export const NATIVE_VERSION = "19.4.9-paotui.2";
 export const NATIVE_TARBALL = `pi-natives-${NATIVE_TAG}-${NATIVE_VERSION}.tgz`;
 
 const UNSUPPORTED_OS = "Unsupported host: paotui requires Windows 11 or Server 2025 (build 22000 or later). Run paotui on a supported Windows x64 host.";

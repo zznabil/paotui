@@ -6,7 +6,7 @@ Third-party notices for the `paotui` plugin (Claude Code and Antigravity)
 
    Used:
    - At runtime, a paotui-patched build of the MIT native addon
-     `@oh-my-pi/pi-natives-win32-x64` version 19.4.9-paotui.1 (desktop capture,
+     `@oh-my-pi/pi-natives-win32-x64` version 19.4.9-paotui.2 (desktop capture,
      input, accessibility and clipboard), based on source revision
      67e3ac158b31c811b126d7e0e201ce62c60001b7. Paotui maintains the patch in
      patches/native-advisory.patch and distributes the Windows x64 build in its

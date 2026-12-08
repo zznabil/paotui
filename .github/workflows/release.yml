@@ -1,8 +1,6 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -31,11 +29,7 @@ jobs:
           node-version: 22
       - name: Check release tag and plugin manifests
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            tag="$GITHUB_REF_NAME"
-          else
-            tag="v$(node -p 'require("./package.json").version')"
-          fi
+          tag="v$(node -p 'require("./package.json").version')"
           node scripts/check-manifests.mjs --tag "$tag"
           echo "PAOTUI_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -79,10 +73,7 @@ jobs:
       - name: Validate the plugin in both release archives
         run: |
           version="${PAOTUI_RELEASE_TAG#v}"
-          mkdir -p pkg/zip pkg/tar
-          unzip -q "dist/paotui-$version.zip" -d pkg/zip
-          tar -xzf "dist/paotui-$version.tar.gz" -C pkg/tar
-          diff -rq pkg/zip/paotui pkg/tar/paotui
+          node .github/scripts/stage-release-candidate.mjs check-archives dist "$version" pkg
           for package in pkg/{zip,tar}/paotui; do
             echo "Validating $package"
             node "$package/scripts/check-manifests.mjs" --tag "$PAOTUI_RELEASE_TAG" --bundled
@@ -92,42 +83,23 @@ jobs:
           done
       - name: Release notes from CHANGELOG.md
         run: node scripts/release-notes.mjs "${PAOTUI_RELEASE_TAG#v}" > dist/notes.md
-      - name: Stage validated release files
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+      - name: Check the retained release files
+        run: node .github/scripts/stage-release-candidate.mjs check-retained dist "${PAOTUI_RELEASE_TAG#v}"
+      - name: Retain validated release files
+        id: retain
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: paotui-release
+          name: paotui-release-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
-          overwrite: true
-
-  release:
-    name: Publish release
-    if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: validate
-    runs-on: windows-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: paotui-release
-          path: dist/
-      - name: Check the staged archive checksums
-        working-directory: dist
-        run: node ../.github/scripts/check-release-checksums.mjs "${GITHUB_REF_NAME#v}"
-      - name: Create GitHub release
+          compression-level: 0
+      - name: Record the release candidate
+        if: github.event_name == 'workflow_dispatch'
         env:
-          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.retain.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.retain.outputs.artifact-digest }}
+          ARTIFACT_URL: ${{ steps.retain.outputs.artifact-url }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          native_asset="$(node --input-type=module -e 'import { NATIVE_TARBALL } from "./server/platform.mjs"; console.log(NATIVE_TARBALL)')"
-          gh release create "$GITHUB_REF_NAME" "dist/paotui-$version.zip" "dist/paotui-$version.tar.gz" "dist/$native_asset" dist/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --title "paotui $version" --notes-file dist/notes.md --verify-tag
+          printf '### Validated release candidate\n\n- Source SHA: `%s`\n- Run ID: `%s` (attempt %s)\n- [Artefact %s](%s)\n- Artefact SHA256: `%s`\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ARTIFACT_ID" "$ARTIFACT_URL" "$ARTIFACT_DIGEST" >> "$GITHUB_STEP_SUMMARY"

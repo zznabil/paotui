@@ -32,6 +32,6 @@
     "@oh-my-pi/pi-coding-agent": "19.4.8"
   },
   "optionalDependencies": {
-    "@oh-my-pi/pi-natives-win32-x64": "https://github.com/zznabil/paotui/releases/download/v0.15.0/pi-natives-win32-x64-19.4.9-paotui.1.tgz"
+    "@oh-my-pi/pi-natives-win32-x64": "https://github.com/zznabil/paotui/releases/download/v0.15.0/pi-natives-win32-x64-19.4.9-paotui.2.tgz"
   }
 }
