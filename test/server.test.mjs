@@ -27,12 +27,14 @@ let impl;
 let sessions;
 let log;
 class FakeSession {
-	constructor() {
+	constructor(options = {}) {
 		sessions.push(this);
 		this.closed = false;
+		this.audit = options.advisoryVerification === false;
 		return new Proxy(this, {
 			get(target, key) {
 				if (key in target) return target[key];
+				if (target.audit && key === "capture") return async () => { throw new Error("CaptureFailed: stand-in audit unavailable"); };
 				if (typeof key !== "string" || key === "then") return undefined;
 				return async (...args) => {
 					log.push([key, ...args]);
@@ -45,6 +47,9 @@ class FakeSession {
 	capabilities = { backend: "win32", takeover: true };
 	screenState = {};
 	escapeStops = 0;
+	ready = undefined;
+	kill = undefined;
+	verificationWarnings = [];
 	setRunDeadline() {}
 	cancel() {}
 	close() {
@@ -287,12 +292,12 @@ for (const enabled of [true, false]) {
 		assert.match(await run("element_click", { ref: row.ref }), /^element_click: sent\b/);
 		assert.deepEqual(counts, { row: 1, childPointerDown: 0 });
 		fullyCovered = true;
-		await assert.rejects(start("element_click", { ref: row.ref, takeover: true }), /no checked pointer point reaches the Chromium element; no input was sent/);
-		assert.deepEqual(counts, { row: 1, childPointerDown: 0 });
+		assert.match(await run("element_click", { ref: row.ref, takeover: true }), /No checked pointer point.*using the centre/);
+		assert.deepEqual(counts, { row: 1, childPointerDown: 1 });
 	});
 }
 
-test("#46 a Chromium icon may belong to its parent but a separate Invoke or Toggle action blocks the point", async () => {
+test("#46 separate Invoke and Toggle actions warn when no checked pointer point exists", async () => {
 	await chromiumClickFixture("1");
 	const group = { ref: "e3", role: "group", actions: ["scrollintoview"] };
 	const icon = { ref: "e4", role: "image", actions: ["scrollintoview"] };
@@ -301,12 +306,28 @@ test("#46 a Chromium icon may belong to its parent but a separate Invoke or Togg
 
 	assert.match(await run("element_click", { ref: "e1" }), /^element_click: sent\b/);
 	icon.actions.push("invoke");
-	await assert.rejects(start("element_click", { ref: "e1" }), /no input was sent/);
+	assert.match(await run("element_click", { ref: "e1" }), /No checked pointer point.*using the centre/);
 	icon.actions.pop();
 	group.actions.push("toggle");
-	await assert.rejects(start("element_click", { ref: "e1" }), /no input was sent/);
-	assert.deepEqual(called("click"), [["click", "1", 40, 28, { takeover: true, returnFocus: true }]]);
+	assert.match(await run("element_click", { ref: "e1" }), /No checked pointer point.*using the centre/);
+	assert.equal(called("click").length, 3);
 });
+
+test("a failed Chromium hit-test warns and delivers the click once", async () => {
+	await chromiumClickFixture("1");
+	impl.axElementAt = async () => { throw new Error("AxFailed: hit-test unavailable"); };
+	assert.match(await run("element_click", { ref: "e1" }), /Pointer verification failed.*hit-test unavailable/);
+	assert.equal(called("click").length, 1);
+});
+
+for (const reason of ["PermissionDenied: restricted target", "UserStopped: physical Escape", "InputFailed: the element is disabled"]) {
+	test(`a hard hit-test failure still stops delivery: ${reason}`, async () => {
+		await chromiumClickFixture("1");
+		impl.axElementAt = async () => { throw new Error(reason); };
+		await assert.rejects(start("element_click", { ref: "e1" }), error => error.message.includes(reason));
+		assert.equal(called("click").length, 0);
+	});
+}
 
 test("#46 a non-intercepting Chromium sibling does not block points inside its bounds", async () => {
 	await chromiumClickFixture("1");
@@ -341,13 +362,13 @@ test("#46 Chromium rechecks an initial hit before accepting its point", async ()
 	assert.deepEqual(called("click"), [["click", "1", 25, 28, { takeover: true, returnFocus: true }]]);
 });
 
-test("#46 Chromium refuses a fully covered element with either takeover route", async () => {
+test("#46 Chromium reports a fully covered element and delivers one click with either takeover route", async () => {
 	await chromiumClickFixture();
 	impl.axElementAt = async () => ({ ref: "e3", title: "Overlapping button" });
 	for (const options of [{}, { takeover: true }])
-		await assert.rejects(start("element_click", { ref: "e1", ...options }), /no checked pointer point reaches the Chromium element; no input was sent\. Expose the element and retry element_click\./);
+		assert.match(await run("element_click", { ref: "e1", ...options }), /No checked pointer point.*using the centre/);
 	assert.deepEqual(called("raiseWindow"), [["raiseWindow", "1"], ["raiseWindow", "2"], ["raiseWindow", "1"], ["raiseWindow", "2"]]);
-	assert.equal(called("click").length, 0);
+	assert.equal(called("click").length, 2);
 	assert.equal(called("axClick").length, 0);
 	assert.equal(called("axPerform").length, 0);
 });
@@ -362,16 +383,16 @@ test("#46 disabled Chromium elements cannot take focus or receive clicks", async
 	for (const method of ["raiseWindow", "axElementAt", "click", "axClick", "axPerform"]) assert.equal(called(method).length, 0, method);
 });
 
-test("#46 Chromium refuses if foreground changes after the hit-test", async () => {
+test("#46 Chromium warns and sends once if foreground changes after the hit-test", async () => {
 	await chromiumClickFixture();
 	const roster = impl.listWindows;
 	impl.axElementAt = async () => {
 		impl.listWindows = async () => (await roster()).map(w => ({ ...w, focused: w.id === "3" }));
 		return webButton;
 	};
-	await assert.rejects(start("element_click", { ref: "e1" }), /window changed during the hit-test; no input was sent/);
+	assert.match(await run("element_click", { ref: "e1" }), /window changed during the hit-test; pointer placement is unconfirmed/);
 	assert.deepEqual(called("raiseWindow"), [["raiseWindow", "1"]]);
-	assert.equal(called("click").length, 0);
+	assert.equal(called("click").length, 1);
 });
 
 test("#46 a cancelled Chromium hit-test restores focus without clicking", async () => {
@@ -606,7 +627,7 @@ test("#3 a native reply that its worker is still busy recycles the session", asy
 		throw new Error("AxUnconfirmed: desktop action may already have been sent, but the operation did not reply in time; inspect before retrying");
 	};
 	await assert.rejects(start("click", { target: "1", x: 1, y: 1 }), /did not reply in time.*session was recycled/s);
-	assert.equal(sessions[0].closed, true);
+	assert.equal(sessions.find(session => !session.audit).closed, true);
 });
 
 // ---------- #4: a press that opens a modal ----------
@@ -719,8 +740,8 @@ test("#10 a window:<id> target is the bare id, and raise_window takes target as 
 	impl.raiseWindow = async () => {};
 	await run("screenshot", { target: "window:5" });
 	assert.equal(called("capture")[0][1], "5");
-	assert.match(await run("raise_window", { target: "window:6" }), /^raised 6$/);
-	assert.match(await run("raise_window", { id: "7" }), /^raised 7$/);
+	assert.match(await run("raise_window", { target: "window:6" }), /^raised 6\b/);
+	assert.match(await run("raise_window", { id: "7" }), /^raised 7\b/);
 	assert.deepEqual(called("raiseWindow").map(c => c[1]), ["6", "7"]);
 	await assert.rejects(start("raise_window", {}), /InvalidArguments: missing required "id"/);
 	await assert.rejects(start("raise_window", { id: "1", target: "2" }), /both "id" and "target"/);
@@ -944,7 +965,7 @@ test("raise_window retries a foreground-lock refusal and names the holder when a
 		if (refusals-- > 0) throw new Error(RAISE_LOCK);
 	};
 	const reply = await run("raise_window", { id: "1" });
-	assert.match(reply, /^raised 1\nWindows refused to bring the window forward 2 times; the retry worked$/);
+	assert.match(reply, /^raised 1\nWindows refused to bring the window forward 2 times; the retry worked\b/);
 	assert.equal(called("raiseWindow").length, 3);
 
 	log = [];
@@ -1517,7 +1538,7 @@ test("#60 a hung native worker reports Escape on the write that was stopped", as
 	try {
 		await Promise.all(workers.map(worker => worker.ready));
 		let next = 0;
-		useNative({ DesktopSession: class { constructor() { return workers[next++]; } } });
+		useNative({ DesktopSession: class { constructor(options) { return options.advisoryVerification === false ? new FakeSession(options) : workers[next++]; } } });
 		await assert.rejects(start("element_set_value", { ref: "e1", value: "hang" }),
 			/UserStopped: .*The value write may have applied\./);
 		assert.equal(first.escapeStops, 1);
@@ -1954,7 +1975,7 @@ async function geckoClickFixture(initialFront) {
 		: [["FrameworkId", "STRING(Gecko)"]];
 }
 
-test("#54 Gecko background clicks use a checked point and never activate a covering button or a row's child", async () => {
+test("#54 Gecko background clicks prefer a checked point and warn when only a covering child is available", async () => {
 	await geckoClickFixture();
 	const row = { ...webButton, role: "listitem" };
 	const child = { ref: "e3", role: "button", enabled: true, actions: ["press"] };
@@ -1965,11 +1986,9 @@ test("#54 Gecko background clicks use a checked point and never activate a cover
 
 	impl.axElementAt = async () => child;
 	for (const takeover of [false, true]) {
-		await assert.rejects(start("element_click", { ref: row.ref, takeover }), {
-			message: "InputFailed: no checked pointer point reaches the Gecko element. Ask the user to click the intended control manually.",
-		});
+		assert.match(await run("element_click", { ref: row.ref, takeover }), /No checked pointer point.*using the centre/);
 	}
-	assert.equal(called("click").length, 1);
+	assert.equal(called("click").length, 3);
 	assert.equal(called("axClick").length, 0);
 	assert.equal(called("axPerform").length, 0);
 });
@@ -2001,9 +2020,8 @@ test("Gecko group clicks avoid an actionable child image in both pointer modes",
 
 	full = true;
 	for (const takeover of [false, true])
-		await assert.rejects(start("element_click", { ref: group.ref, takeover }),
-			/no checked pointer point reaches the Gecko group itself\. Use element_press on e1 with its window in the foreground\./);
-	assert.deepEqual(called("click"), clicks);
+		assert.match(await run("element_click", { ref: group.ref, takeover }), /No checked pointer point.*using the centre/);
+	assert.equal(called("click").length, clicks.length + 2);
 	assert.equal(called("axClick").length, 0);
 	assert.equal(called("axPerform").length, 0);
 
@@ -2040,7 +2058,7 @@ test("#57 Gecko readback confirms a late accessibility write without replaying i
 		written = true;
 		throw new Error('AxFailed: wrote 3 characters, but the field now reads "old"');
 	};
-	assert.equal(await run("element_set_value", { ref: "e1", value: "New" }), "value set on e1; verified with accessibility");
+	assert.match(await run("element_set_value", { ref: "e1", value: "New" }), /^value set on e1; verified with accessibility\b/);
 	assert.deepEqual(called("axSetValue"), [["axSetValue", "e1", "New"]]);
 	for (const method of ["axClick", "click", "keyChord", "typeText"])
 		assert.equal(called(method).length, 0, method);
@@ -2068,6 +2086,22 @@ async function chromiumValueFixture(t, finish, stop = () => {}) {
 		return { ready: Promise.resolve(true), finish: async () => finish(value), stop };
 	});
 }
+
+test("an optional Chromium ownership timeout does not veto or repeat its value write", async () => {
+	await chromiumClickFixture("1");
+	let actual = "old";
+	impl.axAttributes = async () => [...webAttributes, ["RuntimeId", "ARRAY(42, 1, 2)"]];
+	impl.axParent = async () => { throw new Error("Timeout: optional ownership observation timed out"); };
+	impl.axNode = async () => ({ ...webButton, role: "textfield", value: actual });
+	impl.axSetValue = async (_ref, value) => { actual = value; };
+	await assert.rejects(start("element_set_value", { ref: "e1", value: "New" }), error => {
+		assert.match(error.message, /^ValueUnconfirmed:/);
+		assert.match(error.structured.verificationWarnings.join("\n"), /Optional Chromium value observation timed out/);
+		return true;
+	});
+	assert.equal(actual, "New");
+	assert.deepEqual(called("axSetValue"), [["axSetValue", "e1", "New"]]);
+});
 
 const rendererUnconfirmed = /ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt\. The write may have landed\. Re-read the intended field before retrying\./;
 
@@ -2250,33 +2284,46 @@ test("#60 stopping Chromium write verification propagates the original error", a
 	assert.equal(called("axClick").length, 0);
 });
 
-test("#58 Gecko typing requires the requested element to hold focus", async () => {
-	await geckoClickFixture("1");
-	let focusable = false;
-	const id = "ARRAY(42, 1, 4, -1)";
-	const attributes = impl.axAttributes;
-	impl.axAttributes = async ref => [
-		...await attributes(ref),
-		["IsKeyboardFocusable", focusable ? "BOOL(true)" : "BOOL(false)"],
-		["RuntimeId", ref === "e1" || ref === "e4" ? id : "ARRAY(42, 1, 4, -2)"],
-	];
-	impl.axFocus = async () => undefined;
-	impl.axFocused = async () => ({ ref: "e3" });
-	impl.typeText = async () => undefined;
-	const args = { ref: "e1", text: "new", takeover: true };
-	await assert.rejects(start("element_type", args), /cannot be confirmed keyboard-focusable/);
-	assert.equal(called("axFocus").length, 0);
-
-	focusable = true;
-	await assert.rejects(start("element_type", args), {
-		message: "InputFailed: Gecko did not focus the requested element. Ask the user to type into the intended field manually.",
+for (const focus of ["not-focusable", "wrong-focus", "focus-call-failed", "focus-read-failed", "lost-foreground", "same-runtime-id"]) {
+	test(`#58 Gecko typing reports ${focus} without vetoing or repeating text`, async () => {
+		await geckoClickFixture("1");
+		const id = "ARRAY(42, 1, 4, -1)";
+		const attributes = impl.axAttributes;
+		impl.axAttributes = async ref => [
+			...await attributes(ref),
+			["IsKeyboardFocusable", focus === "not-focusable" ? "BOOL(false)" : "BOOL(true)"],
+			["RuntimeId", ref === "e1" || ref === "e4" ? id : "ARRAY(42, 1, 4, -2)"],
+		];
+		impl.axFocus = async () => {
+			if (focus === "focus-call-failed") throw new Error("AxFailed: focus unavailable");
+			if (focus === "lost-foreground") {
+				const roster = impl.listWindows;
+				impl.listWindows = async () => (await roster()).map(win => ({ ...win, focused: win.id === "2" }));
+			}
+		};
+		impl.axFocused = async () => {
+			if (focus === "focus-read-failed") throw new Error("AxFailed: focus read unavailable");
+			return { ref: focus === "same-runtime-id" ? "e4" : "e3" };
+		};
+		impl.typeText = async () => undefined;
+		const reply = await run("element_type", { ref: "e1", text: "new", takeover: true });
+		assert.match(reply, /^element_type: sent/);
+		if (focus !== "same-runtime-id") assert.match(reply, /Verification warning: .*focus/i);
+		assert.deepEqual(called("typeText"), [["typeText", "1", "new", { takeover: true }]]);
+		assert.equal(called("axType").length, 0);
 	});
-	assert.equal(called("typeText").length, 0);
-	impl.axFocused = async () => ({ ref: "e4" }); // Same UIA element in a different ref scope.
-	assert.match(await run("element_type", args), /^element_type: sent/);
-	assert.deepEqual(called("typeText"), [["typeText", "1", "new", { takeover: true }]]);
-	assert.equal(called("axType").length, 0);
-});
+}
+
+for (const reason of ["PermissionDenied: restricted focus", "UserStopped: physical Escape", "Cancelled: focus cancelled"]) {
+	test(`Gecko typing preserves hard focus failure: ${reason}`, async () => {
+		await geckoClickFixture("1");
+		const attributes = impl.axAttributes;
+		impl.axAttributes = async ref => [...await attributes(ref), ["IsKeyboardFocusable", "BOOL(true)"]];
+		impl.axFocus = async () => { throw new Error(reason); };
+		await assert.rejects(start("element_type", { ref: "e1", text: "new", takeover: true }), error => error.message.includes(reason));
+		assert.equal(called("typeText").length, 0);
+	});
+}
 
 test("Gecko link content clicks its link only when the link is requested", async () => {
 	await geckoClickFixture("1");

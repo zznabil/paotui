@@ -14,10 +14,18 @@ defaults:
     shell: bash
 
 jobs:
+  native:
+    uses: ./.github/workflows/native.yml
+
   validate:
     name: Build and validate release archives
-    runs-on: windows-latest
-    timeout-minutes: 15
+    needs: native
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,26 +42,24 @@ jobs:
           fi
           node scripts/check-manifests.mjs --tag "$tag"
           echo "PAOTUI_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: paotui-native-*
+          merge-multiple: true
+          path: dist
       - name: Build Windows plugin archives
         run: |
           version="${PAOTUI_RELEASE_TAG#v}"
           mkdir -p dist stage
           git archive --format=tar --prefix=paotui/ HEAD | tar -xf - -C stage
           (cd stage/paotui && npm install --omit=dev --omit=optional --no-package-lock --ignore-scripts --no-audit --no-fund)
-          node -p 'Object.entries(require("./package.json").optionalDependencies).map(([n, v]) => `${n}@${v}`).join("\n")' > addons.txt
-          while IFS= read -r spec; do
-            dest="stage/paotui/node_modules/${spec%@*}"
-            mkdir -p "$dest"
-            archive="$(npm pack --ignore-scripts --silent "$spec")"
-            tar -xzf "$archive" -C "$dest" --strip-components=1
-            rm "$archive"
-          done < addons.txt
+          node scripts/unpack-native.mjs dist stage/paotui
           # Windows ships bsdtar, which can write ZIP files as well as tarballs.
           bsdtar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
           "$bsdtar" -acf "dist/paotui-$version.zip" -C stage paotui
           "$bsdtar" -czf "dist/paotui-$version.tar.gz" -C stage paotui
           # Keep the existing two-space SHA256SUMS format while hashing in binary mode.
-          (cd dist && sha256sum --binary "paotui-$version.tar.gz" "paotui-$version.zip" | sed 's/ \*/  /' > SHA256SUMS)
+          (cd dist && sha256sum --binary "paotui-$version.tar.gz" "paotui-$version.zip" pi-natives-*.tgz | sed 's/ \*/  /' > SHA256SUMS)
       - name: Check the built archive checksums
         working-directory: dist
         run: node ../.github/scripts/check-release-checksums.mjs "${PAOTUI_RELEASE_TAG#v}"
@@ -91,7 +97,7 @@ jobs:
       - name: Release notes from CHANGELOG.md
         run: node scripts/release-notes.mjs "${PAOTUI_RELEASE_TAG#v}" > dist/notes.md
       - name: Stage validated release files
-        if: github.event_name == 'push' && github.ref_type == 'tag'
+        if: github.event_name == 'push' && github.ref_type == 'tag' && runner.arch == 'X64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paotui-release
@@ -126,5 +132,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "dist/paotui-$version.zip" "dist/paotui-$version.tar.gz" dist/SHA256SUMS \
+          gh release create "$GITHUB_REF_NAME" "dist/paotui-$version.zip" "dist/paotui-$version.tar.gz" dist/pi-natives-*.tgz dist/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --title "paotui $version" --notes-file dist/notes.md --verify-tag

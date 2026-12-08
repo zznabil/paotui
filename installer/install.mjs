@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findBundledAddon, unsupportedHost } from "../server/platform.mjs";
+import { NATIVE_VERSION } from "../server/native.mjs";
 import { listClaudePlugins } from "./claude-cli.mjs";
 import { applyFiles, FilePlan, json, keyFor } from "./files.mjs";
 import { checkClaudeInstall, configRoots, finishClaudeUninstall, hostExecutable, hostWriters, isInstalled, preparePackages, sharedPackages, writeOmpStore } from "./hosts.mjs";
@@ -35,8 +36,9 @@ function parseArgs(args) {
 	return { command, names, exclusive };
 }
 
-function stageRelease(root, source, version) {
-	const hash = createHash("sha256").update(version);
+function stageRelease(root, source, pkg) {
+	const { version, optionalDependencies } = pkg;
+	const hash = createHash("sha256").update(version).update(JSON.stringify(optionalDependencies));
 	const files = readdirSync(path.join(source, "server")).sort().map(name => {
 		const contents = readFileSync(path.join(source, "server", name));
 		hash.update(`\0${name}\0${contents.length}\0`).update(contents);
@@ -50,7 +52,7 @@ function stageRelease(root, source, version) {
 		const stage = mkdtempSync(path.join(parent, ".stage-"));
 		try {
 			mkdirSync(path.join(stage, "server"));
-			writeFileSync(path.join(stage, "package.json"), json({ version, private: true }));
+			writeFileSync(path.join(stage, "package.json"), json({ version, private: true, optionalDependencies }));
 			for (const [name, contents] of files) writeFileSync(path.join(stage, "server", name), contents);
 			renameSync(stage, target);
 		} finally {
@@ -159,8 +161,8 @@ export function run(args, { env = process.env, log = console.log, source = packa
 		migrateSettings(migration, settings, sources);
 		if (!removing) {
 			const leaf = `@oh-my-pi/pi-natives-win32-${process.arch}`;
-			const addon = stageAddon(root, source, leaf, pkg.optionalDependencies[leaf]);
-			const release = stageRelease(root, source, version);
+			const addon = stageAddon(root, source, leaf, NATIVE_VERSION);
+			const release = stageRelease(root, source, pkg);
 			sharedPackages(shared, context);
 			shared.text(context.launcher, launcherScript(addon, release));
 		}

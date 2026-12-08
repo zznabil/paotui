@@ -76,7 +76,7 @@ export function serveStdio(server) {
 					return reply(id, await server.call(name, params?.arguments ?? {}, { requestId: id }));
 				} catch (error) {
 					const text = tidyNativeError(error instanceof Error ? error.message : String(error));
-					const res = { content: [{ type: "text", text }], isError: true };
+					const res = { content: [{ type: "text", text }, ...(error?.content ?? [])], isError: true };
 					if (error?.structured) res.structuredContent = error.structured;
 					return reply(id, res);
 				}

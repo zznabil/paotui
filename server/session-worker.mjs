@@ -3,19 +3,21 @@
 // wedged UI Automation / InputBusy worker and release its process-wide locks.
 
 import { loadNative } from "./native.mjs";
+import { SETTINGS } from "./config.mjs";
 
 const escapeStopKey = process.argv[2];
 const testAddon = process.env.PAOTUI_TEST_ADDON;
 const { native } = testAddon
 	? await import(testAddon)
 	: await loadNative(msg => process.send?.({ type: "log", message: msg }));
-const session = new native.DesktopSession({ escapeStopKey });
+const session = new native.DesktopSession({ escapeStopKey, advisoryVerification: SETTINGS.takeover !== "refuse" });
 
 const meta = () => ({
 	escapeStops: session.escapeStops,
 	capabilities: session.capabilities,
 	screenState: session.screenState,
 });
+const warnings = () => session.verificationWarnings ?? [];
 
 process.on("message", async msg => {
 	if (!msg || typeof msg !== "object") return;
@@ -23,10 +25,10 @@ process.on("message", async msg => {
 	try {
 		// The getter is synchronous and can answer while the native command queue is hung.
 		const result = method === "readEscapeStops" ? session.escapeStops : await session[method](...args);
-		process.send?.({ type: "reply", id, ok: true, result, meta: meta() });
+		process.send?.({ type: "reply", id, ok: true, result, warnings: warnings(), meta: meta() });
 		if (method === "close") process.exit(0);
 	} catch (error) {
-		process.send?.({ type: "reply", id, ok: false, message: error?.message ?? String(error), meta: meta() });
+		process.send?.({ type: "reply", id, ok: false, message: error?.message ?? String(error), warnings: warnings(), meta: meta() });
 		if (method === "close") process.exit(1);
 	}
 });

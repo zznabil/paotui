@@ -2,7 +2,12 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/). The release workflow publishes the section of the tagged version as the GitHub release notes.
 
-## [Unreleased]
+## [0.14.0] - 2026-12-08
+
+### Changed
+
+- Input verification is advisory across hosts. No inspection receipt is required. Before/after window captures fall back to the display; failed captures, uncertain pointer placement and unconfirmed focus report warnings without vetoing input. Physical Escape, takeover refusal and consequential-action approvals remain in force. Uncertain delivery is never replayed automatically.
+- Windows x64 and Arm64 native addons are built with paotui's patch and shipped in paotui's own release. Repository installs fetch the matching paotui build; no upstream package release is required.
 
 ## [0.13.0] - 2026-12-08
 

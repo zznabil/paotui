@@ -1,6 +1,6 @@
 {
   "name": "paotui",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "description": "Windows 11 desktop computer use for agent hosts, backed by the oh-my-pi desktop addon",
   "type": "module",
@@ -32,7 +32,7 @@
     "@oh-my-pi/pi-coding-agent": "19.4.8"
   },
   "optionalDependencies": {
-    "@oh-my-pi/pi-natives-win32-arm64": "19.4.4",
-    "@oh-my-pi/pi-natives-win32-x64": "19.4.4"
+    "@oh-my-pi/pi-natives-win32-arm64": "https://github.com/zznabil/paotui/releases/download/v0.14.0/pi-natives-win32-arm64-19.4.4-paotui.1.tgz",
+    "@oh-my-pi/pi-natives-win32-x64": "https://github.com/zznabil/paotui/releases/download/v0.14.0/pi-natives-win32-x64-19.4.4-paotui.1.tgz"
   }
 }

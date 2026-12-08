@@ -389,7 +389,8 @@ def run_fixture(job, scratch, browser):
         plain = trial(refuse, "element_click", "Dogfood Button", front=guard_hwnd, takeover=False)
         assert not plain["error"] and plain["clicks"] == ["plain"] and plain["foreground"] == guard_hwnd
         covered = trial(refuse, "element_click", "Dogfood Covered", front=guard_hwnd, takeover=False, full=True)
-        assert covered["error"] and "no checked pointer point" in covered["reply"] and not covered["pointer"]
+        assert not covered["error"] and "No checked pointer point" in covered["reply"]
+        assert covered["pointer"] == covered["clicks"] == ["overlay"]
         denied = trial(refuse, "element_click", "Dogfood Covered", front=guard_hwnd, takeover=True, full=True)
         assert denied["error"] and "Expose the intended element and retry element_click with takeover: false." in denied["reply"]
         assert not denied["pointer"] and denied["foreground"] == guard_hwnd
@@ -398,7 +399,7 @@ def run_fixture(job, scratch, browser):
 
         row = trial(refuse, "element_click", "Dogfood Row", front=guard_hwnd, takeover=False)
         assert "child" not in row["pointer"] + row["clicks"]
-        assert not row["error"] or "no checked pointer point" in row["reply"]
+        assert not row["error"]
         disabled = trial(refuse, "element_click", "Dogfood Disabled", front=guard_hwnd, takeover=False)
         assert disabled["error"] and "disabled" in disabled["reply"] and not disabled["pointer"]
         disabled_press = trial(refuse, "element_press", "Dogfood Disabled", front=guard_hwnd)
@@ -450,7 +451,11 @@ def run_fixture(job, scratch, browser):
         clients.append(takeover)
         for name in ("Dogfood Covered", "Dogfood List"):
             click = trial(takeover, "element_click", name, takeover=True, full=True)
-            assert not {"overlay", "child"}.intersection(click["pointer"] + click["clicks"])
+            assert not click["error"]
+            if name == "Dogfood Covered":
+                assert "No checked pointer point" in click["reply"] and click["pointer"] == click["clicks"] == ["overlay"]
+            elif "No checked pointer point" not in click["reply"]:
+                assert not {"overlay", "child"}.intersection(click["pointer"] + click["clicks"])
         disabled = trial(takeover, "element_click", "Dogfood Disabled", takeover=True)
         assert disabled["error"] and not disabled["pointer"]
 
@@ -464,9 +469,9 @@ def run_fixture(job, scratch, browser):
 
             blocked = trial(client, "element_click", "Dogfood Gallery Card", role="group", front=front,
                 takeover=use_takeover, full_card=True)
-            assert blocked["error"] and not blocked["pointer"] and not blocked["clicks"]
-            assert blocked["foreground"] == front and sum(blocked["activations"].values()) == 0
-            assert f"Use element_press on {blocked['ref']} with its window in the foreground." in blocked["reply"]
+            assert not blocked["error"] and "No checked pointer point" in blocked["reply"]
+            assert blocked["pointer"] == blocked["clicks"] == ["cardPhoto"] and blocked["foreground"] == front
+            assert (blocked["activations"]["card"], blocked["activations"]["cardPhoto"]) == (0, 1)
 
             recovered = trial(client, "element_press", "Dogfood Gallery Card", ref=blocked["ref"], full_card=True)
             assert not recovered["error"] and recovered["clicks"] == ["card"] and not recovered["pointer"]
@@ -479,8 +484,9 @@ def run_fixture(job, scratch, browser):
 
         group = trial(takeover, "element_type", "Dogfood Typing Container", focus="decoy",
             vals={"decoy":"keep"}, text="wrong", takeover=True)
-        assert group["error"] and "retry element_type on that ref" in group["reply"]
-        assert group["values"]["decoy"] == "keep" and not group["inputs"]
+        assert not group["error"] and group["reply"].startswith("element_type: sent")
+        assert "Verification warning:" in group["reply"] and "focus" in group["reply"].lower()
+        assert group["values"]["decoy"] in ("keep", "keepwrong") and len(group["inputs"]) <= 1
         background_type = trial(refuse, "element_type", "Dogfood Type", role="textfield", focus="decoy",
             front=guard_hwnd, vals={"decoy":"keep"}, text="wrong", takeover=False)
         assert background_type["error"] and "Ask the user to perform the action manually" in background_type["reply"]

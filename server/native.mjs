@@ -7,7 +7,7 @@
 
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +15,7 @@ import { SETTINGS } from "./config.mjs";
 import { dataDir } from "./settings.mjs";
 import { findBundledAddon } from "./platform.mjs";
 
-export const NATIVE_VERSION = "19.4.4";
+export const NATIVE_VERSION = "19.4.4-paotui.1";
 const LEAF = `@oh-my-pi/pi-natives-win32-${process.arch}`;
 
 /** Desktop methods this server calls; an addon without them is the wrong ABI. */
@@ -27,7 +27,7 @@ const REQUIRED = [
 	"setRunDeadline", "cancel", "close",
 ];
 /** Getters read on the session. */
-const REQUIRED_GETTERS = ["capabilities", "screenState", "escapeStops"];
+const REQUIRED_GETTERS = ["capabilities", "screenState", "escapeStops", "verificationWarnings"];
 /** Top-level clipboard functions. */
 const REQUIRED_FUNCTIONS = ["readTextFromClipboard", "readImageFromClipboard", "copyToClipboard"];
 const INSTALL_MS = SETTINGS.install_timeout_ms;
@@ -72,9 +72,10 @@ function installDirReleased(dir) {
 
 function npmInstall(dir, log) {
 	mkdirSync(dir, { recursive: true });
+	const spec = JSON.parse(readFileSync(path.join(pluginRoot, "package.json"), "utf8")).optionalDependencies[LEAF];
 	writeFileSync(
 		path.join(dir, "package.json"),
-		JSON.stringify({ name: "paotui-deps", private: true, dependencies: { [LEAF]: NATIVE_VERSION } }, null, 2),
+		JSON.stringify({ name: "paotui-deps", private: true, dependencies: { [LEAF]: spec } }, null, 2),
 	);
 	log(`installing ${LEAF}@${NATIVE_VERSION} into ${dir} (one-time; about 145–170 MB unpacked)`);
 	// npm is npm.cmd on Windows, which needs cmd.exe; a fixed command string avoids

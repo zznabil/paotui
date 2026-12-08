@@ -16,9 +16,8 @@ export function collectPins(files) {
 	const nv = /export const NATIVE_VERSION = "([^"]+)"/.exec(files.native);
 	pins.push({ where: "server/native.mjs NATIVE_VERSION", version: nv?.[1] });
 	const deps = JSON.parse(files.pkg).optionalDependencies ?? {};
-	for (const [name, version] of Object.entries(deps)) pins.push({ where: `package.json ${name}`, version });
-	const key = /key: pi-natives-([^\s$]+?)-\$\{\{/.exec(files.ci);
-	pins.push({ where: ".github/workflows/ci.yml cache key", version: key?.[1] });
+	for (const [name, spec] of Object.entries(deps))
+		pins.push({ where: `package.json ${name}`, version: /pi-natives-win32-(?:x64|arm64)-([^/]+)\.tgz$/.exec(spec)?.[1] });
 	const notice = /version ([0-9][^\s,(]*)/.exec(files.notice);
 	pins.push({ where: "NOTICE", version: notice?.[1] });
 	const readme = /pi-natives-win32-<arch>@([0-9][^\s`(,]*)/.exec(files.readme);
@@ -50,7 +49,7 @@ async function main() {
 	const files = {
 		native: read("server/native.mjs"),
 		pkg: read("package.json"),
-		ci: read(".github/workflows/ci.yml"),
+		// Native builds belong to paotui; upstream drift compares their unpatched base version.
 		notice: read("NOTICE"),
 		readme: read("README.md"),
 	};
@@ -77,7 +76,7 @@ async function main() {
 		process.exitCode = 2;
 		return;
 	}
-	const drift = upstreamDrift(want, latest);
+	const drift = upstreamDrift(want.split("-")[0], latest);
 	for (const d of drift) {
 		failed = true;
 		console.log(`DRIFT ${d.name}: pinned ${d.pinned}, npm latest ${d.latest}`);

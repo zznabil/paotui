@@ -25,7 +25,7 @@ Workflow:
 - Pointer x,y = pixels of the latest FULL screenshot of the SAME target. Zoom (screenshot with region) never changes that frame. AX/list_windows coordinates are global desktop coordinates; never mix them. Without a screenshot, pass frame: "window" and x,y in pixels from the window's top-left corner (an ax_find bound minus the window's x,y).
 - Use takeover for reliable keyboard and pointer input in Chromium (including Brave), Electron and terminal hosts. The default "prefer" mode tries takeover first. If Windows refuses activation before delivery or has no foreground window to restore, it tries background input. For a window, use takeover: false to request background input only. Takeover can interrupt the user. Foreground-only accessibility actions take over automatically when permitted. Do not raise_window just to make input work.
 - desktop/display targets drive the user's real pointer and keyboard; act through window ids instead.
-- After any input, verify with a fresh ax_tree or screenshot with changes: true. OS acceptance does not prove the app acted. On partial-delivery errors inspect before retrying; never blindly repeat.
+- Input verification is non-blocking in every host. No inspection receipt is required. Paotui automatically captures before and after input with display fallback, and reports capture, pointer and focus failures as warnings. Audit images do not replace the input coordinate frame. Read back the app state before claiming success; never replay partial or uncertain input automatically.
 - StaleRef: re-read the tree; never guess refs. "covered": the frame/tree may be stale.
 - UserStopped: the user pressed Escape. Stop using the computer and report what you did and what remains.
 

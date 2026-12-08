@@ -65,27 +65,23 @@ Real input brings the target forward and attempts to restore focus. Keys you typ
 
 Desktop/display input, `raise_window`, activation and `element_focus` can bring windows forward; so can foreground-only AX actions in `prefer` or `fallback`.
 
-## Verified input in OMP
+## Input verification
 
-The managed OMP integration uses supported blocking tool events, including actual calls from mounted bash commands and JavaScript or Python eval.
-Help and inert examples do not execute an input tool.
-The integration does not remove host approvals or authorise consequential actions.
+Verification reports evidence; it does not grant permission or block input.
+All hosts receive before/after captures of the target, with display fallback when the window cannot be captured.
+Each capture phase has one 750 ms deadline on a reused, separate worker, so a broken capture cannot hold the input worker.
 
-| Observation state | Result |
+| Verification state | Result |
 | :--- | :--- |
-| Successful AX or screenshot inspection of the exact target | OMP supplies the server-owned observation to the next matching action. |
-| Changed target, control, pixels, geometry or keyboard focus | The server refuses input and requests fresh inspection. |
-| Used observation, native-session reset or observation older than 30 seconds | Reinspection is required. |
-| Missing extension or incompatible server | Input fails closed. Update the managed installation and restart OMP. |
-| Edited or user-owned old takeover rule | Migration refuses before host writes. Preserve the custom rule under a different rule name and rerun installation. |
+| Capture unavailable, covered or timed out | Warning and display fallback; input continues even if both captures fail. |
+| Pointer hit-test or focus cannot confirm the intended recipient | Warning; input continues and may reach another control or window. |
+| Before/after pixels identical | Outcome unconfirmed; no automatic replay. |
+| Physical Escape or takeover `refuse` | The existing stop or refusal remains in force. |
 
-The server checks current state immediately before native delivery, after queue and approval delays.
-For coordinate input, inspect a full screenshot or use `frame: "window"` within a control returned by `ax_find`.
-For an unfocused window, prefer field-specific `element_type` or `element_press_keys` after `ax_find`.
-An activating application launch uses the exact application returned by `list_applications`.
-
-This corrects verification-rule interruptions; it is not YOLO mode or an exception to target verification.
-Takeover preferences, physical Escape, OS permissions, locked-screen checks and consequential-action approvals remain unchanged.
+No host requires an inspection receipt or verification extension before input.
+Audit images are evidence only: their dimensions never replace the requested input coordinate frame.
+Native delivery errors, invalid targets, OS permissions, locked-screen checks and host approvals remain errors.
+Do not treat a warning as proof that the intended app acted, and do not retry uncertain delivery automatically.
 
 
 ## Recover from a refusal

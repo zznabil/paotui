@@ -1,0 +1,308 @@
+diff --git a/crates/natives/src/desktop/control.rs b/crates/natives/src/desktop/control.rs
+index d49256992f..3767cf31e3 100644
+--- a/crates/natives/src/desktop/control.rs
++++ b/crates/natives/src/desktop/control.rs
+@@ -59,22 +59,26 @@ pub(crate) fn still_active_refusal(idle: Duration) -> DesktopError {
+ 
+ #[derive(Default)]
+ struct CancellationState {
+-	generation:   AtomicU64,
+-	state:        Mutex<Option<Arc<ControlLease>>>,
+-	wake:         Condvar,
++	generation:            AtomicU64,
++	state:                 Mutex<Option<Arc<ControlLease>>>,
++	wake:                  Condvar,
+ 	/// Takeover input stopped by the user's physical Escape. Host cancels,
+ 	/// retirement and release never count, so the host can tell the user's
+ 	/// stop from its own. Shared with every session under the same key.
+-	escape_stops: Arc<AtomicU32>,
++	escape_stops:          Arc<AtomicU32>,
+ 	/// When the current computer run ends. Input waiting for the user to pause
+ 	/// (macOS), for a Wayland permission prompt or for another session's input
+ 	/// lock stops shortly before it.
+-	deadline:     Mutex<Option<Instant>>,
++	deadline:              Mutex<Option<Instant>>,
+ 	/// The agent this session acts for, named to sessions that wait for its
+ 	/// input control.
+-	agent:        Option<Arc<str>>,
++	agent:                 Option<Arc<str>>,
++	/// Opt-in advisory verification; cancellation and physical Escape remain
++	/// mandatory.
++	advisory_verification: AtomicBool,
++	verification_warnings: Mutex<Vec<String>>,
+ 	#[cfg(target_os = "linux")]
+-	async_wake:   tokio::sync::Notify,
++	async_wake:            tokio::sync::Notify,
+ }
+ 
+ #[derive(Clone, Default)]
+@@ -150,6 +154,17 @@ impl CancellationSource {
+ 		self.0.escape_stops.load(Ordering::Acquire)
+ 	}
+ 
++	pub(crate) fn set_advisory_verification(&self, enabled: bool) {
++		self
++			.0
++			.advisory_verification
++			.store(enabled, Ordering::Release);
++	}
++
++	pub(crate) fn take_verification_warnings(&self) -> Vec<String> {
++		std::mem::take(&mut *self.0.verification_warnings.lock())
++	}
++
+ 	/// Sets when the current computer run ends, `None` for no deadline. Each
+ 	/// run sets it before its first call.
+ 	pub(crate) fn set_deadline(&self, deadline: Option<Instant>) {
+@@ -300,6 +315,30 @@ thread_local! {
+ 	static INPUT_HELD: Cell<bool> = const { Cell::new(false) };
+ }
+ 
++/// Only explicit verification checks become advisory, never delivery failures.
++pub(crate) fn verification_check(result: CoreResult<()>, warning: &str) -> CoreResult<()> {
++	let Err(error) = result else {
++		return Ok(());
++	};
++	check()?;
++	let recorded = CURRENT.with_borrow(|current| {
++		let Some(token) = current else {
++			return false;
++		};
++		if !token.source.0.advisory_verification.load(Ordering::Acquire)
++			|| !matches!(error.code, ErrorCode::InputFailed | ErrorCode::AxFailed)
++		{
++			return false;
++		}
++		let mut warnings = token.source.0.verification_warnings.lock();
++		if !warnings.iter().any(|existing| existing == warning) {
++			warnings.push(warning.to_owned());
++		}
++		true
++	});
++	if recorded { Ok(()) } else { Err(error) }
++}
++
+ /// Whether the operation running on this thread holds the input lease, which
+ /// keeps every other session's input out: nothing it does then may wait.
+ #[cfg(target_os = "macos")]
+@@ -2122,3 +2161,33 @@ mod tests {
+ 		remove_test_lock();
+ 	}
+ }
++
++#[cfg(test)]
++mod advisory_verification_tests {
++	use super::*;
++
++	#[test]
++	fn advisory_reports_verification_failures_and_preserves_stops() {
++		let source = CancellationSource::default();
++		let token = source.token();
++		let _scope = token.enter();
++		assert!(
++			verification_check(Err(DesktopError::input_failed("unverified")), "target unverified")
++				.is_err()
++		);
++		source.set_advisory_verification(true);
++		verification_check(Err(DesktopError::input_failed("unverified")), "target unverified")
++			.unwrap();
++		assert_eq!(source.take_verification_warnings(), ["target unverified"]);
++		assert!(source.take_verification_warnings().is_empty());
++		assert!(
++			verification_check(Err(DesktopError::permission_denied("denied")), "denied").is_err()
++		);
++		source.cancel();
++		assert!(
++			verification_check(Err(DesktopError::input_failed("unverified")), "target unverified")
++				.is_err()
++		);
++		assert!(source.take_verification_warnings().is_empty());
++	}
++}
+diff --git a/crates/natives/src/desktop/mod.rs b/crates/natives/src/desktop/mod.rs
+index 95618b0a45..7af947afea 100644
+--- a/crates/natives/src/desktop/mod.rs
++++ b/crates/natives/src/desktop/mod.rs
+@@ -1968,7 +1968,10 @@ impl Worker {
+ 			},
+ 			Request::AxFocus { reference, .. } => {
+ 				let h = self.registry.resolve(reference)?;
+-				self.ax()?.focus(&h)?;
++				control::verification_check(
++					self.ax()?.focus(&h),
++					"Element focus could not be confirmed; later keys may reach another control.",
++				)?;
+ 				Ok(Response::Unit)
+ 			},
+ 			Request::AxClick { reference, options, .. } => {
+@@ -2353,9 +2356,11 @@ impl DesktopSession {
+ 		let options = options.unwrap_or_default();
+ 		let escape_stops = control::escape_stop_counter(options.escape_stop_key.as_deref());
+ 		let agent = options.agent_id.map(Arc::from);
+-		Ok(Self {
+-			core: SessionCore::new(DisplaySelector::parse(options.display), escape_stops, agent),
+-		})
++		let core = SessionCore::new(DisplaySelector::parse(options.display), escape_stops, agent);
++		core
++			.cancellation
++			.set_advisory_verification(options.advisory_verification.unwrap_or(false));
++		Ok(Self { core })
+ 	}
+ 
+ 	/// Asks the worker when it is idle, so permissions are read live. While
+@@ -2415,6 +2420,12 @@ impl DesktopSession {
+ 		self.core.cancellation.escape_stops()
+ 	}
+ 
++	/// Drains advisory verification warnings without waiting behind native work.
++	#[napi(getter)]
++	pub fn verification_warnings(&self) -> Vec<String> {
++		self.core.cancellation.take_verification_warnings()
++	}
++
+ 	#[napi]
+ 	pub fn list_displays(&self) -> Result<task::Promise<Vec<DesktopDisplay>>> {
+ 		let c = Arc::clone(&self.core);
+diff --git a/crates/natives/src/desktop/types.rs b/crates/natives/src/desktop/types.rs
+index feb72c8e29..d4305c1729 100644
+--- a/crates/natives/src/desktop/types.rs
++++ b/crates/natives/src/desktop/types.rs
+@@ -166,13 +166,17 @@ impl ScreenState {
+ #[napi(object)]
+ #[derive(Debug, Clone, Default)]
+ pub struct DesktopSessionOptions {
+-	pub display:         Option<String>,
++	pub display:               Option<String>,
+ 	/// Sessions created with the same key share one physical-Escape stop
+ 	/// count, which `desktopEscapeStops` reads after they close.
+-	pub escape_stop_key: Option<String>,
++	pub escape_stop_key:       Option<String>,
+ 	/// The registry id of the agent this session acts for, named to other
+ 	/// sessions that wait for its input/focus control.
+-	pub agent_id:        Option<String>,
++	pub agent_id:              Option<String>,
++	/// Report pointer/focus verification failures without preventing delivery.
++	/// Physical Escape, cancellation, permissions and invalid targets still stop
++	/// input.
++	pub advisory_verification: Option<bool>,
+ }
+ 
+ #[napi(object)]
+diff --git a/crates/natives/src/desktop/win32/input.rs b/crates/natives/src/desktop/win32/input.rs
+index 8faee83391..79f40d8063 100644
+--- a/crates/natives/src/desktop/win32/input.rs
++++ b/crates/natives/src/desktop/win32/input.rs
+@@ -998,18 +998,29 @@ mod foreground {
+ 			// SAFETY: GetForegroundWindow has no preconditions.
+ 			let previous = unsafe { GetForegroundWindow() };
+ 			if previous.is_null() {
+-				return Err(DesktopError::input_failed(
+-					"cannot save the current foreground window; no input was sent",
+-				));
++				control::verification_check(
++					Err(DesktopError::input_failed(
++						"cannot save the current foreground window; no input was sent",
++					)),
++					"The previous foreground window is unavailable; focus return cannot be verified.",
++				)?;
+ 			}
+ 			let mut guard = Self { previous, target, settle, armed: true };
+ 			if previous != target {
+ 				let activation = (|| {
+-					let _ = window::activate(target)?;
++					control::verification_check(
++						window::activate(target).map(|_| ()),
++						"Windows could not activate the intended target; input may reach another window.",
++					)?;
+ 					if !window::wait_for_foreground(target, ACTIVATION_TIMEOUT)? {
+-						return Err(DesktopError::input_failed(format!(
+-							"Windows refused to activate the exact target window {id}; no input was sent"
+-						)));
++						control::verification_check(
++							Err(DesktopError::input_failed(format!(
++								"Windows refused to activate the exact target window {id}; no input was \
++								 sent"
++							))),
++							"Windows did not confirm target activation; input may reach the current \
++							 foreground window.",
++						)?;
+ 					}
+ 					control::wait(Duration::from_millis(20))
+ 				})();
+@@ -1029,7 +1040,13 @@ mod foreground {
+ 			control::settle(self.settle);
+ 			let restored = self.restore();
+ 			self.report(restored.is_ok());
+-			super::completed(result, restored)
++			super::completed(
++				result,
++				control::verification_check(
++					restored,
++					"Focus return could not be confirmed after delivery; input was not replayed.",
++				),
++			)
+ 		}
+ 
+ 		/// Records for the host where the takeover left the foreground, read
+@@ -1147,9 +1164,12 @@ mod foreground {
+ 	fn ensure_foreground(target: HWND) -> CoreResult<()> {
+ 		// SAFETY: GetForegroundWindow has no preconditions.
+ 		if unsafe { GetForegroundWindow() } != target {
+-			return Err(DesktopError::input_failed(
+-				"the exact target lost foreground; stopped sending takeover input",
+-			));
++			control::verification_check(
++				Err(DesktopError::input_failed(
++					"the exact target lost foreground; stopped sending takeover input",
++				)),
++				"The intended target does not hold foreground; input may reach another window.",
++			)?;
+ 		}
+ 		Ok(())
+ 	}
+@@ -1369,10 +1389,14 @@ mod foreground {
+ 		let (x, y) = (x.round() as i32, y.round() as i32);
+ 		// SAFETY: WindowFromPoint takes a scalar physical screen point.
+ 		if window::root(unsafe { WindowFromPoint(POINT { x, y }) }) != target {
+-			return Err(DesktopError::input_failed(
+-				"the pointer location is occluded or outside the exact target; no pointer input was \
+-				 sent",
+-			));
++			control::verification_check(
++				Err(DesktopError::input_failed(
++					"the pointer location is occluded or outside the exact target; no pointer input \
++					 was sent",
++				)),
++				"The pointer point does not hit the intended window; input may reach the covering \
++				 window.",
++			)?;
+ 		}
+ 		match event {
+ 			PointerEvent::Click { x, y, button, count, modifiers } => {
+diff --git a/crates/natives/src/desktop/win32/mod.rs b/crates/natives/src/desktop/win32/mod.rs
+index 547ed3fa7c..735d32503b 100644
+--- a/crates/natives/src/desktop/win32/mod.rs
++++ b/crates/natives/src/desktop/win32/mod.rs
+@@ -32,7 +32,7 @@ use super::backend::{
+ 	AxBackend, Backend, DeliveryMode, ElementDelivery, ElementInput, PointerEvent,
+ };
+ #[cfg(target_os = "windows")]
+-use super::control::OperationToken;
++use super::control::{self, OperationToken};
+ #[cfg(target_os = "windows")]
+ use super::error::{CoreResult, DesktopError};
+ #[cfg(target_os = "windows")]
+@@ -187,7 +187,12 @@ impl Backend for Win32Backend {
+ 				input::element_background(&id, own, input)?;
+ 			},
+ 			DeliveryMode::Foreground | DeliveryMode::ForegroundReturnFocus => {
+-				input::element_foreground(&id, input, || self.ax.focus(element))?;
++				input::element_foreground(&id, input, || {
++					control::verification_check(
++						self.ax.focus(element),
++						"Element focus could not be confirmed; keys may reach another control.",
++					)
++				})?;
+ 			},
+ 		}
+ 		Ok(ElementDelivery::Delivered)

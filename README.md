@@ -33,9 +33,9 @@ Use `list_windows` to get the window ID. Prefer accessibility text from `ax_tree
 
 If accessibility cannot identify the control, use pixels from the latest full `screenshot` of that same target. A reply that says input was sent does not prove the app acted. Read the result back.
 
-**OMP 19.4.8+:** the managed plugin verifies actual input calls, including bash and eval, without treating help or inert examples as actions.
-The server rechecks an inspected target before delivery; changed or expired observations require reinspection.
-[Verified input in OMP](docs/reference.md#verified-input-in-omp)
+**Input verification, all hosts:** paotui captures the target before and after input, falling back to the display when needed.
+No inspection receipt is required. Capture failures, uncertain pointer placement and unconfirmed focus produce warnings, not input refusals.
+[Verification and remaining stops](docs/reference.md#input-verification)
 
 
 ### A scratch Notepad edit
@@ -94,4 +94,4 @@ Paotui returned `FocusUnconfirmed` after a verified text edit. A field can accep
 
 [Scorecard](docs/scorecard.md) · [Review log](docs/review-log.md) · [Native limits](docs/upstream-notes.md) · [CI](https://github.com/zznabil/paotui/actions/workflows/ci.yml) · [Releases](https://github.com/zznabil/paotui/releases)
 
-Paotui uses [oh-my-pi](https://github.com/can1357/oh-my-pi)’s `@oh-my-pi/pi-natives-win32-<arch>@19.4.4`. The native backend and tool design are credited to Can Bölük, Mario Zechner and Stencil Labs, Inc. [NOTICE](NOTICE) · [MIT licence](LICENSE)
+Paotui uses a paotui-patched build of [oh-my-pi](https://github.com/can1357/oh-my-pi)’s `@oh-my-pi/pi-natives-win32-<arch>@19.4.4-paotui.1`. Paotui releases bundle both Windows architectures; repository installs fetch the matching tarball from that same paotui release. The patch and pinned-source build recipe live in `patches/native-advisory.patch` and `scripts/build-native.mjs`. Nothing is published to upstream or npm. The native backend and tool design are credited to Can Bölük, Mario Zechner and Stencil Labs, Inc. [NOTICE](NOTICE) · [MIT licence](LICENSE)

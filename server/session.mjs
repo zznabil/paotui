@@ -12,6 +12,7 @@ import { fork } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadNative } from "./native.mjs";
+import { SETTINGS } from "./config.mjs";
 
 /** Sessions in one process with this key share their physical-Escape count. */
 const ESCAPE_KEY = `paotui-${process.pid}`;
@@ -20,7 +21,7 @@ const TAKEOVER_REQUIRED = "Unsupported desktop addon: paotui requires Windows ta
 
 let native;
 let mocked = false;
-const live = { main: undefined, probe: undefined };
+const live = { main: undefined, probe: undefined, audit: undefined };
 const listeners = [];
 let log = () => {};
 
@@ -47,7 +48,7 @@ export function createWorkerSession() {
 	});
 	let nextId = 1;
 	const pending = new Map();
-	const state = { escapeStops: 0, capabilities: {}, screenState: undefined, exited: false };
+	const state = { escapeStops: 0, capabilities: {}, screenState: undefined, exited: false, warnings: [] };
 
 	const failAll = why => {
 		for (const { reject } of pending.values()) reject(new Error(why));
@@ -65,6 +66,7 @@ export function createWorkerSession() {
 		child.on("message", msg => {
 			if (!msg || typeof msg !== "object") return;
 			if (msg.meta) Object.assign(state, msg.meta);
+			if (msg.warnings?.length) state.warnings.push(...msg.warnings);
 			if (msg.type === "log") log(msg.message);
 			else if (msg.type === "ready") {
 				if (state.capabilities?.takeover === true) resolve();
@@ -97,6 +99,9 @@ export function createWorkerSession() {
 	const target = {
 		// Resolves once the worker sent its capabilities; refuse rules read them synchronously.
 		ready,
+		get exited() {
+			return state.exited;
+		},
 		get escapeStops() {
 			return state.escapeStops;
 		},
@@ -114,6 +119,9 @@ export function createWorkerSession() {
 		},
 		get screenState() {
 			return state.screenState;
+		},
+		get verificationWarnings() {
+			return state.warnings.splice(0);
 		},
 		setRunDeadline(ms) {
 			if (!state.exited && child.connected) {
@@ -152,10 +160,11 @@ export function createWorkerSession() {
 /** The "main" session holds screenshot frames and element refs; "probe" serves stateless reads. */
 export async function getSession(kind, runMs) {
 	await getNative();
+	if (kind === "audit" && live.audit?.exited === true) live.audit = undefined;
 	if (!live[kind]) {
-		if (kind === "main" && !mocked) live[kind] = createWorkerSession();
+		if (kind !== "probe" && !mocked) live[kind] = createWorkerSession();
 		else {
-			const s = new native.DesktopSession({ escapeStopKey: ESCAPE_KEY });
+			const s = new native.DesktopSession({ escapeStopKey: ESCAPE_KEY, advisoryVerification: kind !== "audit" && SETTINGS.takeover !== "refuse" });
 			if (s.capabilities?.takeover !== true) {
 				await s.close();
 				throw new Error(TAKEOVER_REQUIRED);
@@ -175,6 +184,7 @@ export async function getSession(kind, runMs) {
 	s.setRunDeadline(runMs);
 	return s;
 }
+
 
 /** The open session of a kind, if any, without creating one. */
 export const peekSession = kind => live[kind];

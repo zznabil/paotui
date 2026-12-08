@@ -102,11 +102,9 @@ test("prefer tries background immediately after a pre-delivery activation refusa
 });
 
 test("prefer retries foreground activation only after the background route proves unavailable", async t => {
-	const waits = [];
 	const setTimeout = globalThis.setTimeout;
 	t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) => {
 		if (ms === 250 || ms === 750) {
-			waits.push(ms);
 			return setTimeout(callback, 0, ...args);
 		}
 		return setTimeout(callback, ms, ...args);
@@ -117,12 +115,12 @@ test("prefer retries foreground activation only after the background route prove
 		const args = { target: "1", x: 10, y: 10 };
 		const r = await invoke("click", args);
 		assert.match(r.content[0].text, /refused to bring the window forward 2 times; the retry worked/);
-		assert.deepEqual([state.clicks, state.clickModes, waits], [1, [true, false, true, true], [250, 750]]);
+		assert.deepEqual([state.clicks, state.clickModes], [1, [true, false, true, true]]);
 
 		state.activationFailure = () => activationRefused;
-		state.clickModes.length = waits.length = 0;
+		state.clickModes.length = 0;
 		await assert.rejects(invoke("click", args), /refused it 3 times in a row.*background route was also unavailable.*Ask the user to bring the target window to the foreground/);
-		assert.deepEqual([state.clicks, state.clickModes, waits], [1, [true, false, true, true], [250, 750]]);
+		assert.deepEqual([state.clicks, state.clickModes], [1, [true, false, true, true]]);
 	});
 });
 
@@ -139,8 +137,9 @@ test("prefer uses supported background input when no foreground window can be re
 		state.backgroundClick = false;
 		await assert.rejects(invoke("click", args), /no previous foreground window to restore; this action has no background route.*Ask the user/);
 		await assert.rejects(invoke("click", { ...args, takeover: true }), /Try takeover: false if the app accepts background input/);
-		await assert.rejects(invoke("element_press", { ref: "e1" }), /previous foreground window is unavailable; no input was sent.*Ask the user to bring the target window forward/);
-		assert.deepEqual([state.clicks, state.presses, state.front, state.clickModes], [1, 0, undefined, [true, false, true, false, true]]);
+		const focused = await invoke("element_press", { ref: "e1" });
+		assert.match(focused.content.map(part => part.text ?? "").join("\n"), /previous foreground window is unavailable; focus return cannot be verified/);
+		assert.deepEqual([state.clicks, state.presses, state.front, state.clickModes], [1, 1, "1", [true, false, true, false, true]]);
 	});
 });
 

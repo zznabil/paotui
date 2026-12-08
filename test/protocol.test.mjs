@@ -358,12 +358,17 @@ for (const npmExits of [false, true]) test(npmExits
 	`);
 	const s = startServer({
 		CLAUDE_PLUGIN_DATA: data, PAOTUI_INSTALL_TIMEOUT_MS: "1",
+		PAOTUI_NATIVE_FILE: "",
 		NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`,
 	}, scratchRoot);
 	try {
 		await s.init();
 		const r = await s.call("capabilities");
 		assert.match(textOf(r), /^InstallTimeout: npm install of @oh-my-pi\/pi-natives-.* took longer than 1 ms/);
+		const leaf = `@oh-my-pi/pi-natives-win32-${process.arch}`;
+		const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+		assert.deepEqual(JSON.parse(readFileSync(path.join(data, "package.json"), "utf8")).dependencies,
+			{ [leaf]: pkg.optionalDependencies[leaf] }, "first-use installation must fetch the paotui release, not stock npm");
 		if (npmExits) assert.match(textOf(r), /; taskkill exited with code 128; check the network and retry$/);
 		else assert.ok(existsSync(stopped), "timeout returned before the Windows kill completed");
 		rmSync(data, { recursive: true });

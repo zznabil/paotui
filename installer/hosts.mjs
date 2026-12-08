@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -421,14 +422,31 @@ function retireTakeoverRule(plan, file) {
 
 function ompPackageFiles(ctx) {
 	return [
-		["package.json", json({ ...manifest(ctx), private: true, omp: { extensions: ["./omp-extension.mjs"] } })],
+		["package.json", json({ ...manifest(ctx), private: true })],
 		[path.join("skills", "paotui", "SKILL.md"), skill(ctx.guidance)],
-		...["omp-extension.mjs", "verification.mjs"].map(file => [file, readFileSync(path.join(ctx.source, "server", file), "utf8")]),
 		...ompRules.map(rule => {
 			const file = `${rule}.md`;
 			return [path.join("rules", file), readFileSync(path.join(ctx.source, "installer", "omp-rules", file), "utf8").replaceAll("\r\n", "\n")];
 		}),
 	];
+}
+
+// Exact generated payloads shipped in paotui 0.13.0; shared files had no history.
+const retiredOmpFiles = {
+	"omp-extension.mjs": "5695095fcab70307f8970d851aab0f895d2baf020b85578fa00cb5d72024ddf5",
+	"verification.mjs": "b68ba0c4db39fc76ca288081f6cffefdebdd6e6b8b47d283656e81d240a2cacf",
+};
+function retireOmpVerification(plan, dir) {
+	for (const [name, releasedHash] of Object.entries(retiredOmpFiles)) {
+		const file = path.join(dir, name);
+		const text = plan.file(file).before.text;
+		if (text === null) continue;
+		const history = plan.history.get(file);
+		const managed = history?.before === null && text === history.after;
+		if (!managed && createHash("sha256").update(text.replaceAll("\r\n", "\n")).digest("hex") !== releasedHash)
+			throw new Error(`${file}: the retired verification extension contains edited or unmanaged code; preserve it elsewhere and rerun install`);
+		plan.text(file, null);
+	}
 }
 
 export function sharedPackages(plan, ctx) {
@@ -441,6 +459,7 @@ export function sharedPackages(plan, ctx) {
 	}));
 	codexPackage(plan, path.join(market, "plugins", "paotui"), ctx);
 	for (const [file, text] of ctx.ompFiles) plan.text(path.join(ompPackage(ctx), file), text);
+	retireOmpVerification(plan, ompPackage(ctx));
 	retireTakeoverRule(plan, path.join(ompPackage(ctx), "rules", "takeover-proof.md"));
 	const open = opencodePackage(ctx);
 	plan.text(path.join(open, "package.json"), json({
@@ -462,6 +481,7 @@ export function writeOmpStore(plan, plugins, ctx) {
 	const link = path.relative(plugins, ompPackage(ctx)).replaceAll("\\", "/");
 	plan.config(path.join(plugins, "package.json"), "json", [put(["dependencies", "paotui"], `file:${link}`)]);
 	for (const [name, text] of ctx.ompFiles) plan.text(path.join(plugins, "node_modules", "paotui", name), text);
+	retireOmpVerification(plan, path.join(plugins, "node_modules", "paotui"));
 	retireTakeoverRule(plan, path.join(plugins, "node_modules", "paotui", "rules", "takeover-proof.md"));
 }
 
@@ -563,7 +583,6 @@ export const hostWriters = {
 		ctx.collectSettings?.(existing.env, file);
 		const changes = [
 			put([...server, "type"], "stdio"), ...stdioFields(server, ctx),
-			put([...server, "args"], [ctx.launcher, "--require-observation"]),
 			...dropFields(server, existing, "url", "headers", "auth", "oauth"),
 		];
 		plan.config(file, "json", changes, [[...server, "enabled"]]);

@@ -1,8 +1,8 @@
-// Real OMP dispatch and native Windows evidence. Requires an exclusive desktop slot.
-// Run: bun test/live-omp-verification.mjs
+// Real OMP dispatch and native Windows smoke; touches only owned scratch windows.
+// Run: PAOTUI_NATIVE_FILE=<patched addon> bun test/live-omp-verification.mjs
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, existsSync, readFileSync, rmSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,239 +13,174 @@ import { AgentStorage } from "@oh-my-pi/pi-coding-agent/session/agent-storage";
 import { initializeExtensions } from "@oh-my-pi/pi-coding-agent/modes/runtime-init";
 import { disposeAllKernelSessions } from "@oh-my-pi/pi-coding-agent/eval/py/executor";
 import { disposeAllVmContexts } from "@oh-my-pi/pi-coding-agent/eval/js/context-manager";
-import extension from "../server/omp-extension.mjs";
+import { textOf } from "./client.mjs";
 
-assert.equal(process.platform, "win32", "this evidence requires Windows");
-const root = fileURLToPath(new URL("../", import.meta.url));
-const temp = process.argv[3] ?? mkdtempSync(path.join(os.tmpdir(), "paotui-observation-"));
+assert.equal(process.platform, "win32", "this smoke requires Windows");
+const temp = process.argv[3] ?? mkdtempSync(path.join(os.tmpdir(), "paotui-advisory-"));
 if (process.argv[2] !== "--child") {
-	for (const mode of ["mounted", "namespace"]) {
-		const childTemp = path.join(temp, mode);
-		mkdirSync(childTemp, { recursive: true });
-		const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--child", childTemp, mode], { stdio: "inherit" });
-		if (result.error || result.status !== 0) {
-			rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-			if (result.error) throw result.error;
-			process.exit(result.status ?? 1);
-		}
-	}
+	const result = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--child", temp], { stdio: "inherit" });
 	rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-	process.exit(0);
+	if (result.error) throw result.error;
+	if (result.status === 0) console.log("PASS owned scratch data removed after OMP exits");
+	process.exit(result.status ?? 1);
 }
-const namespaceMode = process.argv[4] === "namespace";
-console.log(`# real host presentation: ${namespaceMode ? "production-default MCP eval namespaces" : "mounted MCP tools"}`);
-const title = `paotui-observation-${process.pid}`;
-const commandFile = path.join(temp, "command.txt"), ackFile = path.join(temp, "ack.txt");
-const psPath = value => value.replaceAll("'", "''");
+const title = `paotui-advisory-${process.pid}`;
+const commandFile = path.join(temp, "command.txt");
+const countFile = path.join(temp, "count.txt");
+const quote = value => value.replaceAll("'", "''");
 const fixture = [
 	"Add-Type -AssemblyName System.Windows.Forms;",
-	`$f=New-Object Windows.Forms.Form; $f.Text='${title}'; $f.Width=460; $f.Height=250;`,
+	`Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition 'using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+public class ScratchCover : Form {
+    protected override bool ShowWithoutActivation { get { return true; } }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == 0x21) { m.Result = (IntPtr)3; return; } // WM_MOUSEACTIVATE: MA_NOACTIVATE, deliver click.
+        base.WndProc(ref m);
+    }
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
+}';`,
+	`$f=New-Object Windows.Forms.Form; $f.Text='${title}'; $f.SetBounds(100,100,460,280);`,
 	"$a=New-Object Windows.Forms.TextBox; $a.Name='first'; $a.SetBounds(20,30,380,30); $f.Controls.Add($a);",
-	"$b=New-Object Windows.Forms.TextBox; $b.Name='second'; $b.SetBounds(20,100,380,30); $f.Controls.Add($b);",
-	"$script:changes=0; $script:clicks=0; $c=New-Object Windows.Forms.Button; $c.Text='Click check'; $c.SetBounds(20,150,200,30); $c.Add_Click({$script:clicks++; $b.Text='clicked '+$script:clicks}); $f.Controls.Add($c);",
-	"$f.Add_Shown({$a.Focus()});",
+	"$b=New-Object Windows.Forms.TextBox; $b.Name='result'; $b.SetBounds(20,100,380,30); $f.Controls.Add($b);",
+	"$c=New-Object Windows.Forms.Button; $c.Text='Click check'; $c.SetBounds(20,160,200,30); $f.Controls.Add($c);",
+	"$script:clicks=0; $c.Add_Click({$script:clicks++; $b.Text='clicked '+$script:clicks});",
+	"$label=New-Object Windows.Forms.Label; $label.Text='Cannot focus'; $label.SetBounds(240,160,150,30); $f.Controls.Add($label);",
+	`$cover=New-Object ScratchCover; $cover.Text='${title}-cover'; $cover.FormBorderStyle='None'; $cover.TopMost=$true; $cover.StartPosition='Manual';`,
+	`$script:covered=0; $cover.Add_MouseDown({$script:covered++; [IO.File]::WriteAllText('${quote(countFile)}',[string]$script:covered)});`,
 	"$timer=New-Object Windows.Forms.Timer; $timer.Interval=50; $started=Get-Date;",
-	`$timer.Add_Tick({if(((Get-Date)-$started).TotalSeconds -gt 120){$f.Close()}; if(Test-Path '${psPath(commandFile)}'){`,
-	`$cmd=[IO.File]::ReadAllText('${psPath(commandFile)}'); Remove-Item '${psPath(commandFile)}';`,
-	"if($cmd -eq 'change'){$script:changes++; $a.Text='fixture changed '+$script:changes}; if($cmd -eq 'move'){$f.Left+=25};",
-	`[IO.File]::WriteAllText('${psPath(ackFile)}',$cmd)}}); $timer.Start(); [void]$f.ShowDialog();`,
+	`$timer.Add_Tick({if(((Get-Date)-$started).TotalSeconds -gt 60){$cover.Close(); $f.Close()}; if(Test-Path '${quote(commandFile)}'){`,
+	`Remove-Item '${quote(commandFile)}'; $cover.Bounds=$f.Bounds; $cover.Show($f);`,
+	`$centre=$c.PointToScreen([Drawing.Point]::new([int]($c.Width/2),[int]($c.Height/2)));`,
+	`$hit=[ScratchCover]::WindowFromPoint($centre); [IO.File]::WriteAllText('${quote(commandFile)}.hit',[string]$hit.ToInt64())}});`,
+	"$f.Add_Shown({$a.Focus()}); $timer.Start(); [void]$f.ShowDialog(); $cover.Dispose();",
 ].join(" ");
-let session, child, manager;
-let callId = 0, revision, lastReceipt;
-const actions = [];
-const text = result => result.content?.filter(item => item.type === "text").map(item => item.text).join("\n") ?? "";
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-const pass = name => console.log(`PASS ${name}`);
-const mutate = async command => {
-	rmSync(ackFile, { force: true }); writeFileSync(commandFile, command);
-	for (let tries = 0; tries < 100 && !existsSync(ackFile); tries++) await pause(25);
-	assert.equal(readFileSync(ackFile, "utf8"), command, "the owned fixture applies the requested change");
+const root = fileURLToPath(new URL("../", import.meta.url));
+const manager = new MCPManager(root, undefined, 0);
+let session, callId = 0;
+const toolName = original => {
+	const tool = manager.getTools().find(tool => tool.mcpServerName === "paotui" && tool.mcpToolName === original);
+	assert.ok(tool, `real MCP tool ${original} is discovered`);
+	return tool.name;
 };
+const execute = async (name, args, context) => {
+	const tool = session.getToolForEvalBridge(name);
+	assert.ok(tool, `enabled host tool ${name}`);
+	const result = await tool.execute(`advisory-${++callId}`, args, undefined, undefined, context);
+	return { ...result, isError: result.isError || result.details?.isError,
+		content: result.details?.rawContent ?? result.content, structuredContent: result.details?.structuredContent ?? result.structuredContent };
+};
+const client = {
+	async init() {
+		await manager.mountServer("paotui", { type: "stdio", command: process.env.PAOTUI_TEST_NODE ?? "node",
+			args: [path.join(root, "server", "index.mjs")],
+			env: { PAOTUI_DATA_DIR: path.join(temp, "data"), PAOTUI_TAKEOVER: "prefer",
+				...(process.env.PAOTUI_NATIVE_FILE ? { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE } : {}) } });
+		({ session } = await createAgentSession({ cwd: temp, agentDir: path.join(temp, "agent"),
+			settings: Settings.isolated({ "mcp.evalNamespaces": true }), sessionManager: SessionManager.inMemory(temp), bindProcessState: false,
+			model: buildModel({ id: "fixture-no-model-requests", name: "Fixture", api: "openai-completions", provider: "openai",
+				baseUrl: "http://127.0.0.1:1", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 10000, maxTokens: 1000 }),
+			mcpManager: manager, mcpTools: manager.getTools(), enableLsp: false, enableIrc: false, disableExtensionDiscovery: true,
+			extensions: [], rules: [], skills: [], contextFiles: [], noContextFiles: true,
+			prewalk: false, suppressAutoPrewalk: true, cacheWarming: false, autoTitle: false }));
+		await initializeExtensions(session, { mode: "print" });
+	},
+	call: (name, args, context) => execute(toolName(name), args, context),
+	async close() {
+		await disposeAllVmContexts();
+		await disposeAllKernelSessions();
+		await session?.dispose({ mnemopiConsolidateTimeoutMs: 1000, drainTimeoutMs: 1000 });
+		await manager.disconnectAll();
+		AgentStorage.close();
+	},
+};
+let child, fixtureErrors = "";
+const okay = async (name, args = {}) => {
+	const result = await client.call(name, args);
+	assert.ok(!result.isError, textOf(result));
+	return result;
+};
+const nodes = async (target, role, title) => JSON.parse(textOf(await okay("ax_find", { target, role, ...(title ? { title, exact: true } : {}) })));
 try {
-	manager = new MCPManager(root, undefined, 0);
-	await manager.mountServer("paotui", { type: "stdio", command: process.env.PAOTUI_TEST_NODE ?? "node",
-		args: [path.join(root, "server", "index.mjs"), "--require-observation"], env: { PAOTUI_DATA_DIR: path.join(temp, "data") } });
-	const tools = manager.getTools();
-	const name = original => {
-		const tool = tools.find(candidate => candidate.mcpServerName === "paotui" && candidate.mcpToolName === original);
-		assert.ok(tool, `real MCP tool ${original} is discovered`); return tool.name;
-	};
-	const monitor = pi => {
-		pi.on("tool_call", async event => {
-			if (event.toolName === name("element_set_value")) actions.push(event.input);
-			const tool = pi.getAllTools().find(tool => tool.name === event.toolName);
-			if (revision && tool?.mcpServerName === "paotui" && tool.mcpReadOnlyHint !== true) return await revision(event);
-		});
-		pi.on("tool_result", event => { lastReceipt = event.details?.structuredContent?.paotuiObservation ?? lastReceipt; });
-	};
-	({ session } = await createAgentSession({ cwd: temp, agentDir: path.join(temp, "agent"),
-		settings: Settings.isolated({ "tools.commands": true, "mcp.evalNamespaces": namespaceMode }), sessionManager: SessionManager.inMemory(temp), bindProcessState: false,
-		model: buildModel({ id: "fixture-no-model-requests", name: "Fixture", api: "openai-completions", provider: "openai", baseUrl: "http://127.0.0.1:1", reasoning: false,
-			input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 10000, maxTokens: 1000 }),
-		mcpManager: manager, mcpTools: tools, enableLsp: false, enableIrc: false, disableExtensionDiscovery: true,
-		extensions: [extension, monitor], rules: [], skills: [], contextFiles: [], noContextFiles: true,
-		prewalk: false, suppressAutoPrewalk: true, cacheWarming: false, autoTitle: false,
-		...(namespaceMode ? {} : { toolNames: ["bash", "eval", ...tools.map(tool => tool.name)], mountedToolNames: tools.map(tool => tool.name) }) }));
-	await initializeExtensions(session, { mode: "print" });
-	const execute = async (toolName, args, context) => {
-		const tool = session.getToolForEvalBridge(toolName);
-		assert.ok(tool, `enabled host tool ${toolName}`);
-		try { return await tool.execute(`verification-${++callId}`, args, undefined, undefined, context); }
-		catch (error) { return { isError: true, content: [{ type: "text", text: error.message }] }; }
-	};
-	const call = (original, args = {}) => execute(name(original), args);
-	const okay = async (original, args) => {
-		const result = await call(original, args); assert.ok(!result.isError && !result.details?.isError, text(result)); return result;
-	};
-	const refused = async (run, label) => {
-		const result = await run(); assert.match(text(result), /Paotui verification|ObservationRequired/, label + ": " + text(result)); pass(label);
-	};
-	const writeName = name("element_set_value");
-	await refused(() => call("element_set_value", { ref: "e0", value: "denied" }), "direct dispatch blocks missing evidence");
-	for (const command of namespaceMode ? [] : [
-		`${writeName} --ref e0 --value denied`,
-		`'${writeName}' --ref e0 --value denied`,
-		`${writeName} --ref "$(printf e0)" --value denied`,
-		`${writeName} --help; ${writeName} --ref e0 --value denied`,
-	]) await refused(() => execute("bash", { command }), `mounted dispatch: ${command}`);
-	if (!namespaceMode) {
-		const beforeHelp = actions.length;
-		const help = await execute("bash", { command: `${writeName} --help` });
-		assert.match(text(help), /ref/);
-		const inert = await execute("bash", { command: `printf '%s' '${writeName} --ref e0 --value inert'` });
-		assert.match(text(inert), /inert/);
-		assert.equal(actions.length, beforeHelp, "help and quoted documentation dispatch no Paotui action");
-		pass("sole help and inert quoted documentation do not fire the action gate");
-	}
-	for (const args of namespaceMode ? [
-		{ language: "js", code: `await paotui.element_set_value({ref:"e0",value:"denied"})` },
-		{ language: "py", code: `await paotui.element_set_value(ref="e0", value="denied")` },
-	] : [
-		{ language: "js", code: `await tool[${JSON.stringify(writeName)}]({ref:"e0",value:"denied"})` },
-		{ language: "py", code: `await getattr(tool, ${JSON.stringify(writeName)})({"ref":"e0","value":"denied"})` },
-		{ language: "js", code: `await sh(${JSON.stringify(`${writeName} --ref e0 --value denied`)})` },
-	]) await refused(() => execute("eval", args), `${args.language} ${namespaceMode ? "MCP namespace" : "tool bridge"} dispatch blocks missing evidence`);
-
+	await client.init();
 	child = spawn("powershell.exe", ["-NoProfile", "-STA", "-Command", fixture], { stdio: ["ignore", "ignore", "pipe"] });
-	let fixtureErrors = ""; child.stderr.on("data", chunk => { fixtureErrors += chunk; });
-	const listed = await okay("list_windows", { title, wait: 9000 });
-	const win = JSON.parse(listed.content[0].text).find(window => window.title === title && window.pid === child.pid);
+	child.stderr.on("data", chunk => { fixtureErrors += chunk; });
+	const windows = JSON.parse(textOf(await okay("list_windows", { title, wait: 9000 })));
+	const win = windows.find(window => window.title === title && window.pid === child.pid);
 	assert.ok(win, fixtureErrors || "owned scratch window appears");
-	const requireOwner = async () => {
-		const windows = JSON.parse((await okay("list_windows", { title })).content[0].text);
-		assert.ok(windows.some(window => window.id === win.id && window.pid === child.pid && window.title === title), "target remains the owned scratch window");
-	};
-	const fields = async () => JSON.parse((await okay("ax_find", { target: win.id, role: "textfield", limit: 10 })).details.rawContent[0].text);
-	await requireOwner();
-	let found = await fields();
-	assert.equal(found.length, 2);
-	const ref = found[0].ref;
-	await okay("element_set_value", { ref, value: "native verified" });
-	await refused(() => call("element_set_value", { ref, value: "must not repeat" }), "one observation permits only one input attempt");
-	assert.equal((await fields()).find(field => field.ref === ref).value, "native verified");
-	pass("fresh exact observation changes the native scratch field and reads back");
-	for (const policy of ["deny", "prompt"]) {
-		await fields();
-		const context = { settings: Settings.isolated({ "tools.approval": { [writeName]: policy } }) };
-		const result = await execute(writeName, { ref, value: "must need approval" }, context);
-		assert.match(text(result), /denied|requires approval|blocked|not permitted/i);
-		assert.equal((await fields()).find(field => field.ref === ref).value, "native verified");
-		pass(`the real host retains the ${policy} approval policy`);
-	}
-	await okay("observe", { target: win.id });
-	await okay("element_set_value", { ref, value: "observe verified" });
-	assert.equal((await fields()).find(field => field.ref === ref).value, "observe verified");
-	pass("observe accessibility content permits a matching native element action");
-	await okay("observe", { target: win.id });
-	revision = async () => { await mutate("change"); };
-	await refused(() => call("element_set_value", { ref, value: "stale observe" }), "observe refuses a native field changed after inspection");
-	revision = undefined;
-	assert.equal((await fields()).find(field => field.ref === ref).value, "fixture changed 1");
-	if (namespaceMode) {
-		for (const language of ["js", "py"]) {
-			const value = `${language} namespace verified`;
-			const code = language === "js"
-				? `await paotui.observe({target:${JSON.stringify(win.id)}}); await paotui.element_set_value({ref:${JSON.stringify(ref)},value:${JSON.stringify(value)}})`
-				: `await paotui.observe(target=${JSON.stringify(win.id)})\nawait paotui.element_set_value(ref=${JSON.stringify(ref)}, value=${JSON.stringify(value)})`;
-			const result = await execute("eval", { language, code });
-			assert.ok(!result.isError && !result.details?.isError, text(result));
-			assert.equal((await fields()).find(field => field.ref === ref).value, value);
-			pass(`${language} production-default MCP namespace observe and native write read back`);
+	const fields = await nodes(win.id, "textfield");
+	assert.equal(fields.length, 2);
+	const ref = fields[0].ref;
+	for (const value of ["cold start", "without receipt", "second write"]) {
+		const reply = await okay("element_set_value", { ref, value });
+		assert.equal((await nodes(win.id, "textfield")).find(field => field.ref === ref).value, value);
+		assert.deepEqual(reply.structuredContent.inputVerification.captures.map(capture => capture.phase), ["before", "after"]);
+		assert.equal(reply.structuredContent.inputVerification.blocking, false);
+		const images = reply.content.filter(part => part.type === "image");
+		const captures = reply.structuredContent.inputVerification.captures;
+		assert.equal(images.length, captures.filter(capture => capture.captured).length);
+		if (value === "cold start" && images.length < 2)
+			assert.ok(reply.structuredContent.inputVerification.warnings.length, "cold capture failures are reported without vetoing the write");
+		else assert.equal(images.length, 2, "an unobscured owned window supplies both audit images");
+		console.log(`PASS OMP native write and readback: ${value}; ${images.length} audit images`);
+		if (process.env.PAOTUI_TEST_EVIDENCE_DIR) {
+			mkdirSync(process.env.PAOTUI_TEST_EVIDENCE_DIR, { recursive: true });
+			const image = reply.content.filter(part => part.type === "image").at(-1);
+			if (image) writeFileSync(path.join(process.env.PAOTUI_TEST_EVIDENCE_DIR, "owned-scratch.png"), Buffer.from(image.data, "base64"));
 		}
 	}
-	if (process.env.PAOTUI_TEST_EVIDENCE_DIR) {
-		await requireOwner();
-		const proof = await okay("screenshot", { target: win.id });
-		const image = proof.content.find(item => item.type === "image");
-		assert.ok(image);
-		mkdirSync(process.env.PAOTUI_TEST_EVIDENCE_DIR, { recursive: true });
-		writeFileSync(path.join(process.env.PAOTUI_TEST_EVIDENCE_DIR, `owned-scratch-${namespaceMode ? "namespace" : "mounted"}.png`), Buffer.from(image.data, "base64"));
+	const evalReply = await execute("eval", { language: "js", code:
+		`await paotui.element_set_value({ref:${JSON.stringify(ref)},value:"namespace write"})` });
+	assert.ok(!evalReply.isError, textOf(evalReply));
+	assert.equal((await nodes(win.id, "textfield")).find(field => field.ref === ref).value, "namespace write");
+	console.log("PASS real OMP eval namespace dispatch writes without a receipt");
+	for (const policy of ["deny", "prompt"]) {
+		const context = { settings: Settings.isolated({ "tools.approval": { [toolName("element_set_value")]: policy } }) };
+		let reply;
+		try { reply = await client.call("element_set_value", { ref, value: "must not write" }, context); }
+		catch (error) { reply = { content: [{ type: "text", text: error.message }] }; }
+		assert.match(textOf(reply), /denied|requires approval|blocked|not permitted/i);
+		assert.equal((await nodes(win.id, "textfield")).find(field => field.ref === ref).value, "namespace write");
+		console.log(`PASS real OMP ${policy} approval still prevents delivery`);
 	}
-	await refused(() => call("element_set_value", { ref: "e999999", value: "wrong ref" }), "wrong ref fails closed");
-	await fields();
-	revision = () => ({ input: { ref: "e999999", value: "rewritten", observation: lastReceipt.id } });
-	await refused(() => call("element_set_value", { ref, value: "original" }), "server rejects a later extension target rewrite");
-	revision = undefined;
-	await fields();
-	revision = async () => { await mutate("change"); };
-	await refused(() => call("element_set_value", { ref, value: "stale" }), "native state changed after the host gate refuses delivery");
-	revision = undefined;
-	assert.equal((await fields()).find(field => field.ref === ref).value, "fixture changed 2");
-	await fields();
-	revision = async () => { await mutate("move"); };
-	await refused(() => call("element_set_value", { ref, value: "moved" }), "native geometry changed after the host gate refuses delivery");
-	revision = undefined;
-	await requireOwner();
-	const shot = await okay("screenshot", { target: win.id });
-	assert.ok(shot.content.some(item => item.type === "image"), "capture is cropped to the owned scratch window");
-	const previousFrame = shot.details.structuredContent.paotuiObservation;
-	await okay("screenshot", { target: win.id });
-	revision = event => ({ input: { ...event.input, observation: previousFrame.id } });
-	await refused(() => call("click", { target: win.id, x: 50, y: 50, frame: "window" }), "a superseded screenshot frame refuses before native delivery");
-	revision = undefined;
-	const buttons = async () => JSON.parse((await okay("ax_find", { target: win.id, role: "button", title: "Click check", exact: true })).details.rawContent[0].text);
-	const [button] = await buttons();
-	assert.ok(button && Number.isFinite(button.x) && Number.isFinite(button.y));
-	const current = JSON.parse((await okay("list_windows", { title })).content[0].text).find(window => window.id === win.id && window.pid === child.pid);
-	assert.ok(current);
-	const point = { target: win.id, frame: "window", x: Math.floor(button.x - current.x + button.width / 2),
-		y: Math.floor(button.y - current.y + button.height / 2) };
-	await okay("screenshot", { target: win.id });
+	const [label] = await nodes(win.id, "statictext", "Cannot focus");
+	assert.ok(label);
+	const focus = await okay("element_focus", { ref: label.ref });
+	assert.match(textOf(focus), /FocusUnconfirmed|focus could not be confirmed/i);
+	console.log("PASS non-focusable native label reports a warning without refusing the focus request");
+	const [button] = await nodes(win.id, "button", "Click check");
+	assert.ok(button);
+	const point = { target: win.id, frame: "window", x: Math.floor(button.x - win.x + button.width / 2), y: Math.floor(button.y - win.y + button.height / 2), takeover: true };
 	await okay("click", point);
-	assert.ok((await fields()).some(field => field.value === "clicked 1"));
-	pass("fresh full-frame pixel evidence delivers one native button click");
-	await buttons();
-	await okay("click", point);
-	assert.ok((await fields()).some(field => field.value === "clicked 2"));
-	pass("fresh accessibility evidence verifies the intended native coordinate hit");
-	await fields();
-	await okay("reset_session", {});
-	await refused(() => call("element_set_value", { ref, value: "old generation" }), "reset invalidates native generation and host evidence");
-	await requireOwner();
-	pass("native observations preserve fail-closed target, UI, geometry, frame and generation checks");
-} catch (error) {
-	console.error(error);
-	throw error;
+	assert.ok((await nodes(win.id, "textfield")).some(field => field.value === "clicked 1"));
+	console.log("PASS one native pointer click changes the owned scratch button once");
+	writeFileSync(commandFile, "cover");
+	let cover;
+	for (let tries = 0; tries < 40 && !cover; tries++) {
+		await pause(50);
+		cover = JSON.parse(textOf(await okay("list_windows", { title }))).find(window => window.title === `${title}-cover` && window.pid === child.pid);
+	}
+	assert.ok(cover, fixtureErrors || "owned covering window appears");
+	assert.equal(readFileSync(`${commandFile}.hit`, "utf8"), String(cover.id), "Win32 hit-test identifies the owned cover at the button centre");
+	const covered = await okay("click", point);
+	assert.match(textOf(covered), /pointer point does not hit the intended window/i);
+	for (let tries = 0; tries < 40 && !existsSync(countFile); tries++) await pause(25);
+	assert.equal(readFileSync(countFile, "utf8"), "1", "the covering owned window receives input exactly once");
+	assert.ok((await nodes(win.id, "textfield")).some(field => field.value === "clicked 1"), "the intended button was not clicked again");
+	console.log("PASS occluded native pointer warns, sends once and does not falsely claim the intended button acted");
 } finally {
 	if (child?.pid && child.exitCode === null) {
-		const closed = new Promise(resolve => child.once("close", resolve)); child.kill();
-		await Promise.race([closed, pause(5000).then(() => { throw new Error("owned fixture did not close"); })]);
+		const closed = new Promise(resolve => child.once("close", resolve));
+		child.kill();
+		await closed;
+		const remaining = JSON.parse(textOf(await okay("list_windows", { title })));
+		assert.equal(remaining.some(window => window.pid === child.pid), false, "owned scratch windows are closed");
+		console.log("PASS owned scratch process and windows are closed");
 	}
-	if (manager && child?.pid) {
-		const tool = session?.getToolForEvalBridge(manager.getTools().find(tool => tool.mcpToolName === "list_windows")?.name ?? "");
-		if (tool) {
-			const result = await tool.execute(`verification-cleanup-${++callId}`, { title });
-			assert.equal(JSON.parse(result.content[0].text).filter(window => window.pid === child.pid && window.title === title).length, 0);
-			pass("owned scratch window and process are closed");
-		}
-	}
-	console.log("# closing real host session");
-	await disposeAllVmContexts();
-	await disposeAllKernelSessions();
-	await session?.dispose({ mnemopiConsolidateTimeoutMs: 1000, drainTimeoutMs: 1000 });
-	console.log("# closing owned MCP connection");
-	await manager?.disconnectAll();
-	AgentStorage.close();
+	await client.close();
 	process.chdir(root);
 }
 process.exit(0);

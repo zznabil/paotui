@@ -1,0 +1,58 @@
+name: Paotui native addons
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Native Windows ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: native
+        with:
+          path: .native-build/dist
+          key: paotui-native-${{ matrix.arch }}-${{ hashFiles('patches/native-advisory.patch', 'scripts/build-native.mjs', 'server/native.mjs') }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          repository: can1357/oh-my-pi
+          ref: a9fcb2a51bc7fc9f35796d872ade47c9298e114e
+          path: .native-build/source
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          bun-version: 1.4.5
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        if: steps.native.outputs.cache-hit != 'true'
+        with:
+          toolchain: nightly-2026-11-08
+      - name: Build the paotui-patched addon
+        if: steps.native.outputs.cache-hit != 'true'
+        env:
+          OMP_NATIVE_CARGO_PROFILE: ci
+        run: bun scripts/build-native.mjs .native-build/source .native-build/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paotui-native-${{ matrix.arch }}
+          path: .native-build/dist/*.tgz
+          if-no-files-found: error

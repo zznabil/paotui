@@ -13,15 +13,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const files = () => ({
 	native: readFileSync(path.join(root, "server/native.mjs"), "utf8"),
 	pkg: readFileSync(path.join(root, "package.json"), "utf8"),
-	ci: readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8"),
+	// Native cache keys follow build inputs, not the upstream package version.
 	notice: readFileSync(path.join(root, "NOTICE"), "utf8"),
 	readme: readFileSync(path.join(root, "README.md"), "utf8"),
 });
 
 test("every pin location is found and agrees", () => {
 	const pins = collectPins(files());
-	assert.equal(pins.length, 6);
-	assert.ok(pins.every(p => /^\d+\.\d+\.\d+$/.test(p.version ?? "")), JSON.stringify(pins));
+	assert.equal(pins.length, 5);
+	assert.ok(pins.every(p => /^\d+\.\d+\.\d+-paotui\.\d+$/.test(p.version ?? "")), JSON.stringify(pins));
 	assert.deepEqual(localMismatches(pins), []);
 });
 
@@ -42,7 +42,7 @@ test("upstream drift names each leaf that moved", () => {
 test("the script exits 0 when pins agree and 1 when one is broken", () => {
 	const tmp = mkdtempSync(path.join(os.tmpdir(), "drift-"));
 	try {
-		for (const rel of ["scripts/check-addon-drift.mjs", "server/native.mjs", "package.json", ".github/workflows/ci.yml", "NOTICE", "README.md"]) {
+		for (const rel of ["scripts/check-addon-drift.mjs", "server/native.mjs", "package.json", "NOTICE", "README.md"]) {
 			mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
 			cpSync(path.join(root, rel), path.join(tmp, rel));
 		}
@@ -50,11 +50,11 @@ test("the script exits 0 when pins agree and 1 when one is broken", () => {
 		const ok = run();
 		assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 		assert.match(ok.stdout, /^offline: local pins agree$/m, "a silent exit 0 is not a pass");
-		const ci = path.join(tmp, ".github/workflows/ci.yml");
-		writeFileSync(ci, readFileSync(ci, "utf8").replace(/pi-natives-\d+\.\d+\.\d+-/, "pi-natives-0.0.1-"));
+		const notice = path.join(tmp, "NOTICE");
+		writeFileSync(notice, readFileSync(notice, "utf8").replace(/version \S+/, "version 0.0.1"));
 		const broken = run();
 		assert.equal(broken.status, 1);
-		assert.match(broken.stdout, /MISMATCH \.github\/workflows\/ci\.yml cache key: 0\.0\.1/);
+		assert.match(broken.stdout, /MISMATCH NOTICE: 0\.0\.1/);
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}

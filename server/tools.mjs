@@ -11,8 +11,7 @@ import { captureCaps, estimateImageTokens, imageCostLine } from "./image-cost.mj
 import { screenshotDelta } from "./delta.mjs";
 import { layoutAxFrames, renderAxFrame } from "./ax-frames.mjs";
 import { win32Values } from "./win32-value.mjs";
-import { OBSERVATION_PROTOCOL, observationRequired, observedActions, pointerActions, requiresObservation,
-	Observations, guardSession, sessionIdentity, observationDigest, observationFailure } from "./verification.mjs";
+import { InputAudit, inputActions } from "./input-audit.mjs";
 
 const TAKEOVER = SETTINGS.takeover;
 const MAX_W = SETTINGS.max_width;
@@ -69,8 +68,6 @@ let escapeSeen;
 let queue = Promise.resolve();
 /** Calls queued or running, by request id, so a client cancel reaches the right one. */
 const calls = new Map();
-const observations = new Observations();
-onMainDropped(() => observations.clear());
 /** Grace for a cancelled call to settle before its session is abandoned. */
 const CANCEL_GRACE_MS = 1000;
 
@@ -88,23 +85,10 @@ function holdSeconds(d) {
 async function getSession(ctx) {
 	ctx.used.add("main");
 	const s = await openSession("main", ctx.budget);
+	ctx.mainSession = s;
 	// A replacement worker can start a new counter. Keep unreported stops on the current worker.
 	escapeSeen = Math.min(escapeSeen ?? s.escapeStops, s.escapeStops);
-	if (!observationRequired) return s;
-	if (ctx.nativeSession !== s) {
-		ctx.nativeSession = s;
-		ctx.guardedSession = guardSession(s, async () => {
-			checkInputReady(ctx, s);
-			if (!requiresObservation(ctx.name, ctx.actionArgs ?? {})) return;
-			if (!ctx.observationChecked) {
-				if (!ctx.checkObservation) throw observationFailure("the action has no server-owned observation");
-				await ctx.checkObservation();
-				checkInputReady(ctx, s);
-				ctx.observationChecked = true;
-			}
-		});
-	}
-	return ctx.guardedSession;
+	return s;
 }
 
 /** The session for stateless reads. */
@@ -325,7 +309,7 @@ function wpfClickPoint(s, args, node, window) {
 	if (args.ref !== undefined)
 		return node?.width > 0 && node?.height > 0 ? { x: node.x + node.width / 2, y: node.y + node.height / 2 } : undefined;
 	if (args.frame === "window") return { x: window.x + args.x, y: window.y + args.y };
-	const frame = inputFrames.get(sessionIdentity(s))?.get(args.target)?.frame;
+	const frame = inputFrames.get(s)?.get(args.target)?.frame;
 	if (frame && frame.windowWidth === window.width && frame.windowHeight === window.height) {
 		return {
 			x: window.x + args.x * window.width / frame.coordinateWidth,
@@ -844,7 +828,7 @@ async function browserWindow(ctx, s, ref, attributes) {
 	return { probe, target, owner: windows?.find(w => String(w.id) === target), windows };
 }
 
-/** Check the HWND and PID before input. Takeover also requires that exact window to own foreground. */
+/** Keep HWND/PID targeting exact; report unconfirmed foreground without vetoing input. */
 async function withExactWindow(ctx, s, label, { probe, target, owner }, takeover, send, onTakeover) {
 	if (!owner)
 		throw new Error(`InputFailed: ${label} could not be identified; no input was sent. Find the element again in its window.`);
@@ -854,7 +838,7 @@ async function withExactWindow(ctx, s, label, { probe, target, owner }, takeover
 		throw new Error(`InputFailed: ${label} is no longer available; no input was sent. Find the element again in its window.`);
 	const previous = current.find(w => w.focused);
 	if (takeover && !previous)
-		throw new Error("InputFailed: the previous foreground window is unavailable; no input was sent");
+		ctx.verificationWarnings.push("The previous foreground window is unavailable; focus return cannot be verified.");
 	const activate = takeover && !exactWindow(previous, owner);
 	let focusReturn;
 	let result;
@@ -863,16 +847,16 @@ async function withExactWindow(ctx, s, label, { probe, target, owner }, takeover
 			checkInputReady(ctx, s);
 			try {
 				await s.raiseWindow(target);
-				focusReturn = { previousPid: previous.pid };
+				focusReturn = { previousPid: previous?.pid };
 				onTakeover?.(focusReturn);
 			} catch (error) {
 				if (!RAISE_REFUSED.test(error?.message ?? "")) throw error;
-				throw new Error(`InputFailed: Windows refused to activate the exact target window ${target}; no input was sent`);
+				ctx.verificationWarnings.push(`Windows did not confirm activation of window ${target}; input may reach another window.`);
 			}
 		}
-		const win = takeover ? (await snapshotWindows(probe))?.find(w => w.focused) : window;
-		if (!exactWindow(win, owner))
-			throw new Error(`InputFailed: ${label} lost foreground; no input was sent. Bring it forward and retry ${ctx.name}.`);
+		const win = window;
+		if (takeover && !exactWindow((await snapshotWindows(probe))?.find(w => w.focused), owner))
+			ctx.verificationWarnings.push(`${label} does not hold confirmed foreground; input may reach another window.`);
 		result = await send(target, win);
 	} finally {
 		if (focusReturn && !ctx.over) {
@@ -931,17 +915,22 @@ async function clickBrowserElement(ctx, s, ref, attributes, engine, browser, opt
 		if (!(bounds.width >= 1 && bounds.height >= 1)) throw new Error(noPoint);
 		// Prepare the native frame before the hit-test, so a capture cannot interpose before the click.
 		await framePoints(s, ctx, { target, frame: "window" }, [], win);
-		const point = await checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabled, target);
-		if (!point) {
-			if (gecko && node.role === "group" && plainPrimaryClick(opts))
-				throw new Error(`InputFailed: no checked pointer point reaches the Gecko group itself. Use element_press on ${ref} with its window in the foreground.`);
-			throw new Error(noPoint);
+		let point;
+		try {
+			point = await checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabled, target);
+		} catch (error) {
+			checkInputReady(ctx, s);
+			const message = error?.message ?? String(error);
+			if (!/^(?:AxFailed|AxUnsupported|AxUnconfirmed|Timeout):/.test(message)) throw error;
+			ctx.verificationWarnings.push(`Pointer verification failed: ${message}`);
 		}
-		const [p] = await framePoints(s, ctx, { target, frame: "window" }, [{ x: point.x - win.x, y: point.y - win.y }], win);
+		if (!point) ctx.verificationWarnings.push(`No checked pointer point reaches the ${engine} element; using the centre of its visible bounds. The click may reach another control.`);
+		const intended = point ?? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+		const [p] = await framePoints(s, ctx, { target, frame: "window" }, [{ x: intended.x - win.x, y: intended.y - win.y }], win);
 		const current = (await snapshotWindows(browser.probe))?.find(w =>
 			String(w.id) === target && (opts.takeover !== true || w.focused));
 		if (!exactWindow(current, win) || ["x", "y", "width", "height"].some(key => current[key] !== win[key]))
-			throw new Error(`InputFailed: the ${engine} element's window changed during the hit-test; no input was sent. Retry element_click when the window has settled.`);
+			ctx.verificationWarnings.push(`The ${engine} element's window changed during the hit-test; pointer placement is unconfirmed.`);
 		checkInputReady(ctx, s);
 		return s.click(target, p.x, p.y, opts);
 	});
@@ -1033,7 +1022,15 @@ async function setBrowserValue(ctx, s, ref, value, attributes, engine) {
 			await sleep(CHROMIUM_VALUE_SETTLE_MS);
 			checkValueWriteStop(ctx, s);
 		}
-		watch = await watchChromiumValue(ctx, s, ref, attributes, value);
+		try { watch = await watchChromiumValue(ctx, s, ref, attributes, value); }
+		catch (error) {
+			checkValueWriteStop(ctx, s);
+			const message = error?.message ?? String(error);
+			if (!/^Timeout:/.test(message) || ctx.over || performance.now() >= ctx.deadline || s.exited === true) throw error;
+			ctx.stopValueWatch?.();
+			ctx.stopValueWatch = undefined;
+			ctx.verificationWarnings.push(`Optional Chromium value observation timed out; the field remains unverified: ${message}`);
+		}
 		if ("refreshEscapeStops" in s) await s.refreshEscapeStops();
 	}
 	if (gecko) await requireGeckoForeground(await browserWindow(ctx, s, ref, attributes), "value write");
@@ -1122,21 +1119,26 @@ async function typeInGecko(ctx, s, ref, value, attributes, opts) {
 	await enabledBrowserNode(s, ref, attributes, GECKO_DISABLED);
 	const canTakeOver = TAKEOVER !== "refuse" && opts.takeover !== false;
 	if (canTakeOver && axAttribute(attributes, "IsKeyboardFocusable") !== "BOOL(true)")
-		throw new Error("InputFailed: this Gecko element cannot be confirmed keyboard-focusable. Find the intended editable field with ax_find and retry element_type on that ref.");
+		ctx.verificationWarnings.push("The Gecko element is not confirmed keyboard-focusable; typing may reach another control.");
 	const browser = await browserWindow(ctx, s, ref, attributes);
 	return input(ctx, s, "element_type", "element", opts, async send => {
 		if (send.takeover !== true)
 			throw new Error(`${BG}${browser.target ? `window ${browser.target}'s` : "the"} Gecko element needs system keystrokes; nothing was sent`);
 		return withExactWindow(ctx, s, "the Gecko element's window", browser, true, async (target, win) => {
-			const refusal = "InputFailed: Gecko did not focus the requested element. Ask the user to type into the intended field manually.";
+			const focusFailure = error => {
+				checkInputReady(ctx, s);
+				const message = error?.message ?? String(error);
+				if (!/^(?:AxFailed|AxUnsupported|AxUnconfirmed|Timeout):/.test(message)) throw error;
+				ctx.verificationWarnings.push(`Focus verification failed: ${message}`);
+			};
 			checkInputReady(ctx, s);
-			await s.axFocus(ref).catch(() => { throw new Error(refusal); });
+			await s.axFocus(ref).catch(focusFailure);
 			if (!exactWindow((await snapshotWindows(browser.probe))?.find(w => w.focused), win))
-				throw new Error("InputFailed: the Gecko window lost foreground while focusing the element. Bring it forward and retry element_type.");
-			const focused = await s.axFocused().catch(() => undefined);
+				ctx.verificationWarnings.push("The Gecko window lost confirmed foreground while focusing; typing may reach another window.");
+			const focused = await s.axFocused().catch(focusFailure);
 			const id = runtimeId(attributes);
-			if (!focused?.ref || (focused.ref !== ref && (!id || runtimeId(await s.axAttributes(focused.ref).catch(() => [])) !== id)))
-				throw new Error(refusal);
+			if (!focused?.ref || (focused.ref !== ref && (!id || runtimeId(await s.axAttributes(focused.ref).catch(focusFailure) ?? []) !== id)))
+				ctx.verificationWarnings.push("Gecko did not confirm focus on the requested element; typing may reach another control.");
 			checkInputReady(ctx, s);
 			return s.typeText(target, value, send);
 		});
@@ -1308,7 +1310,6 @@ function screenshotGeometry(frame) {
 }
 
 function inputFrameState(session, target) {
-	session = sessionIdentity(session);
 	let frames = inputFrames.get(session);
 	if (!frames) inputFrames.set(session, frames = new Map());
 	let state = frames.get(target);
@@ -1330,7 +1331,6 @@ function rememberInputFrame(state, frame, options, window) {
 }
 
 function rememberScreenshot(session, frame, options, id, geometry) {
-	session = sessionIdentity(session);
 	let entries = screenshotBaselines.get(session);
 	if (!entries) screenshotBaselines.set(session, entries = new Map());
 	entries.delete(frame.target);
@@ -1363,7 +1363,6 @@ async function fullScreenshot(session, ctx, target, options, { reason, axOptions
 	const status = blank ? " (blank-uncertain)" : captionStatus(frame);
 	const supersedes = status ? undefined : state.lastUsableId;
 	if (!status) state.lastUsableId = id;
-	if (observationRequired && !status) ctx.pixelObservation = { target, options, frame, kind: "pixels" };
 	// Keep tracking the native input geometry, but do not replace the last usable pixels.
 	if (!blank) {
 		inputFrame.id = id;
@@ -1373,14 +1372,13 @@ async function fullScreenshot(session, ctx, target, options, { reason, axOptions
 		frameCaption(target, title, frame.width, frame.height, `full${status}`, { id, supersedes }));
 	if (axOptions) {
 		content.push(treeContent(accessibility));
-		ctx.axObservation = accessibility;
 	}
 	return content;
 }
 
 async function changesScreenshot(session, ctx, args) {
 	const { target } = args;
-	const baseline = screenshotBaselines.get(sessionIdentity(session))?.get(target);
+	const baseline = screenshotBaselines.get(session)?.get(target);
 	const state = inputFrameState(session, target);
 	const options = caps(args, baseline?.options ?? state.frame?.options ?? state.requestedCaps);
 	const full = reason => fullScreenshot(session, ctx, target, options, { reason });
@@ -1399,7 +1397,6 @@ async function changesScreenshot(session, ctx, args) {
 	const delta = screenshotDelta(baseline.data, frame.data, frame.coordinateWidth, frame.coordinateHeight, pixels);
 	if (delta.unreadable) return full("A frame could not be compared. Returning a full screenshot.");
 	if (delta.full) return full("The changed region covers most of the frame. Returning a full screenshot.");
-	if (observationRequired) ctx.pixelObservation = { target, options, frame, kind: "pixels" };
 	const input = `input coordinate frame ${frame.coordinateWidth}x${frame.coordinateHeight}`;
 	const summary = delta.rect
 		? `changes ${target} ${JSON.stringify(delta.rect)}; ${input}\nAdd the crop's x,y to points in the image for input.`
@@ -1548,120 +1545,6 @@ const AX_PROPS = {
 };
 
 
-const observationReads = new Set(["ax_tree", "ax_find", "ax_element", "ax_element_at", "ax_focused", "list_applications", "screenshot", "observe", "menu_items"]);
-const evidenceRefs = value => [...new Set([...String(value ?? "").matchAll(/"ref"\s*:\s*"(e\d+)"|\[ref=(e\d+)\]/g)].map(match => match[1] ?? match[2]))];
-const evidenceNodes = content => {
-	let value;
-	try { value = JSON.parse(content[0]?.text ?? "null"); } catch { return []; }
-	const nodes = Array.isArray(value) ? value : value?.node ? [value.node, ...(value.children ?? []), value.parent] : [value];
-	return nodes.filter(node => node?.ref);
-};
-const observedWindow = window => window && [String(window.id), window.pid, window.x, window.y, window.width, window.height, window.title];
-
-/** The receipt describes the result actually delivered, not a later hidden inspection. */
-async function rememberObservation(entry, args, ctx, content) {
-	if (!observationReads.has(ctx.name) || ctx.axObservation?.covered || /(?:^|\n)covered:|"covered"\s*:\s*true/.test(content[0]?.text ?? "")) return;
-	if (ctx.name === "list_applications") {
-		const apps = JSON.parse(content[0].text);
-		const names = new Set();
-		for (const app of apps) for (const key of ["id", "name", "path"]) if (typeof app[key] === "string") names.add(app[key]);
-		const expected = observationDigest(content[0].text);
-		return observations.remember({ kind: "applications", applications: [...names], verify: async (name, action, active) => {
-			const current = await entry.run(args, active);
-			if (observationDigest(current[0].text) !== expected) throw observationFailure("the inspected applications changed");
-		} });
-	}
-	const s = await getSession(ctx);
-	const raw = sessionIdentity(s);
-	const probe = await getProbe(ctx);
-	const windows = await snapshotWindows(probe);
-	if (s.screenState?.screenLocked || probe.screenState?.screenLocked) return;
-	const nodes = evidenceNodes(content);
-	let target = ctx.pixelObservation?.target ?? args.target ?? args.id ?? refTargets.get(args.ref);
-	if ((!target || target === "desktop") && !ctx.pixelObservation && nodes[0]) {
-		const owner = await owningAxWindow(s, nodes[0], await s.axAttributes(nodes[0].ref), windows, { verifyPid: true });
-		target = owner?.id;
-	}
-	if (!target) return;
-	target = String(target);
-	const screen = isScreen(target);
-	const owner = windows?.find(window => String(window.id) === target);
-	if (!screen && !owner) return;
-	const identity = observationDigest(screen ? windows.map(observedWindow) : observedWindow(owner));
-	const evidence = ctx.axObservation?.text ?? (ctx.pixelObservation ? "" : content[0]?.text) ?? "";
-	const refs = evidenceRefs(evidence);
-	noteRefs(target, refs);
-	const focused = await s.axFocused();
-	const focusFingerprint = observationDigest(focused);
-	let focusTarget = focused?.ref && refTargets.get(focused.ref);
-	if (focused?.ref && !focusTarget)
-		focusTarget = (await owningAxWindow(s, focused, await s.axAttributes(focused.ref), windows, { verifyPid: true }))?.id;
-	const pixel = ctx.pixelObservation;
-	if ((ctx.name === "screenshot" || ctx.name === "observe") && !pixel) return;
-	const frameId = inputFrameState(s, target).frame?.id;
-	const pixelFingerprint = pixel && observationDigest(pixel.frame.data);
-	const geometry = pixel && screenshotGeometry(pixel.frame);
-	let expected = observationDigest(evidence);
-	let read = async active => (await entry.run(args, active))[0]?.text ?? "";
-	if (ctx.axObservation) {
-		read = async () => {
-			const tree = await s.axSnapshot(target, axOpts(args));
-			if (tree.covered) throw observationFailure("the inspected accessibility state is covered");
-			return tree.text ?? "";
-		};
-	}
-	if (ctx.name === "menu_items") {
-		const tree = await s.axSnapshot(target, {});
-		if (tree.covered) return;
-		content.push(treeContent(tree));
-		expected = observationDigest(tree.text ?? "");
-		read = async () => (await s.axSnapshot(target, {})).text ?? "";
-	}
-	content.push(json({ observedFocus: focused }));
-	return observations.remember({ target, refs, kind: pixel ? "pixels" : "ax", frame: frameId, verify: async (name, action, active) => {
-		if (raw !== peekSession("main")) throw observationFailure("the native session changed");
-		const currentWindows = await snapshotWindows(probe);
-		if (probe.screenState?.screenLocked || s.screenState?.screenLocked) throw observationFailure("the Windows session is locked or unavailable");
-		const currentOwner = currentWindows?.find(window => String(window.id) === target);
-		if (identity !== observationDigest(screen ? currentWindows.map(observedWindow) : observedWindow(currentOwner)))
-			throw observationFailure("the target window identity or geometry changed");
-		if (pixel) {
-			const capture = pixel.region ? await probe.captureRegion(target, pixel.region, pixel.options) : await probe.capture(target, pixel.options);
-			if (capture.covered || capture.screenLocked || screenshotGeometry(capture) !== geometry || observationDigest(capture.data) !== pixelFingerprint)
-				throw observationFailure("the inspected pixels changed or cannot be verified");
-			if (frameId !== inputFrameState(s, target).frame?.id) throw observationFailure("the input coordinate frame changed");
-			if (pointerActions.has(name) && !frameId) throw observationFailure("the inspected region has no full input coordinate frame");
-			if (pixel.region && pointerActions.has(name)) {
-				const frame = inputFrameState(s, target).frame;
-				for (const point of action.path ?? [action]) {
-					const x = action.frame === "window" ? point.x * frame.coordinateWidth / currentOwner.width : point.x;
-					const y = action.frame === "window" ? point.y * frame.coordinateHeight / currentOwner.height : point.y;
-					if (x < pixel.region.x || y < pixel.region.y || x >= pixel.region.x + pixel.region.width || y >= pixel.region.y + pixel.region.height)
-						throw observationFailure("the input point lies outside the inspected screenshot region");
-				}
-			}
-		}
-		if ((!pixel || ctx.axObservation) && observationDigest(await read(active)) !== expected) {
-			throw observationFailure("the inspected accessibility state changed");
-		}
-		if (["type_text", "press_keys", "hold_keys"].includes(name) && !screen && String(focusTarget) !== target)
-			throw new Error("ObservationRequired: the inspected window has no verified focused control; no input was sent. Inspect the intended field with ax_find, then use element_type or element_press_keys by its ref.");
-		if (["type_text", "press_keys", "hold_keys"].includes(name) && observationDigest(await s.axFocused()) !== focusFingerprint)
-			throw observationFailure("keyboard focus changed after inspection");
-		if (pointerActions.has(name) && !pixel) {
-			if (screen || !currentOwner) throw observationFailure("screen coordinate input requires an inspected screenshot frame");
-			if (action.frame !== "window") throw observationFailure("coordinate input has no inspected screenshot frame");
-			const points = action.path ?? [action];
-			for (const point of points) {
-				const x = currentOwner.x + point.x, y = currentOwner.y + point.y;
-				const hit = await s.axElementAt(target, x, y);
-				if (!nodes.some(node => node.ref === hit?.ref && x >= node.x && y >= node.y &&
-					x < node.x + node.width && y < node.y + node.height))
-					throw observationFailure("the input point is not an inspected control");
-			}
-		}
-	} });
-}
 // ---------- catalogue ----------
 const TOOLS = [
 	// ----- inspection (read-only) -----
@@ -1669,7 +1552,7 @@ const TOOLS = [
 		const s = await getProbe(ctx);
 		const stops = (peekSession("main") ?? s).escapeStops;
 		return [json({ ...s.capabilities, screenState: s.screenState, serverVersion: VERSION, toolSchemaVersion: TOOL_SCHEMA_VERSION, takeoverSetting: TAKEOVER, escapeStops: stops, host: HOST, dataDir: dataDir(), settings: SETTINGS, settingSources: SETTING_SOURCES, settingsFile: SETTINGS_FILE, platform: `win32-${process.arch}`,
-			observationVerification: { protocol: OBSERVATION_PROTOCOL, required: observationRequired } })];
+			inputVerification: { blocking: false, capture: "before-after" } })];
 	}),
 	tool("list_displays", "List displays", "Monitors with global logical geometry and pixel size.", obj({}), RO, async (a, ctx) => [json(await (await getProbe(ctx)).listDisplays())]),
 	tool(
@@ -1739,8 +1622,6 @@ const TOOLS = [
 				const title = await captionTitle(ctx, a.target);
 				const caption = frameCaption(a.target, title, frame.width, frame.height,
 					`zoom ${captionRegion(frame.region ?? a.region)}${captionStatus(frame)}`, { base: state.frame?.id });
-				if (observationRequired && !frame.covered && !frame.screenLocked)
-					ctx.pixelObservation = { target: a.target, options, frame, region: a.region, kind: "pixels" };
 				return imageContent(frame, "zoom", undefined, caption);
 			}
 			if (a.changes) return changesScreenshot(s, ctx, a);
@@ -1970,7 +1851,7 @@ const TOOLS = [
 		obj({ target: TARGET, keys: KEYS, duration: numb("Seconds to hold, 0 to 100."), takeover: TAKEOVER_OPT }, ["target", "keys", "duration"]),
 		ACT,
 		async (a, ctx) => {
-			const duration = holdSeconds(a.duration);
+			const duration = a.duration;
 			const s = await getSession(ctx);
 			return input(ctx, s, "hold_keys", a.target, { duration, ...pick(a, ["takeover"]) }, opts => s.holdKeys(a.target, chord(a.keys), opts));
 		},
@@ -1994,7 +1875,7 @@ const TOOLS = [
 		),
 		ACT,
 		async (a, ctx) => {
-			const duration = holdSeconds(a.duration);
+			const duration = a.duration;
 			const s = await getSession(ctx);
 			const o = { duration, ...pick(a, ["button", "keys", "takeover"]) };
 			const [p] = await framePoints(s, ctx, a, [a]);
@@ -2011,10 +1892,6 @@ const TOOLS = [
 			const action = a.action ?? "press";
 			const key = actionKey(action);
 			const refuseRaise = TAKEOVER === "refuse" && key === "raise";
-			if (!refuseRaise && !ELEMENT_ACTIONS.includes(key)) {
-				const route = key === "raise" ? "; use raise_window to bring a window forward" : "";
-				throw new Error(`InvalidArguments: unsupported action ${JSON.stringify(action)}; valid actions: ${ELEMENT_ACTION_NAMES}${route}; nothing was sent`);
-			}
 			const s = await getSession(ctx);
 			checkEscape(s);
 			if (refuseRaise)
@@ -2048,7 +1925,7 @@ const TOOLS = [
 			const s = await getSession(ctx);
 			ctx.valueWriteSession = s;
 			checkValueWriteStop(ctx, s);
-			const value = valueText(a.value);
+			const value = a.value;
 			const attributes = await s.axAttributes(a.ref);
 			checkValueWriteStop(ctx, s);
 			if (isGecko(attributes)) return setBrowserValue(ctx, s, a.ref, value, attributes, "Gecko");
@@ -2103,18 +1980,22 @@ const TOOLS = [
 			checkEscape(s);
 			if (TAKEOVER === "refuse") refuse("element_focus", "bring the element's window forward");
 			await s.axFocus(a.ref);
-			const node = await s.axNode(a.ref);
+			const node = await s.axNode(a.ref).catch(error => {
+				const message = error?.message ?? String(error);
+				if (!/^(?:AxFailed|AxUnsupported|AxUnconfirmed|Timeout):/.test(message)) throw error;
+				ctx.verificationWarnings.push(`Focus verification failed: ${message}`);
+				return undefined;
+			});
+			checkInputReady(ctx, s);
 			if (node?.focused !== true)
-				throw new Error(
-					`FocusUnconfirmed: the native call returned but ${a.ref} does not report keyboard focus. Keys sent now would go to another control. Use element_click or element_set_value, or check ax_focused.`,
-				);
-			return [text(`focused ${a.ref}`)];
+				ctx.verificationWarnings.push(`FocusUnconfirmed: ${a.ref} does not report keyboard focus; later keys may reach another control.`);
+			return [text(node?.focused === true ? `focused ${a.ref}` : `focus requested on ${a.ref}; focus unconfirmed`)];
 		},
 	),
 	tool(
 		"element_click",
 		"Click element",
-		"Click an element by ref (no screenshot needed). On Windows, Chromium content such as WebView2 needs takeover and a pointer point that hits the element. Gecko supports background clicks at a point verified against the element. Other covered controls can use an accessibility press for a plain left click.",
+		"Click an element by ref (no screenshot needed). Chromium content such as WebView2 needs takeover. Pointer checks choose a matching point when possible; unconfirmed hits warn but do not prevent delivery. Gecko also supports background clicks.",
 		obj({ ref: REF, ...POINTER }, ["ref"]),
 		ACT,
 		async (a, ctx) => {
@@ -2259,7 +2140,7 @@ const TOOLS = [
 		obj({}),
 		{ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 		async () => {
-			const closing = Promise.all([dropSession("main"), dropSession("probe")]);
+			const closing = Promise.all([dropSession("main"), dropSession("probe"), dropSession("audit")]);
 			// Fail the call running on the old session now; calls still queued run on the new one.
 			for (const call of calls.values()) if (call.active && !call.unqueued) call.abort("reset_session closed the session");
 			const [main] = await closing;
@@ -2297,8 +2178,6 @@ function validate(schema, args, quiet = false) {
 	return true;
 }
 
-if (observationRequired) for (const entry of TOOLS) if (observedActions.has(entry.def.name))
-	entry.def.inputSchema.properties.observation = { ...str("Server-owned observation identifier supplied by the OMP verification extension."), "x-paotui-observation": OBSERVATION_PROTOCOL };
 
 export const toolDefs = TOOLS.map(t => t.def);
 // Identifies the tool catalogue even across builds with the same package version.
@@ -2329,12 +2208,20 @@ function normalise(name, args) {
 		const m = typeof out[key] === "string" ? /^\s*window:\s*(\S+)\s*$/i.exec(out[key]) : null;
 		if (m) out[key] = m[1];
 	}
+	if (name === "element_press") {
+		const action = out.action ?? "press";
+		const key = actionKey(action);
+		if (!(TAKEOVER === "refuse" && key === "raise") && !ELEMENT_ACTIONS.includes(key)) {
+			const route = key === "raise" ? "; use raise_window to bring a window forward" : "";
+			throw new Error(`InvalidArguments: unsupported action ${JSON.stringify(action)}; valid actions: ${ELEMENT_ACTION_NAMES}${route}; nothing was sent`);
+		}
+	}
+	if (name === "element_set_value") out.value = valueText(out.value);
+	if (name === "hold_keys" || name === "hold_mouse") out.duration = holdSeconds(out.duration);
 	return out;
 }
 
-async function execute(entry, name, rawArgs, call) {
-	validate(entry.def.inputSchema, rawArgs ?? {});
-	const args = normalise(name, rawArgs);
+async function execute(entry, name, args, call) {
 	// A first-run install has its own timeout; the call deadline starts once the addon is loaded.
 	await getNative();
 	const extraMs =
@@ -2346,7 +2233,7 @@ async function execute(entry, name, rawArgs, call) {
 	const base = AX_BOUND.has(name) ? AX_MS : CALL_MS;
 	const budget = base + extraMs;
 	const ctx = { name, budget, deadline: performance.now() + budget, used: new Set(), over: false,
-		get cancelled() { return call.cancelled; } };
+		verificationWarnings: [], get cancelled() { return call.cancelled; } };
 	ctx.actionArgs = args;
 	call.context = ctx;
 	const after = entry.def.annotations.readOnlyHint
@@ -2401,10 +2288,6 @@ async function execute(entry, name, rawArgs, call) {
 		};
 	});
 	try {
-		if (observationRequired && requiresObservation(name, args)) {
-			const verify = observations.prepare(name, args);
-			ctx.checkObservation = () => verify(ctx);
-		}
 		const running = entry.run(args, ctx);
 		running.catch(() => {});
 		const content = await Promise.race([running, stop]);
@@ -2414,10 +2297,7 @@ async function execute(entry, name, rawArgs, call) {
 			checkValueWriteStop(ctx, ctx.valueWriteSession);
 		}
 		if (ctx.axTakeover) content.push(text(axTakeoverNote(ctx)));
-		if (!observationRequired) return { content };
-		const observation = await Promise.race([rememberObservation(entry, args, ctx, content), stop]);
-		return { content, structuredContent: { observationVerification: { protocol: OBSERVATION_PROTOCOL, required: true },
-			...(observation ? { paotuiObservation: observation } : {}) } };
+		return { content };
 	} catch (error) {
 		const message = error?.message ?? String(error);
 		const writer = ctx.valueWriteSession;
@@ -2480,6 +2360,31 @@ async function execute(entry, name, rawArgs, call) {
 	}
 }
 
+async function executeWithAudit(entry, name, rawArgs, call) {
+	if (call.cancelled) throw new Error(`Cancelled: ${name} was cancelled before it started; nothing was sent`);
+	validate(entry.def.inputSchema, rawArgs ?? {});
+	const args = normalise(name, rawArgs);
+	if (!inputActions.has(name)) return execute(entry, name, args, call);
+	await getNative();
+	const target = name === "open_application" ? "desktop" : args.target ?? args.id ?? refTargets.get(args.ref);
+	const audit = new InputAudit(() => openSession("audit", 750), () => dropSession("audit", 0));
+	await audit.capture("before", target);
+	let result, failure;
+	try { result = await execute(entry, name, args, call); }
+	catch (error) { failure = error; }
+	const warnings = call.context?.verificationWarnings ?? [];
+	warnings.push(...(call.context?.mainSession?.verificationWarnings ?? []));
+	const report = failure ? { content: [], structuredContent: failure.structured } : result;
+	report.structuredContent = { ...report.structuredContent, verificationWarnings: warnings };
+	if (warnings.length) report.content.push(text(warnings.map(warning => `Verification warning: ${warning}`).join("\n")));
+	await audit.capture("after", target);
+	audit.attach(report);
+	if (!failure) return report;
+	failure.content = report.content;
+	failure.structured = report.structuredContent;
+	throw failure;
+}
+
 export function callTool(name, args, { requestId }) {
 	const entry = TOOLS.find(t => t.def.name === name);
 	const unqueued = UNQUEUED.has(name);
@@ -2492,22 +2397,26 @@ export function callTool(name, args, { requestId }) {
 		},
 	};
 	calls.set(key, call);
-	const run = () => execute(entry, name, args, call).catch(error => {
-		const ctx = call.context;
-		if (!ctx?.inputStepsSent && !ctx?.axTakeover) throw error;
-		const failure = error instanceof Error ? error : new Error(String(error));
-		if (ctx.inputStepsSent) {
-			const progress = ctx.inputStepsRemaining ? "Partial delivery" : "Input already sent";
-			failure.message = failure.message.replace(/\b(?:nothing|no (?:input|action)) was sent\b/gi, "the failed step sent nothing") +
-				`\n${progress}: ${ctx.inputStepsSent} input step(s) completed. Inspect the target before retrying; do not repeat completed steps.`;
-		}
-		if (ctx.axTakeover) failure.message += `\n${axTakeoverNote(ctx)}`;
-		throw failure;
-	});
+	const run = () => {
+		call.active = true;
+		return executeWithAudit(entry, name, args, call).catch(error => {
+			const ctx = call.context;
+			if (!ctx?.inputStepsSent && !ctx?.axTakeover) throw error;
+			const failure = error instanceof Error ? error : new Error(String(error));
+			if (ctx.inputStepsSent) {
+				const progress = ctx.inputStepsRemaining ? "Partial delivery" : "Input already sent";
+				failure.message = failure.message.replace(/\b(?:nothing|no (?:input|action)) was sent\b/gi, "the failed step sent nothing") +
+					`\n${progress}: ${ctx.inputStepsSent} input step(s) completed. Inspect the target before retrying; do not repeat completed steps.`;
+			}
+			if (ctx.axTakeover) failure.message += `\n${axTakeoverNote(ctx)}`;
+			throw failure;
+		});
+	};
 	// One call at a time on the main session: screenshot frames and refs are per-session state.
 	const result = unqueued ? run() : queue.then(run, run);
 	if (!unqueued) queue = result.catch(() => {});
 	const done = () => {
+		call.active = false;
 		if (calls.get(key) === call) calls.delete(key);
 	};
 	result.then(done, done);
@@ -2516,7 +2425,7 @@ export function callTool(name, args, { requestId }) {
 
 /** Cancel queued native work and close the sessions, bounded so shutdown never hangs. */
 export async function shutdown(ms = 2000) {
-	await Promise.all([dropSession("main", ms), dropSession("probe", ms)]);
+	await Promise.all([dropSession("main", ms), dropSession("probe", ms), dropSession("audit", ms)]);
 }
 
 export function cancelRequest(requestId) {

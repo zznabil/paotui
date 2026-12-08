@@ -1,102 +1,66 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Observations, guardSession, sessionIdentity } from "../server/verification.mjs";
-import extension from "../server/omp-extension.mjs";
+import { InputAudit } from "../server/input-audit.mjs";
 
-test("server observations bind final arguments and consume every attempted receipt", async () => {
-	const observations = new Observations();
-	let sent = 0;
-	const record = () => observations.remember({ target: "12", refs: ["e1"], kind: "ax", verify: async () => { sent++; } });
-	let receipt = record();
-	assert.throws(() => observations.prepare("element_type", { ref: "e2", observation: receipt.id }), /not inspected/);
-	assert.throws(() => observations.prepare("element_type", { ref: "e1", observation: receipt.id }), /no observation/);
-	receipt = record();
-	assert.throws(() => observations.prepare("type_text", { target: "13", observation: receipt.id }), /differs/);
-	receipt = record();
-	await observations.prepare("type_text", { target: "window:12", observation: receipt.id })({});
-	assert.equal(sent, 1);
-	assert.throws(() => observations.prepare("type_text", { target: "12", observation: receipt.id }), /no observation/);
+const frame = { data: Buffer.from("fixture") };
+const result = audit => audit.attach({ content: [{ type: "text", text: "delivered" }] });
+
+test("before and after images preserve the action result and capture the requested window", async () => {
+	const targets = [];
+	const audit = new InputAudit(async () => ({ capture: async target => { targets.push(target); return frame; } }), () => {});
+	await audit.capture("before", "12");
+	await audit.capture("after", "12");
+	const reply = result(audit);
+	assert.deepEqual(targets, ["12", "12"]);
+	assert.equal(reply.content[0].text, "delivered");
+	assert.equal(reply.content.filter(part => part.type === "image").length, 2);
+	assert.deepEqual(reply.structuredContent.inputVerification.captures, [
+		{ phase: "before", target: "12", captured: true },
+		{ phase: "after", target: "12", captured: true },
+	]);
 });
 
-test("native replacement, verifier errors and delayed validation never authorise input", async t => {
-	const observations = new Observations();
-	let verified = 0;
-	let receipt = observations.remember({ target: "12", kind: "ax", verify: async () => { verified++; } });
-	let validate = observations.prepare("click", { target: "12", observation: receipt.id });
-	observations.clear();
-	await assert.rejects(validate({}), /native session changed/);
-	assert.equal(verified, 0);
-	let now = 0;
-	t.mock.method(performance, "now", () => now);
-	receipt = observations.remember({ target: "12", kind: "ax", verify: async () => { verified++; } });
-	validate = observations.prepare("click", { target: "12", observation: receipt.id });
-	now = 30001;
-	await assert.rejects(validate({}), /expired/);
-	assert.equal(verified, 0);
-	receipt = observations.remember({ target: "12", kind: "ax", verify: async () => { throw new Error("unavailable verifier"); } });
-	await assert.rejects(observations.prepare("click", { target: "12", observation: receipt.id })({}), /unavailable verifier/);
+test("a covered window falls back to the display and reports the missing window evidence", async () => {
+	const targets = [];
+	const audit = new InputAudit(async () => ({ capture: async target => {
+		targets.push(target);
+		return target === "12" ? { ...frame, covered: true } : frame;
+	} }), () => {});
+	await audit.capture("before", "12");
+	assert.deepEqual(targets, ["12", "desktop"]);
+	assert.deepEqual(audit.captures, [{ phase: "before", target: "desktop", captured: true }]);
+	assert.match(audit.warnings.join("\n"), /covered/);
 });
 
-test("the native delivery guard runs after waiting and refuses before its delegate", async () => {
-	let changed = false, sent = 0;
-	const native = { async typeText() { sent++; }, axFind() { return "inspection"; } };
-	const guarded = guardSession(native, async () => { if (changed) throw new Error("changed target"); });
-	assert.equal(sessionIdentity(guarded), native);
-	assert.equal(guarded.axFind(), "inspection");
-	changed = true;
-	await assert.rejects(guarded.typeText(), /changed target/);
-	assert.equal(sent, 0);
-	changed = false;
-	await guarded.typeText();
-	assert.equal(sent, 1);
-});
-
-function host() {
-	const handlers = new Map();
-	const tools = [
-		{ name: "desktop_read", mcpServerName: "paotui", mcpToolName: "ax_find", mcpReadOnlyHint: true },
-		{ name: "desktop_write", mcpServerName: "paotui", mcpToolName: "element_type", parameters: { properties: { observation: { "x-paotui-observation": 1 } } } },
-	];
-	extension({ on: (name, handler) => handlers.set(name, handler), getAllTools: () => tools });
-	const context = (agent = "one", session = "session") => ({ agent: { id: agent }, sessionManager: { getSessionId: () => session } });
-	const call = (input, ctx = context()) => handlers.get("tool_call")({ toolName: "desktop_write", input }, ctx);
-	const read = (ctx = context(), isError = false) => handlers.get("tool_result")({ toolName: "desktop_read", isError,
-		details: { structuredContent: { observationVerification: { required: true }, paotuiObservation: { protocol: 1, id: "server-owned", target: "12", refs: ["e1"], kind: "ax" } } } }, ctx);
-	return { handlers, tools, context, call, read };
-}
-
-test("the extension ignores claims, binds successful native evidence, and rejects reuse", () => {
-	const h = host();
-	assert.equal(h.call({ ref: "e1", observation: "claimed", verified: true }).block, true);
-	h.read();
-	assert.deepEqual(h.call({ ref: "e1", observation: "claimed" }), { input: { ref: "e1", observation: "server-owned" } });
-	assert.equal(h.call({ ref: "e1" }).block, true);
-	h.read();
-	assert.equal(h.call({ ref: "e2" }).block, true);
-	assert.equal(h.call({ ref: "e1" }).block, true);
-});
-
-test("errors, lifecycle changes and different host identities cannot share evidence", () => {
-	const h = host();
-	h.read();
-	assert.equal(h.call({ ref: "e1" }, h.context("two")).block, true);
-	assert.equal(h.call({ ref: "e1" }, h.context("one", "other")).block, true);
-	h.read(undefined, true);
-	assert.equal(h.call({ ref: "e1" }).block, true);
-	for (const event of ["session_start", "session_switch", "session_shutdown", "session_before_compact"]) {
-		h.read(); h.handlers.get(event)();
-		assert.equal(h.call({ ref: "e1" }).block, true);
+test("capture and worker failures leave delivery successful with explicit missing evidence", async () => {
+	for (const open of [
+		async () => { throw new Error("worker unavailable"); },
+		async () => ({ capture: async () => { throw null; } }),
+	]) {
+		const audit = new InputAudit(open, () => {});
+		await audit.capture("after", "12");
+		const reply = result(audit);
+		assert.equal(reply.content[0].text, "delivered");
+		assert.deepEqual(audit.captures, [{ phase: "after", target: "12", captured: false }]);
+		assert.ok(audit.warnings.length);
 	}
-	h.read();
-	assert.equal(h.call({ ref: "e1" }, { sessionManager: { getSessionId: () => "session" } }).block, true);
 });
 
-test("unknown mutable tools and missing server contracts fail closed without treating shell text as actions", () => {
-	const h = host();
-	assert.equal(h.handlers.get("tool_call")({ toolName: "bash", input: { command: 'echo "element_type --ref e1"' } }, h.context()), undefined);
-	h.read();
-	delete h.tools[1].parameters;
-	assert.equal(h.call({ ref: "e1" }).block, true);
-	h.tools[1].mcpToolName = "future_mutation";
-	assert.equal(h.call({}).block, true);
+test("a stuck capture has one phase deadline and late completion cannot add evidence", async t => {
+	const setTimer = globalThis.setTimeout;
+	t.mock.method(globalThis, "setTimeout", (fn, ms) => setTimer(fn, ms === 750 ? 5 : ms));
+	let finish, discarded = 0;
+	const targets = [];
+	const audit = new InputAudit(async () => ({ capture: target => {
+		targets.push(target);
+		return new Promise(resolve => { finish = resolve; });
+	} }), () => { discarded++; });
+	await audit.capture("before", "12");
+	finish(frame);
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(discarded, 1);
+	assert.deepEqual(targets, ["12"]);
+	assert.deepEqual(audit.captures, [{ phase: "before", target: "12", captured: false }]);
+	assert.equal(audit.content.length, 0);
+	assert.match(audit.warnings.join("\n"), /exceeded 750 ms/);
 });
