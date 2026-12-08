@@ -9,6 +9,7 @@
 //          [--runs 5] [--stall-runs 2] [--only a,b] [--out <file>]
 //          [--stress-tab N] (adds N unscored Tab+text runs under UIA load)
 //          [--escape-gate] [--isolated-clipboard] [--desktop quiet|contention|diagnostic]
+//          [--owned-window-capture] (requires an explicit real addon)
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -17,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 import { pngDimensions } from "../server/blank.mjs";
+import { inputActions } from "../server/input-audit.mjs";
 import { estimateImageTokens } from "../server/image-cost.mjs";
 import { excelCommand, excelOwnership } from "./scorecard-excel.mjs";
 import { startProcessInventory } from "./scorecard-processes.mjs";
@@ -45,6 +47,8 @@ const desktopMode = opt("desktop", "diagnostic");
 if (!["quiet", "contention", "diagnostic"].includes(desktopMode)) throw new Error("Unknown desktop scenario");
 const ONLY = desktopMode === "contention" ? new Set(["press_keys_dialog"]) : opt("only") ? new Set(opt("only").split(",")) : null;
 const webview2WriteOnly = ONLY?.size === 1 && ONLY.has("webview2_set_value");
+const ownedWindowCapture = argv.includes("--owned-window-capture");
+class LiveInputStopped extends Error {}
 const ownedPids = new Set();
 const git = (...a) => {
 	try {
@@ -68,9 +72,13 @@ let measured;
 const loadedAddons = new Set();
 function startServer(root, track = false) {
 	// The observer can foreground its own fixture while the server under test reproduces #60 in refuse mode.
-	const env = webview2WriteOnly
-		? { ...process.env, PAOTUI_TAKEOVER: track ? "refuse" : "fallback" }
-		: process.env;
+	const env = { ...process.env };
+	if (webview2WriteOnly) env.PAOTUI_TAKEOVER = track ? "refuse" : "fallback";
+	if (ownedWindowCapture) {
+		const guard = new URL("./owned-window-capture.mjs", import.meta.url).href;
+		env.PAOTUI_FIXTURE_WINDOW_PREFIX = `paotui-${process.pid}-`;
+		env.NODE_OPTIONS = [env.NODE_OPTIONS, `--import=${guard}`].filter(Boolean).join(" ");
+	}
 	const child = spawn(process.execPath, [path.join(root, "server", "index.mjs")], { stdio: ["pipe", "pipe", track ? "pipe" : "ignore"], windowsHide: true, env });
 	if (child.pid) ownedPids.add(child.pid);
 	if (track) createInterface({ input: child.stderr, crlfDelay: Infinity }).on("line", line => {
@@ -122,7 +130,7 @@ function startServer(root, track = false) {
 	return {
 		pid: child.pid,
 		init: () => request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "scorecard", version: "1" } }),
-		/** Resolves {ms, isError, text, content, timedOut}; never throws. */
+		/** Resolves {ms, isError, text, content, timedOut}; stops an owned run on input failure. */
 		async call(name, args = {}, ms) {
 			if (track && measured) measured.calls++;
 			const t0 = Date.now();
@@ -131,6 +139,8 @@ function startServer(root, track = false) {
 			const r = msg.result ?? { isError: true, content: [{ type: "text", text: msg.error?.message ?? "no result" }] };
 			const content = r.content ?? [];
 			const text = msg.timedOut ? "client timeout" : content.filter(c => c.type === "text").map(c => c.text).join("\n");
+			if (ownedWindowCapture && (/UserStopped:/.test(text) || (r.isError && inputActions.has(name))))
+				throw new LiveInputStopped(`${name}: ${text}`);
 			let tokens = Math.ceil((JSON.stringify({ name, arguments: args }).length + text.length) / 4);
 			const images = content.filter(c => c.type === "image");
 			let pixels = 0;
@@ -668,9 +678,10 @@ const started = new Date().toISOString();
 const harnessHash = createHash("sha256");
 for (const file of ["scorecard.mjs", "scorecard-v2.mjs", "scorecard-checks.mjs", "scorecard-metrics.mjs", "scorecard-machine.mjs", "scorecard-form.ps1", "scorecard-clipboard.ps1", "scorecard-webview2.ps1", "ax-frame-ocr.mjs", "scorecard-excel.mjs", "scorecard-excel.ps1", "scorecard-processes.mjs", "scorecard-processes.ps1"])
 	harnessHash.update(readFileSync(path.join(here, "test", file), "utf8").replace(/\r\n/g, "\n")).update("\0");
+if (ownedWindowCapture) harnessHash.update(readFileSync(new URL("./owned-window-capture.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n")).update("\0");
 const harnessSha256 = harnessHash.digest("hex");
 const activity = {};
-const desktop = { mode: desktopMode, disruptions: [] };
+const desktop = { mode: desktopMode, disruptions: [], ...(ownedWindowCapture ? { ownedWindowCapture } : {}) };
 const census = async (args = []) => {
 	const value = await excelCommand("Inventory", args);
 	if (value.status !== "inventory" || !Array.isArray(value.processes)) throw new Error(value.reason ?? "Process inventory unavailable");
@@ -692,7 +703,7 @@ try {
 	machine = machineMetadata({ excel: EXCEL, displays: parse(await ob.call("list_displays", {})), serverRoot, harnessSha256 });
 	v2 = scorecardV2({ ob, call: (...args) => ut.call(...args), parse, windows, wait, sleep, dir, record, detail: addDetail,
 		isolatedClipboard: argv.includes("--isolated-clipboard") });
-	if (desktopMode !== "diagnostic") {
+	if (desktopMode !== "diagnostic" || ownedWindowCapture) {
 		desktop.inputAtStart = await excelCommand("Desktop", []);
 		if (desktop.inputAtStart.name !== "Default") throw new Error("The input desktop is locked or unavailable");
 	}
@@ -759,6 +770,7 @@ try {
 				else record(name, V2_BUDGETS[name] ?? 0, { call: { isError: true, timedOut: initialized.timedOut }, effect: false,
 					note: "server under test did not initialize: " + (initialized.error?.message ?? "no initialize result") });
 			} catch (error) {
+				if (error instanceof LiveInputStopped) throw error;
 				const runs = rec(name, V2_BUDGETS[name] ?? 0).runs;
 				const note = "observer or harness error: " + String(error?.message ?? error).slice(0, 180);
 				runs[first] = failureAfterObservation({ note, calls: measured.calls, prior: runs[first] });
@@ -775,7 +787,7 @@ try {
 } catch (error) {
 	failure = String(error?.stack ?? error);
 } finally {
-	if (desktopMode !== "diagnostic") {
+	if (desktopMode !== "diagnostic" || ownedWindowCapture) {
 		desktop.inputAtEnd = await excelCommand("Desktop", []).catch(error => ({ error: error.message }));
 	}
 	v2?.cleanup();

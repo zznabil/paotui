@@ -109,6 +109,18 @@ Read the tool reply first. For a confirmed pre-send refusal, resolve the named c
 
 Holds accept 0–100 seconds. `type_text` maps `\t` to Tab and `\n` to Enter. `element_press` accepts default action aliases (`AXInvoke`, `AXPress`, `invoke`, `press`) and named Windows actions.
 
+## Accessibility reads
+
+`ax_find` matches complete role names, ignoring case and separators. Use `tab` for an item, `tabgroup` for its container, or `table` for a table.
+You can also use a control's reported native role, such as `TabItem`, `Edit`, `DataGrid` or `RadioButton`. The same role and limit rules apply to whole-window and `within` queries.
+
+`ax_find` and `ax_element` expose `selected` as a Boolean and `checked` as `"false"`, `"true"` or `"mixed"` when the provider reports those states.
+A missing field means the state is unavailable. `ax_focused` returns the confirmed focused element or `null`, without activating windows.
+
+`element_press` reports normal delivery as sent. Read the target or inspect the new dialogue before deciding whether the action succeeded.
+When no pointer point is confirmed, the warning distinguishes an unresolved hit from every checked point reaching another control.
+For example, a WebView host surface does not confirm a hit on a control. Read the target's state before retrying.
+
 ## Screenshot cost
 
 | Need | What to use |

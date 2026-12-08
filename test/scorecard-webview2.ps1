@@ -1,8 +1,23 @@
-param([string]$Title, [string]$Page, [string]$Profile, [string]$Sdk, [string]$Arch)
+param([string]$Title, [string]$Page, [string]$Profile, [string]$Sdk, [string]$Arch,
+    [switch]$Composition, [switch]$CompileOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $env:Path = (Join-Path $Sdk "runtimes/win-$Arch/native") + ';' + $env:Path
 Add-Type -Path (Join-Path $Sdk 'lib/net462/Microsoft.Web.WebView2.Core.dll')
+if ($Composition) {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Xaml
+    $core = Join-Path $Sdk 'lib/net462/Microsoft.Web.WebView2.Core.dll'
+    $wpf = Join-Path $Sdk 'lib/net462/Microsoft.Web.WebView2.Wpf.dll'
+    Add-Type -Path $wpf
+    $references = @('System.dll', 'System.Core.dll', $core, $wpf,
+        [Windows.Window].Assembly.Location, [Windows.Media.Visual].Assembly.Location,
+        [Windows.Threading.Dispatcher].Assembly.Location, [System.Xaml.XamlReader].Assembly.Location,
+        [Windows.Forms.Form].Assembly.Location, [Drawing.Size].Assembly.Location)
+    Add-Type -Path (Join-Path $PSScriptRoot 'scorecard-composition-webview2.cs') -ReferencedAssemblies $references
+    if (!$CompileOnly) { [Scorecard.CompositionHost]::Run($Title, $Page, $Profile) }
+    return
+}
+if ($CompileOnly) { return }
 Add-Type -Path (Join-Path $Sdk 'lib/net462/Microsoft.Web.WebView2.WinForms.dll')
 
 $form = [Windows.Forms.Form]::new()

@@ -120,7 +120,7 @@ index d49256992f..3767cf31e3 100644
 +	}
 +}
 diff --git a/crates/natives/src/desktop/mod.rs b/crates/natives/src/desktop/mod.rs
-index 95618b0a45..7af947afea 100644
+index 95618b0..ac3c051 100644
 --- a/crates/natives/src/desktop/mod.rs
 +++ b/crates/natives/src/desktop/mod.rs
 @@ -1968,7 +1968,10 @@ impl Worker {
@@ -163,8 +163,18 @@ index 95618b0a45..7af947afea 100644
  	#[napi]
  	pub fn list_displays(&self) -> Result<task::Promise<Vec<DesktopDisplay>>> {
  		let c = Arc::clone(&self.core);
+@@ -3322,7 +3333,8 @@ mod capture_tests {
+ 				}),
+ 				actions: Vec::new(),
+ 				child_count: 0,
+-				selected: false,
++				selected: None,
++				checked: None,
+ 				role_name: None,
+ 				unread_children: 0,
+ 			})
 diff --git a/crates/natives/src/desktop/types.rs b/crates/natives/src/desktop/types.rs
-index feb72c8e29..d4305c1729 100644
+index feb72c8..32924b3 100644
 --- a/crates/natives/src/desktop/types.rs
 +++ b/crates/natives/src/desktop/types.rs
 @@ -166,13 +166,17 @@ impl ScreenState {
@@ -188,6 +198,15 @@ index feb72c8e29..d4305c1729 100644
  }
  
  #[napi(object)]
+@@ -337,6 +341,8 @@ pub struct AxNode {
+ 	pub description: Option<String>,
+ 	pub enabled:     bool,
+ 	pub focused:     bool,
++	pub selected:    Option<bool>,
++	pub checked:     Option<String>,
+ 	pub x:           Option<f64>,
+ 	pub y:           Option<f64>,
+ 	pub width:       Option<f64>,
 diff --git a/crates/natives/src/desktop/win32/input.rs b/crates/natives/src/desktop/win32/input.rs
 index 8faee83391..79f40d8063 100644
 --- a/crates/natives/src/desktop/win32/input.rs
@@ -306,3 +325,1510 @@ index 547ed3fa7c..735d32503b 100644
  			},
  		}
  		Ok(ElementDelivery::Delivered)
+diff --git a/crates/natives/src/desktop/ax.rs b/crates/natives/src/desktop/ax.rs
+index b49ded5..d24b432 100644
+--- a/crates/natives/src/desktop/ax.rs
++++ b/crates/natives/src/desktop/ax.rs
+@@ -120,8 +120,9 @@ pub struct AxProps {
+ 	/// label's fingerprint. None uses the displayed fingerprint.
+ 	#[cfg(any(target_os = "macos", test))]
+ 	pub read_as_fingerprint: Option<u64>,
+-	/// Whether a row, cell, button or file icon reports itself selected.
+-	pub selected:            bool,
++	/// Whether the provider reports the element selected, when it answers.
++	pub selected:            Option<bool>,
++	pub checked:             Option<CheckState>,
+ 	/// A name the platform derives when the element has neither title nor
+ 	/// description, such as a window's close button.
+ 	pub role_name:           Option<String>,
+@@ -130,6 +131,23 @@ pub struct AxProps {
+ 	pub unread_children:     u32,
+ }
+ 
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum CheckState {
++	Off,
++	On,
++	Mixed,
++}
++
++impl CheckState {
++	const fn as_str(self) -> &'static str {
++		match self {
++			Self::Off => "false",
++			Self::On => "true",
++			Self::Mixed => "mixed",
++		}
++	}
++}
++
+ /// An unread child count that could not be determined; dominates saturating
+ /// sums.
+ pub(crate) const UNKNOWN_UNREAD_CHILDREN: u32 = u32::MAX;
+@@ -710,7 +728,6 @@ enum Writable {
+ 	ReadOnly,
+ }
+ 
+-#[derive(Clone)]
+ struct WalkNode {
+ 	handle:   AxHandle,
+ 	props:    AxProps,
+@@ -719,6 +736,8 @@ struct WalkNode {
+ }
+ 
+ struct WalkState {
++	/// Identified elements can be exposed through several provider paths.
++	seen:        HashSet<AxHandle>,
+ 	visited:     u32,
+ 	skipped:     u32,
+ 	/// The skipped nodes the app destroyed before the walk read them, as
+@@ -739,8 +758,9 @@ struct WalkState {
+ }
+ 
+ impl WalkState {
+-	const fn new(max_nodes: u32, max_depth: u32, bounds: WalkBounds) -> Self {
++	fn new(max_nodes: u32, max_depth: u32, bounds: WalkBounds) -> Self {
+ 		Self {
++			seen: HashSet::new(),
+ 			visited: 0,
+ 			skipped: 0,
+ 			vanished: 0,
+@@ -783,6 +803,43 @@ impl WalkState {
+ 	}
+ }
+ 
++/// Retain the first visitable children in provider order, not the first raw
++/// edges. Identities already seen or retained here do not use a slot.
++#[cfg(any(target_os = "windows", test))]
++pub(super) struct WalkChildren<'a> {
++	seen: &'a HashSet<AxHandle>,
++	limit: usize,
++	siblings: HashSet<AxHandle>,
++	handles: Vec<AxHandle>,
++}
++
++#[cfg(any(target_os = "windows", test))]
++impl<'a> WalkChildren<'a> {
++	pub(super) fn new(limit: u32, seen: &'a HashSet<AxHandle>) -> Self {
++		Self { seen, limit: limit as usize, siblings: HashSet::new(), handles: Vec::new() }
++	}
++
++	/// False means the provider reached a new child beyond the budget.
++	pub(super) fn push(&mut self, child: AxHandle) -> bool {
++		let identified = child.identified();
++		if identified && (self.seen.contains(&child) || self.siblings.contains(&child)) {
++			return true;
++		}
++		if self.handles.len() == self.limit {
++			return false;
++		}
++		if identified {
++			self.siblings.insert(child.clone());
++		}
++		self.handles.push(child);
++		true
++	}
++
++	pub(super) fn into_handles(self) -> Vec<AxHandle> {
++		self.handles
++	}
++}
++
+ fn walk_raw(
+ 	backend: &mut dyn AxBackend,
+ 	handle: AxHandle,
+@@ -791,12 +848,15 @@ fn walk_raw(
+ 	state: &mut WalkState,
+ ) -> CoreResult<Option<WalkNode>> {
+ 	if depth > state.max_depth || state.visited >= state.max_nodes {
+-		state.truncated = true;
++		state.truncated |= !handle.identified() || !state.seen.contains(&handle);
+ 		return Ok(None);
+ 	}
+ 	if state.cancellable {
+ 		control::check()?;
+ 	}
++	if handle.identified() && !state.seen.insert(handle.clone()) {
++		return Ok(None);
++	}
+ 	state.visited += 1;
+ 	// Children past the depth limit are never visited, so none is read.
+ 	let max_children = if depth < state.max_depth {
+@@ -804,7 +864,7 @@ fn walk_raw(
+ 	} else {
+ 		0
+ 	};
+-	let (props, child_handles) = match backend.walk_node(&handle, state.bounds, max_children) {
++	let (props, child_handles) = match backend.walk_node(&handle, state.bounds, max_children, &state.seen) {
+ 		Ok(node) => node,
+ 		// An app that stops answering would make every node left wait it out,
+ 		// and every read after a cancel fails the same way.
+@@ -1150,6 +1210,8 @@ pub fn node_to_napi(reference: String, props: AxProps) -> AxNode {
+ 		description: props.description,
+ 		enabled: props.enabled,
+ 		focused: props.focused,
++		selected: props.selected,
++		checked: props.checked.map(|state| state.as_str().to_owned()),
+ 		x,
+ 		y,
+ 		width,
+@@ -1274,7 +1336,7 @@ fn write_line(
+ 		Writable::Settable => text.push_str(" (settable)"),
+ 		Writable::ReadOnly => text.push_str(" (readonly)"),
+ 	}
+-	if props.selected {
++	if props.selected == Some(true) {
+ 		text.push_str(" (selected)");
+ 	}
+ 	if focused {
+@@ -1370,23 +1432,21 @@ const FIND_MAX_NODES: u32 = 5_000;
+ /// recursion, deep enough for the levels Electron nests its content in.
+ const FIND_MAX_DEPTH: u32 = 64;
+ 
+-/// Accepts printed substrings, compact printed substrings, exact compact native
+-/// roles and aliases. Empty compact queries cannot add matches: separator-only
+-/// queries must stay empty.
+-fn matches_role(props: &AxProps, query: &str, compact: &str) -> bool {
+-	let printed = props.role.to_lowercase();
+-	printed.contains(query)
+-		|| (!compact.is_empty()
+-			&& ((compact.len() != query.len() && printed.contains(compact))
+-				|| props
+-					.native_role
+-					.chars()
+-					.filter(|c| !matches!(c, ' ' | '_' | '-'))
+-					.flat_map(char::to_lowercase)
+-					.eq(compact.chars())
+-				|| ROLE_ALIASES
+-					.iter()
+-					.any(|&(alias, role)| compact == alias && printed == role)))
++fn role_chars(role: &str) -> impl Iterator<Item = char> + '_ {
++	role.chars()
++		.filter(|c| !matches!(c, ' ' | '_' | '-'))
++		.flat_map(char::to_lowercase)
++}
++
++fn matches_role(props: &AxProps, query: &str) -> bool {
++	let matches = |role: &str| {
++		role_chars(role).eq(query.chars())
++			|| (query == "radio" && role_chars(role).eq("radiobutton".chars()))
++	};
++	!query.is_empty()
++		&& (matches(&props.role)
++			// Win32 Tab is the container; the normalised query is for items.
++			|| (!(query == "tab" && props.role == "tabgroup") && matches(&props.native_role)))
+ }
+ 
+ pub(super) fn query(
+@@ -1395,6 +1455,10 @@ pub(super) fn query(
+ 	window: &WindowRoot,
+ 	query: &AxQuery,
+ ) -> CoreResult<Vec<AxNode>> {
++	let limit = query.limit.unwrap_or(100).min(5_000) as usize;
++	if limit == 0 {
++		return Ok(Vec::new());
++	}
+ 	let target = &window.id;
+ 	let generation = registry.begin_read(window, false);
+ 	let root = &window.element;
+@@ -1404,25 +1468,23 @@ pub(super) fn query(
+ 	};
+ 	registry.finish_visible_read(window);
+ 	let identities = ReadIdentities::new(root, Some(&tree), &state);
+-	let role = query.role.as_deref().map(str::to_lowercase);
+-	let compact_role = role
+-		.as_deref()
+-		.map(|role| role.replace([' ', '_', '-'], ""));
++	let role = query.role.as_deref().filter(|role| !role.is_empty()).map(|role| {
++		let compact: String = role_chars(role).collect();
++		if compact == "radiobutton" { "radio".into() } else { compact }
++	});
+ 	let title = query.title.as_deref().map(str::to_lowercase);
+ 	let value = query.value.as_deref().map(str::to_lowercase);
+-	let limit = query.limit.unwrap_or(100).min(5_000) as usize;
+ 	let mut result = Vec::new();
+ 	let mut focus = AppFocus::default();
+ 	let mut stack = vec![tree];
+ 	while let Some(node) = stack.pop() {
+-		stack.extend(node.children.iter().rev().cloned());
++		stack.extend(node.children.into_iter().rev());
+ 		let contains = |actual: Option<&str>, expected: Option<&String>| {
+ 			expected
+ 				.is_none_or(|needle| actual.is_some_and(|text| text.to_lowercase().contains(needle)))
+ 		};
+-		if role.as_deref().is_none_or(|role| {
+-			matches_role(&node.props, role, compact_role.as_deref().unwrap_or(role))
+-		}) && contains(label(&node.props), title.as_ref())
++		if role.as_deref().is_none_or(|role| matches_role(&node.props, role))
++			&& contains(label(&node.props), title.as_ref())
+ 			&& contains(node.props.value.as_deref(), value.as_ref())
+ 		{
+ 			let mut props = node.props;
+@@ -1977,10 +2039,6 @@ pub(crate) fn bounded_number<T: std::fmt::Display + std::fmt::LowerExp>(value: T
+ 	}
+ }
+ 
+-/// Query aliases extend the vocabulary without changing printed roles or their
+-/// substring matches.
+-const ROLE_ALIASES: &[(&str, &str)] = &[("radiobutton", "radio")];
+-
+ /// Maps a raw `AX*` macOS accessibility role onto the cross-platform role
+ /// vocabulary. Compiled only where it has a caller (macOS backend + tests).
+ #[cfg(any(target_os = "macos", test))]
+@@ -2087,11 +2145,12 @@ fn connection_screen(
+ 		.rev()
+ 		.map(|h| (h, 1, None))
+ 		.collect();
++	let seen = HashSet::new();
+ 	while nodes.len() < 64 {
+ 		let Some((handle, depth, parent)) = pending.pop() else {
+ 			break;
+ 		};
+-		let (props, children) = backend.walk_node(&handle, WalkBounds::Skip, 64)?;
++		let (props, children) = backend.walk_node(&handle, WalkBounds::Skip, 64, &seen)?;
+ 		let label = props
+ 			.value
+ 			.or(props.title)
+@@ -2200,8 +2259,8 @@ mod tests {
+ 		settable:       HashMap<u64, bool>,
+ 		/// Settability questions asked.
+ 		settable_reads: u32,
+-		/// Nodes with more children than a walk reads whole: their child
+-		/// count, of which a walk gets only the first `max_children` listed.
++		/// Nodes whose provider can bound child reads: the total raw count
++		/// can exceed the handles in the fixture.
+ 		long:           HashMap<u64, u32>,
+ 	}
+ 	impl Mock {
+@@ -2262,6 +2321,7 @@ mod tests {
+ 			h: &AxHandle,
+ 			bounds: WalkBounds,
+ 			max_children: u32,
++			seen: &HashSet<AxHandle>,
+ 		) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 			let mut props = self.props(h)?;
+ 			match bounds {
+@@ -2270,8 +2330,16 @@ mod tests {
+ 			}
+ 			let mut children = self.children(h)?;
+ 			if let Some(&count) = self.long.get(&node(h)) {
+-				children.truncate(max_children as usize);
+-				props.unread_children = count - children.len() as u32;
++				let mut kept = WalkChildren::new(max_children, seen);
++				let mut count_read = 0;
++				for child in children {
++					if !kept.push(child) {
++						break;
++					}
++					count_read += 1;
++				}
++				props.unread_children = count - count_read;
++				children = kept.into_handles();
+ 			}
+ 			Ok((props, children))
+ 		}
+@@ -2344,7 +2412,8 @@ mod tests {
+ 			identity:            Some(test_identity((role, title))),
+ 			partial:             false,
+ 			label_complete:      true,
+-			selected:            false,
++			selected:            None,
++			checked:             None,
+ 			role_name:           None,
+ 			unread_children:     0,
+ 		}
+@@ -3035,31 +3104,85 @@ mod tests {
+ 	}
+ 
+ 	#[test]
+-	fn query_accepts_role_aliases_without_widening_printed_substrings() {
+-		let mut radio = p(&normalize_role_macos("AXRadioButton"), Some("Choice"));
+-		radio.native_role = "AXRadioButton".into();
+-		let mut field = p(&normalize_role_macos("AXTextField"), Some("Name"));
+-		field.native_role = "AXTextField".into();
++	fn query_matches_whole_roles_and_native_aliases() {
++		let native = |role: &str, label: &str| AxProps {
++			native_role: role.into(),
++			..p(&normalize_role_uia(role), Some(label))
++		};
+ 		let mut m = Mock {
+-			props: [(1, p("window", None)), (2, radio), (3, field), (4, p("tabgroup", Some("Tabs")))]
+-				.into(),
+-			children: [(1, vec![2, 3, 4])].into(),
++			props: [
++				(1, p("window", None)),
++				(2, native("DataGrid", "Results")),
++				(3, native("Tab", "Tabs")),
++				(4, native("TabItem", "Summary")),
++				(5, native("TabItem", "Details")),
++				(6, native("Edit", "Name")),
++				(7, native("RadioButton", "Choice")),
++			].into(),
++			children: [(1, vec![2, 3, 4, 5, 6, 7])].into(),
+ 			..Default::default()
+ 		};
+-		for role in ["radiobutton", "AXRadioButton", "AX_radio-button"] {
+-			let nodes = find(&mut m, Some(role), None);
++		for (role, label) in [
++			("tab", "Summary"), ("TabItem", "Summary"), ("tabgroup", "Tabs"),
++			("table", "Results"), ("Data_Grid", "Results"), ("text field", "Name"),
++			("Edit", "Name"), ("radio", "Choice"), ("Radio-Button", "Choice"),
++		] {
++			let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
++				role: Some(role.into()),
++				limit: Some(1),
++				..AxQuery::default()
++			}).unwrap();
+ 			assert_eq!(nodes.len(), 1, "{role}");
+-			assert_eq!(nodes[0].role, "radio");
++			assert_eq!(nodes[0].title.as_deref(), Some(label), "{role}");
+ 		}
+-		assert!(find(&mut m, Some("button"), None).is_empty());
+-		let nodes = find(&mut m, Some("text field"), None);
+-		assert_eq!(nodes.len(), 1);
+-		assert_eq!(nodes[0].role, "textfield");
+-		assert!(find(&mut m, Some("unknown-role"), None).is_empty());
+-		assert!(find(&mut m, Some("-"), None).is_empty());
+-		let nodes = find(&mut m, Some("tab"), None);
+-		assert_eq!(nodes.len(), 1);
+-		assert_eq!(nodes[0].role, "tabgroup");
++		for role in ["ta", "button", "unknown-role", "-"] {
++			assert!(find(&mut m, Some(role), None).is_empty(), "{role}");
++		}
++		let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
++			role: Some("tab".into()),
++			limit: Some(0),
++			..AxQuery::default()
++		}).unwrap();
++		assert!(nodes.is_empty());
++	}
++
++	#[test]
++	fn a_shared_subtree_and_a_cycle_do_not_consume_matches_or_repeat_refs() {
++		let props = |role, title| AxProps {
++			bounds: Some(AxBounds { x: 0.0, y: 0.0, width: 5.0, height: 5.0 }),
++			..p(role, title)
++		};
++		let mut m = Mock {
++			props: [
++				(1, props("window", None)),
++				(2, props("group", Some("Left"))),
++				(3, props("group", Some("Right"))),
++				(4, props("button", Some("Open"))),
++				(5, props("button", Some("Open"))),
++			].into(),
++			children: [(1, vec![2, 3]), (2, vec![4, 1]), (3, vec![4, 5, 5])].into(),
++			long: [(1, 2), (2, 2), (3, 3)].into(),
++			..Mock::default()
++		};
++		let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
++			role: Some("button".into()),
++			limit: Some(2),
++			..AxQuery::default()
++		}).unwrap();
++		assert_eq!(nodes.len(), 2);
++		assert_ne!(nodes[0].ref_, nodes[1].ref_);
++		assert!(nodes.iter().all(|node| node.title.as_deref() == Some("Open")));
++		assert_eq!(m.bounds_reads, 5);
++		let complete = snapshot(&mut m, &mut AxRegistry::default(), &window(), &AxSnapshotOptions {
++			all: Some(true), max_nodes: Some(5), ..AxSnapshotOptions::default()
++		}).unwrap();
++		assert_eq!((complete.node_count, complete.truncated), (5, false));
++		assert_eq!(complete.text.matches("button \"Open\"").count(), 2);
++		let limited = snapshot(&mut m, &mut AxRegistry::default(), &window(), &AxSnapshotOptions {
++			all: Some(true), max_nodes: Some(4), ..AxSnapshotOptions::default()
++		}).unwrap();
++		assert_eq!((limited.node_count, limited.truncated), (4, true));
++		assert_eq!(limited.text.matches("button \"Open\"").count(), 1);
+ 	}
+ 
+ 	fn tree(m: &mut Mock) -> String {
+@@ -3254,9 +3377,9 @@ mod tests {
+ 	#[test]
+ 	fn selected_rows_and_items_are_marked() {
+ 		let mut inbox = p("row", Some("Inbox"));
+-		inbox.selected = true;
++		inbox.selected = Some(true);
+ 		let mut b_pdf = p("image", Some("b.pdf"));
+-		b_pdf.selected = true;
++		b_pdf.selected = Some(true);
+ 		let mut m = Mock {
+ 			props: [
+ 				(1, p("window", Some("Title"))),
+diff --git a/crates/natives/src/desktop/backend.rs b/crates/natives/src/desktop/backend.rs
+index 606e311..e70730f 100644
+--- a/crates/natives/src/desktop/backend.rs
++++ b/crates/natives/src/desktop/backend.rs
+@@ -1,4 +1,4 @@
+-use std::time::Duration;
++use std::{collections::HashSet, time::Duration};
+ 
+ use image::RgbaImage;
+ 
+@@ -481,14 +481,16 @@ pub trait AxBackend {
+ 	fn props(&mut self, h: &AxHandle) -> CoreResult<AxProps>;
+ 	fn children(&mut self, h: &AxHandle) -> CoreResult<Vec<AxHandle>>;
+ 	/// Reads an element and its children for a tree walk, letting a backend
+-	/// share one children read and skip bounds the walk does not need. A
+-	/// backend may read only the first `max_children` children of an element
+-	/// that has very many, counting the rest in [`AxProps::unread_children`].
++	/// share one children read and skip bounds the walk does not need.
++	/// A backend may retain up to `max_children`, excluding elements already
++	/// `seen` when the provider can expose repeated children. Report any
++	/// genuinely unread children in [`AxProps::unread_children`].
+ 	fn walk_node(
+ 		&mut self,
+ 		h: &AxHandle,
+ 		_bounds: WalkBounds,
+ 		_max_children: u32,
++		_seen: &HashSet<AxHandle>,
+ 	) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 		Ok((self.props(h)?, self.children(h)?))
+ 	}
+diff --git a/crates/natives/src/desktop/linux/ax.rs b/crates/natives/src/desktop/linux/ax.rs
+index d4f057d..49ab0ab 100644
+--- a/crates/natives/src/desktop/linux/ax.rs
++++ b/crates/natives/src/desktop/linux/ax.rs
+@@ -918,7 +918,9 @@ impl AtSpiAx {
+ 			label_complete: false,
+ 			selected: state
+ 				.as_ref()
+-				.is_some_and(|states| states.contains(State::Selected)),
++				.filter(|states| states.contains(State::Selectable) || states.contains(State::Selected))
++				.map(|states| states.contains(State::Selected)),
++			checked: None,
+ 			role_name: None,
+ 			unread_children,
+ 		};
+@@ -1808,6 +1810,7 @@ impl AxBackend for AtSpiAx {
+ 		h: &AxHandle,
+ 		bounds: WalkBounds,
+ 		max_children: u32,
++		_seen: &std::collections::HashSet<AxHandle>,
+ 	) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 		let (props, children) = self.read_node(h, bounds, Some(max_children))?;
+ 		Ok((props, children.into_iter().map(AxHandle::AtSpi).collect()))
+@@ -5393,12 +5396,12 @@ mod tests {
+ 			(role.to_owned(), Some(title.to_owned()), value.map(str::to_owned), actions, selected)
+ 		};
+ 		assert_eq!(reads, [
+-			read("textfield", "notes.txt", Some("hello"), &[], false),
+-			read("button", "New", None, &["press"], true),
+-			read("textfield", "notes.txt", Some("hello"), &["press"], false),
+-			read("button", "New", None, &["press"], true),
+-			read("textfield", "notes.txt", None, &["press"], false),
+-			read("slider", "New", Some("37.5"), &[], false),
++			read("textfield", "notes.txt", Some("hello"), &[], None),
++			read("button", "New", None, &["press"], Some(true)),
++			read("textfield", "notes.txt", Some("hello"), &["press"], None),
++			read("button", "New", None, &["press"], Some(true)),
++			read("textfield", "notes.txt", None, &["press"], None),
++			read("slider", "New", Some("37.5"), &[], None),
+ 		]);
+ 		assert_eq!(batches.into_inner().unwrap(), expected);
+ 	}
+diff --git a/crates/natives/src/desktop/macos/ax.rs b/crates/natives/src/desktop/macos/ax.rs
+index bb8cbb6..fcb4968 100644
+--- a/crates/natives/src/desktop/macos/ax.rs
++++ b/crates/natives/src/desktop/macos/ax.rs
+@@ -1186,6 +1186,7 @@ impl AxBackend for MacAx {
+ 		h: &AxHandle,
+ 		read_bounds: WalkBounds,
+ 		_max_children: u32,
++		_seen: &std::collections::HashSet<AxHandle>,
+ 	) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 		let element = mac_handle(h)?;
+ 		type_ahead::settle_read(element)?;
+@@ -1531,6 +1532,7 @@ fn own_props(
+ 			label_complete,
+ 			identity,
+ 			selected,
++			checked: None,
+ 			role_name,
+ 			unread_children: 0,
+ 		},
+@@ -1578,14 +1580,16 @@ fn linked_label(
+ /// cells, buttons, and the file icons of Finder's icon view count: Finder's
+ /// icon list reports a section rather than the icons as its selected
+ /// children.
+-fn selected(values: &NodeValues, native_role: &str) -> bool {
+-	matches!(native_role, "AXRow" | "AXCell" | "AXButton" | "AXImage")
+-		&& values
+-			.get(SELECTED)
+-			.ok()
+-			.flatten()
+-			.and_then(|value| value.downcast::<CFBoolean>().ok())
+-			.is_some_and(|value| value.as_bool())
++fn selected(values: &NodeValues, native_role: &str) -> Option<bool> {
++	if !matches!(native_role, "AXRow" | "AXCell" | "AXButton" | "AXImage") {
++		return None;
++	}
++	values
++		.get(SELECTED)
++		.ok()
++		.flatten()
++		.and_then(|value| value.downcast::<CFBoolean>().ok())
++		.map(|value| value.as_bool())
+ }
+ 
+ /// The name a window's own button, which has no title or description, takes
+@@ -4149,10 +4153,10 @@ mod tests {
+ 		};
+ 		let marked = walk(yes);
+ 		for role in ["AXRow", "AXCell", "AXButton", "AXImage"] {
+-			assert!(selected(&marked, role), "{role}");
++			assert_eq!(selected(&marked, role), Some(true), "{role}");
+ 		}
+-		assert!(!selected(&marked, "AXStaticText"));
+-		assert!(!selected(&walk(null), "AXRow"));
++		assert_eq!(selected(&marked, "AXStaticText"), None);
++		assert_eq!(selected(&walk(null), "AXRow"), None);
+ 	}
+ 
+ 	#[test]
+diff --git a/crates/natives/src/desktop/win32/ax.rs b/crates/natives/src/desktop/win32/ax.rs
+index 8b38074..a35b112 100644
+--- a/crates/natives/src/desktop/win32/ax.rs
++++ b/crates/natives/src/desktop/win32/ax.rs
+@@ -1,22 +1,25 @@
+-use std::ptr::with_exposed_provenance_mut;
++use std::{collections::HashSet, ptr::with_exposed_provenance_mut};
+ 
+ use uiautomation::{
+-	UIAutomation, UIElement,
++	UIAutomation, UIElement, UITreeWalker,
+ 	patterns::{
+ 		UIExpandCollapsePattern, UIInvokePattern, UILegacyIAccessiblePattern, UIScrollItemPattern,
+ 		UISelectionItemPattern, UITogglePattern, UIValuePattern,
+ 	},
+-	types::{ControlType, ExpandCollapseState, Handle, Point, UIProperty},
++	types::{ControlType, ExpandCollapseState, Handle, Point, ToggleState, UIProperty},
+ 	variants::Value,
+ };
+ use windows_sys::Win32::{
+-	Foundation::{HWND, POINT},
+-	UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow, IsWindow, WindowFromPoint},
++	Foundation::{E_POINTER, HWND, POINT},
++	UI::WindowsAndMessaging::{GA_PARENT, GetAncestor, GetDesktopWindow, IsWindow, IsWindowVisible, WindowFromPoint},
+ };
+ 
+ use super::{
+ 	super::{
+-		ax::{AxBounds, AxHandle, AxProps, normalize_role_uia},
++		ax::{
++			AxBounds, AxHandle, AxProps, CheckState, UNKNOWN_UNREAD_CHILDREN, WalkBounds,
++			WalkChildren, normalize_role_uia,
++		},
+ 		backend::AxBackend,
+ 		control,
+ 		error::{CoreResult, DesktopError},
+@@ -28,6 +31,10 @@ use super::{
+ /// Ancestors of a hit-tested element searched for the control that owns it.
+ const MAX_PRESS_ANCESTORS: usize = 8;
+ 
++/// Bound raw sibling probes as well as distinct node reads. Some providers
++/// expose long lists or repeat the same identity from the tree walker.
++const MAX_WALK_SIBLINGS: u32 = 5_000;
++
+ pub(super) struct Win32Ax {
+ 	automation_initialized: bool,
+ }
+@@ -71,7 +78,7 @@ impl Win32Ax {
+ 		Ok(native_window(Self::element(handle)?))
+ 	}
+ 
+-	fn walker(&mut self) -> CoreResult<uiautomation::UITreeWalker> {
++	fn walker(&mut self) -> CoreResult<UITreeWalker> {
+ 		self.automation()?.get_raw_view_walker().map_err(ax_error)
+ 	}
+ 
+@@ -84,22 +91,40 @@ impl Win32Ax {
+ 
+ 	fn host_root_from(
+ 		element: &UIElement,
+-		walker: &uiautomation::UITreeWalker,
++		walker: &UITreeWalker,
+ 		mut direct: Option<HWND>,
+ 	) -> Option<HWND> {
+ 		let mut current = element.clone();
+-		for depth in 0..64 {
++		let mut visible_renderer = None;
++		// SAFETY: GetDesktopWindow has no preconditions.
++		let desktop = unsafe { GetDesktopWindow() };
++		for _ in 0..64 {
+ 			if let Some(hwnd) = direct {
+ 				let root = window::root(hwnd);
+-				// SAFETY: GetDesktopWindow has no preconditions.
+-				return (root != unsafe { GetDesktopWindow() }).then_some(root);
+-			}
+-			current = walker.get_parent(&current).ok()?;
+-			if depth < 63 {
+-				direct = native_window(&current);
++				if root == desktop {
++					break;
++				}
++				// SAFETY: IsWindow reads only the provider-supplied handle.
++				if unsafe { IsWindow(root) } != 0 {
++					if !window::chromium_proxy(root) {
++						return Some(root);
++					}
++					if let Some(owner) = window::visible_owner(root) {
++						return Some(owner);
++					}
++					// A windowless renderer without a Win32 owner may have a
++					// host further up its UIA tree. Keep a standalone visible
++					// renderer only when no such ancestor can be read.
++					if unsafe { IsWindowVisible(root) } != 0 {
++						visible_renderer.get_or_insert(root);
++					}
++				}
+ 			}
++			let Ok(parent) = walker.get_parent(&current) else { break };
++			current = parent;
++			direct = native_window(&current);
+ 		}
+-		None
++		visible_renderer
+ 	}
+ 
+ 	/// Refuses known self-activating providers rather than disabling a foreign
+@@ -112,20 +137,21 @@ impl Win32Ax {
+ 		lookup: impl FnOnce() -> CoreResult<A>,
+ 		send: impl FnOnce(A) -> CoreResult<()>,
+ 	) -> CoreResult<()> {
+-		Self::contained_root(self.host_root(element), lookup, send)
++		Self::contained_root(self.host_root(element), chrome_provider(element), lookup, send)
+ 	}
+ 
+ 	fn contained_root<A>(
+ 		root: Option<HWND>,
++		chromium: bool,
+ 		lookup: impl FnOnce() -> CoreResult<A>,
+ 		send: impl FnOnce(A) -> CoreResult<()>,
+ 	) -> CoreResult<()> {
+ 		let root = root.ok_or_else(|| {
+ 			DesktopError::ax_failed("cannot establish the native window hosting this UIA element")
+ 		})?;
+-		window::ensure_pattern_safe(root)?;
++		window::ensure_pattern_safe(root, chromium)?;
+ 		let action = lookup()?;
+-		window::ensure_pattern_safe(root)?;
++		window::ensure_pattern_safe(root, chromium)?;
+ 		send(action)
+ 	}
+ 
+@@ -172,7 +198,7 @@ impl Win32Ax {
+ 				if window::root(unsafe { WindowFromPoint(point) }) != root {
+ 					return Ok(false);
+ 				}
+-				window::ensure_pattern_safe(root)?;
++				window::ensure_pattern_safe(root, chrome_provider(&element))?;
+ 				press.run().map_err(|error| {
+ 					DesktopError::ax_failed(format!(
+ 						"UIA coordinate action failed and may already have taken effect; do not replay \
+@@ -193,12 +219,116 @@ impl Win32Ax {
+ 		}
+ 		Ok(false)
+ 	}
++
++	/// Visit children without allocating handles for a count-only read.
++	/// `false` in the result means the siblings could not be read in full.
++	fn scan_children(
++		&mut self,
++		element: &UIElement,
++		max_probes: u32,
++		mut visit: impl FnMut(&UIElement) -> bool,
++	) -> CoreResult<(u32, bool)> {
++		let walker = self.walker()?;
++		let mut next = optional_element(walker.get_first_child(element));
++		let mut count = 0u32;
++		loop {
++			control::check()?;
++			let child = match next {
++				Ok(Some(child)) => child,
++				Ok(None) => return Ok((count, true)),
++				Err(_) => return Ok((count, false)),
++			};
++			count = count.saturating_add(1);
++			if count > max_probes || !visit(&child) {
++				return Ok((count, false));
++			}
++			next = optional_element(walker.get_next_sibling(&child));
++		}
++	}
++
++	fn focus_in_foreground(
++		automation: &UIAutomation,
++		focused: UIElement,
++		host: HWND,
++	) -> CoreResult<Option<AxHandle>> {
++		let walker = automation.get_raw_view_walker().map_err(ax_error)?;
++		let belongs = |element: &UIElement| {
++			Self::host_root_from(element, &walker, native_window(element)) == Some(host)
++		};
++		if !belongs(&focused) {
++			return Ok(None);
++		}
++		let focused = if focused.has_keyboard_focus() == Ok(true) {
++			focused
++		} else {
++			let mut found = None;
++			if !descendant_focus(automation, &walker, &focused, 1, &mut 256, &mut found)? {
++				return Ok(None);
++			}
++			let Some(found) = found.filter(belongs) else { return Ok(None) };
++			found
++		};
++		control::check()?;
++		// The provider can change focus while answering the ancestry queries.
++		let confirmed = focused.has_keyboard_focus() == Ok(true)
++			&& window::foreground_root() == Some(host);
++		Ok(confirmed.then(|| uia_handle(focused)))
++	}
+ }
+ 
+ fn ax_error(error: impl std::fmt::Display) -> DesktopError {
+ 	DesktopError::ax_failed(format!("UI Automation failed: {error}"))
+ }
+ 
++fn chrome_provider(element: &UIElement) -> bool {
++	element.get_framework_id().as_deref() == Ok("Chrome")
++}
++
++/// The windows-rs UIA wrapper reports a successful null interface as
++/// E_POINTER, which is the normal end of a tree-walker branch.
++fn optional_element(result: uiautomation::Result<UIElement>) -> uiautomation::Result<Option<UIElement>> {
++	match result {
++		Ok(element) => Ok(Some(element)),
++		Err(error) if matches!(error.code(), E_POINTER | uiautomation::errors::ERR_NOTFOUND) => Ok(None),
++		Err(error) => Err(error),
++	}
++}
++
++/// True only when the bounded subtree was read without ambiguity.
++fn descendant_focus(
++	automation: &UIAutomation,
++	walker: &UITreeWalker,
++	parent: &UIElement,
++	depth: u32,
++	budget: &mut u32,
++	found: &mut Option<UIElement>,
++) -> CoreResult<bool> {
++	control::check()?;
++	let mut next = optional_element(walker.get_first_child(parent));
++	loop {
++		control::check()?;
++		let child = match next {
++			Ok(Some(child)) if *budget > 0 && depth <= 32 => child,
++			Ok(None) => return Ok(true),
++			_ => return Ok(false),
++		};
++		*budget -= 1;
++		match child.has_keyboard_focus() {
++			Ok(true) => match found {
++				None => *found = Some(child.clone()),
++				Some(other) if automation.compare_elements(other, &child) == Ok(true) => {},
++				Some(_) => return Ok(false),
++			},
++			Ok(false) => {},
++			Err(_) => return Ok(false),
++		}
++		if !descendant_focus(automation, walker, &child, depth + 1, budget, found)? {
++			return Ok(false);
++		}
++		next = optional_element(walker.get_next_sibling(&child));
++	}
++}
++
+ /// Handle for `element` carrying the `RuntimeId` that identifies it across
+ /// reads, or none when the element reports none. Read as a property:
+ /// `UIElement::get_runtime_id` leaks the array UI Automation returns.
+@@ -251,19 +381,11 @@ fn press_button(element: &UIElement, button: HWND, top: HWND) -> CoreResult<()>
+ 		))
+ 	})?;
+ 	window::click_button(button, top)?;
+-	match toggle.get_toggle_state() {
+-		Ok(after) if after != before => Ok(()),
+-		Ok(_) => Err(DesktopError::ax_unconfirmed(
+-			"the check box processed its click but its state did not change; the app may manage it \
+-			 itself or have refused the click; inspect the target before pressing again",
+-		)),
+-		// Not `AxUnconfirmed`: naming the target would query the same,
+-		// possibly unresponsive, provider again.
+-		Err(error) => Err(DesktopError::input_failed(format!(
+-			"the check box processed its click and may have changed, but its state could not be read \
+-			 afterwards ({error}); inspect the target before pressing again"
+-		))),
+-	}
++	window::confirm_queued_click(
++		button,
++		|| toggle.get_toggle_state().ok().map(|after| after != before),
++		"its UI Automation check state did not change",
++	)
+ }
+ 
+ /// UI Automation pattern performing a control's position-independent click.
+@@ -396,10 +518,10 @@ fn optional(value: Result<String, uiautomation::Error>) -> Option<String> {
+ 	value.ok().filter(|value| !value.is_empty())
+ }
+ 
+-fn actions(element: &UIElement) -> Vec<String> {
++fn actions_and_state(element: &UIElement, control_type: ControlType) -> (Vec<String>, Option<bool>, Option<CheckState>) {
+ 	let can_invoke = element.get_pattern::<UIInvokePattern>().is_ok();
+-	let can_toggle = element.get_pattern::<UITogglePattern>().is_ok();
+-	let can_select = element.get_pattern::<UISelectionItemPattern>().is_ok();
++	let toggle = element.get_pattern::<UITogglePattern>().ok();
++	let selection = element.get_pattern::<UISelectionItemPattern>().ok();
+ 	let can_expand = element.get_pattern::<UIExpandCollapsePattern>().is_ok();
+ 	let can_legacy_press = element
+ 		.get_pattern::<UILegacyIAccessiblePattern>()
+@@ -407,30 +529,36 @@ fn actions(element: &UIElement) -> Vec<String> {
+ 		.is_ok_and(|action| !action.is_empty());
+ 	let mut actions = Vec::with_capacity(8);
+ 	if can_invoke
+-		|| can_toggle
+-		|| can_select
++		|| toggle.is_some()
++		|| selection.is_some()
+ 		|| can_legacy_press
+-		|| (can_expand && element.get_control_type().ok() == Some(ControlType::MenuItem))
++		|| (can_expand && control_type == ControlType::MenuItem)
+ 	{
+ 		actions.push("press".to_string());
+ 	}
+ 	if can_invoke {
+ 		actions.push("invoke".to_string());
+ 	}
+-	if can_toggle {
++	if toggle.is_some() {
+ 		actions.push("toggle".to_string());
+ 	}
+ 	if can_expand {
+ 		actions.push("expand".to_string());
+ 		actions.push("collapse".to_string());
+ 	}
+-	if can_select {
++	if selection.is_some() {
+ 		actions.push("select".to_string());
+ 	}
+ 	if element.get_pattern::<UIScrollItemPattern>().is_ok() {
+ 		actions.push("scrollintoview".to_string());
+ 	}
+-	actions
++	let checked = toggle.and_then(|pattern| pattern.get_toggle_state().ok()).map(|state| match state {
++		ToggleState::Off => CheckState::Off,
++		ToggleState::On => CheckState::On,
++		ToggleState::Indeterminate => CheckState::Mixed,
++	});
++	let selected = selection.and_then(|pattern| pattern.is_selected().ok());
++	(actions, selected, checked)
+ }
+ 
+ fn pattern_value(element: &UIElement) -> Option<String> {
+@@ -466,6 +594,49 @@ fn truncate(value: impl ToString) -> String {
+ 	}
+ }
+ 
++fn read_props(
++	element: &UIElement,
++	read_bounds: WalkBounds,
++	child_count: u32,
++	unread_children: u32,
++) -> CoreResult<AxProps> {
++	let control_type = element.get_control_type().map_err(ax_error)?;
++	let native_role = control_type.to_string();
++	let (actions, selected, checked) = actions_and_state(element, control_type);
++	// UIA rectangles use physical desktop pixels, as do window and capture geometry.
++	let bounds = if read_bounds == WalkBounds::Read {
++		element.get_bounding_rectangle().ok().map(|rect| AxBounds {
++			x:      f64::from(rect.get_left()),
++			y:      f64::from(rect.get_top()),
++			width:  f64::from(rect.get_right()) - f64::from(rect.get_left()),
++			height: f64::from(rect.get_bottom()) - f64::from(rect.get_top()),
++		})
++	} else {
++		None
++	};
++	Ok(AxProps {
++		#[cfg(test)]
++		read_as_fingerprint: None,
++		role: normalize_role_uia(&native_role),
++		native_role,
++		title: optional(element.get_name()),
++		value: value(element),
++		description: optional(element.get_help_text()),
++		enabled: element.is_enabled().unwrap_or(false),
++		focused: element.has_keyboard_focus().unwrap_or(false),
++		bounds,
++		actions,
++		child_count,
++		identity: None,
++		partial: false,
++		label_complete: false,
++		selected,
++		checked,
++		role_name: None,
++		unread_children,
++	})
++}
++
+ impl AxBackend for Win32Ax {
+ 	fn window_id(&mut self, handle: &AxHandle, windows: &[DesktopWindow]) -> CoreResult<String> {
+ 		let root = self.host_root(Self::element(handle)?).ok_or_else(|| {
+@@ -501,51 +672,33 @@ impl AxBackend for Win32Ax {
+ 
+ 	fn props(&mut self, handle: &AxHandle) -> CoreResult<AxProps> {
+ 		let element = Self::element(handle)?;
+-		let control_type = element.get_control_type().map_err(ax_error)?;
+-		let native_role = control_type.to_string();
+-		let walker = self.walker()?;
+-		let child_count = walker
+-			.get_children(element)
+-			.map_or(0, |children| children.len().min(u32::MAX as usize) as u32);
+-		// UIA rectangles already use physical desktop pixels, the same
+-		// native coordinate space as window metadata and capture geometry.
+-		let bounds = element.get_bounding_rectangle().ok().map(|rect| AxBounds {
+-			x:      f64::from(rect.get_left()),
+-			y:      f64::from(rect.get_top()),
+-			width:  f64::from(rect.get_right()) - f64::from(rect.get_left()),
+-			height: f64::from(rect.get_bottom()) - f64::from(rect.get_top()),
+-		});
+-		Ok(AxProps {
+-			#[cfg(test)]
+-			read_as_fingerprint: None,
+-			role: normalize_role_uia(&native_role),
+-			native_role,
+-			title: optional(element.get_name()),
+-			value: value(element),
+-			description: optional(element.get_help_text()),
+-			enabled: element.is_enabled().unwrap_or(false),
+-			focused: element.has_keyboard_focus().unwrap_or(false),
+-			bounds,
+-			actions: actions(element),
+-			child_count,
+-			identity: None,
+-			partial: false,
+-			label_complete: false,
+-			selected: false,
+-			role_name: None,
+-			unread_children: 0,
+-		})
++		let (count, _) = self.scan_children(element, u32::MAX, |_| true)?;
++		read_props(element, WalkBounds::Read, count, 0)
+ 	}
+ 
+-	fn children(&mut self, handle: &AxHandle) -> CoreResult<Vec<AxHandle>> {
++	fn walk_node(
++		&mut self,
++		handle: &AxHandle,
++		bounds: WalkBounds,
++		max_children: u32,
++		seen: &HashSet<AxHandle>,
++	) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 		let element = Self::element(handle)?;
+-		Ok(self
+-			.walker()?
+-			.get_children(element)
+-			.unwrap_or_default()
+-			.into_iter()
+-			.map(uia_handle)
+-			.collect())
++		let mut kept = WalkChildren::new(max_children, seen);
++		let (count, complete) = self.scan_children(element, MAX_WALK_SIBLINGS, |child| {
++			kept.push(uia_handle(child.clone()))
++		})?;
++		let unread = if complete { 0 } else { UNKNOWN_UNREAD_CHILDREN };
++		Ok((read_props(element, bounds, count, unread)?, kept.into_handles()))
++	}
++
++	fn children(&mut self, handle: &AxHandle) -> CoreResult<Vec<AxHandle>> {
++		let mut children = Vec::new();
++		self.scan_children(Self::element(handle)?, u32::MAX, |child| {
++			children.push(uia_handle(child.clone()));
++			true
++		})?;
++		Ok(children)
+ 	}
+ 
+ 	fn parent(&mut self, handle: &AxHandle) -> CoreResult<Option<AxHandle>> {
+@@ -590,6 +743,7 @@ impl AxBackend for Win32Ax {
+ 		let root = walker.and_then(|walker| Self::host_root_from(element, &walker, direct));
+ 		Self::contained_root(
+ 			root,
++			chrome_provider(element),
+ 			|| match invoke {
+ 				Some(pattern) => pattern
+ 					.map(|pattern| PatternAction::Press(PositionlessPress::Invoke(pattern)))
+@@ -679,12 +833,12 @@ impl AxBackend for Win32Ax {
+ 	}
+ 
+ 	fn focused_element(&mut self) -> CoreResult<Option<AxHandle>> {
+-		self
+-			.automation()?
+-			.get_focused_element()
+-			.map(uia_handle)
+-			.map(Some)
+-			.map_err(ax_error)
++		let Some(host) = window::foreground_root() else { return Ok(None) };
++		let automation = self.automation()?;
++		let Some(focused) = optional_element(automation.get_focused_element()).map_err(ax_error)? else {
++			return Ok(None);
++		};
++		Self::focus_in_foreground(&automation, focused, host)
+ 	}
+ 
+ 	fn attributes(&mut self, handle: &AxHandle) -> CoreResult<Vec<(String, String)>> {
+@@ -744,13 +898,13 @@ impl AxBackend for Win32Ax {
+ mod tests {
+ 	use windows_sys::Win32::UI::{
+ 		Input::KeyboardAndMouse::EnableWindow,
+-		WindowsAndMessaging::{BS_PUSHBUTTON, DestroyWindow},
++		WindowsAndMessaging::{BM_SETCHECK, BS_AUTO3STATE, BS_PUSHBUTTON, DestroyWindow, SendMessageW},
+ 	};
+ 
+ 	use super::{
+ 		super::{
+ 			super::error::ErrorCode,
+-			window::tests::{ButtonThread, button, button_parent, click_messages, clicks, record},
++			window::tests::{ButtonThread, button, button_parent, click_messages, clicks, record, synchronous_clicks},
+ 		},
+ 		*,
+ 	};
+@@ -774,12 +928,10 @@ mod tests {
+ 			.unwrap();
+ 		let handle = uia_handle(element);
+ 
+-		// The button's own synchronous click must finish before the action
+-		// returns.
+ 		ax.perform(&handle, "press").unwrap();
+-		assert_eq!(fixture.run(|| (clicks(), click_messages())), (1, 1));
++		assert_eq!(fixture.run(|| (clicks(), click_messages(), synchronous_clicks())), (1, 1, 0));
+ 		ax.perform(&handle, "invoke").unwrap();
+-		assert_eq!(fixture.run(|| (clicks(), click_messages())), (2, 2));
++		assert_eq!(fixture.run(|| (clicks(), click_messages(), synchronous_clicks())), (2, 2, 0));
+ 
+ 		// A form behind its modal dialog: refused with nothing sent, never
+ 		// handed on to UI Automation.
+@@ -792,6 +944,45 @@ mod tests {
+ 		fixture.run(move || unsafe { DestroyWindow(parent_id as HWND) });
+ 	}
+ 
++	#[test]
++	fn desktop_and_unfocused_panes_do_not_become_focus_results() {
++		let fixture = ButtonThread::new();
++		let parent = fixture.run(|| button_parent() as usize);
++		let mut ax = Win32Ax::new();
++		let automation = ax.automation().unwrap();
++		let actual = window::foreground_root();
++		let root = automation.get_root_element().unwrap();
++		assert!(Win32Ax::focus_in_foreground(&automation, root, parent as HWND).unwrap().is_none());
++		let pane = automation.element_from_handle(Handle::from(parent as isize)).unwrap();
++		assert!(Win32Ax::focus_in_foreground(&automation, pane, parent as HWND).unwrap().is_none());
++		assert_eq!(window::foreground_root(), actual);
++		fixture.run(move || unsafe { DestroyWindow(parent as HWND) });
++	}
++
++	#[test]
++	fn native_ax_reads_distinguish_off_on_mixed_and_absent_checked_state() {
++		let fixture = ButtonThread::new();
++		let (parent, check, push) = fixture.run(|| {
++			let parent = button_parent();
++			let check = button(parent, "BUTTON", BS_AUTO3STATE as u32);
++			let push = button(parent, "BUTTON", BS_PUSHBUTTON as u32);
++			(parent as usize, check as usize, push as usize)
++		});
++		let mut ax = Win32Ax::new();
++		let automation = ax.automation().unwrap();
++		let handle = |hwnd| uia_handle(automation.element_from_handle(Handle::from(hwnd as isize)).unwrap());
++		let check_handle = handle(check);
++		for (value, expected) in [(0, "false"), (1, "true"), (2, "mixed")] {
++			// SAFETY: this sets an owned fixture button's state.
++			fixture.run(move || unsafe { SendMessageW(check as HWND, BM_SETCHECK, value, 0) });
++			let node = super::super::super::ax::node_to_napi("e1".into(), ax.props(&check_handle).unwrap());
++			assert_eq!(node.checked.as_deref(), Some(expected));
++		}
++		let push_props = ax.props(&handle(push)).unwrap();
++		assert_eq!((push_props.selected, push_props.checked), (None, None));
++		fixture.run(move || unsafe { DestroyWindow(parent as HWND) });
++	}
++
+ 	#[test]
+ 	fn coordinate_click_rejects_controls_with_position_dependent_subregions() {
+ 		for role in [
+diff --git a/crates/natives/src/desktop/win32/menus.rs b/crates/natives/src/desktop/win32/menus.rs
+index e906651..4ec4d34 100644
+--- a/crates/natives/src/desktop/win32/menus.rs
++++ b/crates/natives/src/desktop/win32/menus.rs
+@@ -698,7 +698,7 @@ impl<'a> UiaMenus<'a> {
+ 		}
+ 		self.owns(&current.element)?;
+ 		self.target.attached(std::ptr::null_mut())?;
+-		window::ensure_pattern_safe(self.target.hwnd)?;
++		window::ensure_pattern_safe(self.target.hwnd, current.element.get_framework_id().as_deref() == Ok("Chrome"))?;
+ 		control::check()?;
+ 		command.run().map_err(|error| {
+ 			failed(format!(
+diff --git a/crates/natives/src/desktop/win32/window.rs b/crates/natives/src/desktop/win32/window.rs
+index 1a7912a..924339f 100644
+--- a/crates/natives/src/desktop/win32/window.rs
++++ b/crates/natives/src/desktop/win32/window.rs
+@@ -38,9 +38,9 @@ use windows_sys::{
+ 				ChildWindowFromPointEx, EnumChildWindows, EnumWindows, GA_PARENT, GA_ROOT,
+ 				GUITHREADINFO, GW_OWNER, GWL_EXSTYLE, GWL_STYLE, GetAncestor, GetClassNameW,
+ 				GetForegroundWindow, GetGUIThreadInfo, GetLayeredWindowAttributes, GetWindow,
+-				GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsChild, IsIconic,
+-				IsWindowVisible, LWA_ALPHA, LWA_COLORKEY, SetForegroundWindow, WS_EX_LAYERED,
+-				WS_EX_NOACTIVATE, WS_POPUP,
++				GetWindowLongW, GetWindowRect, GetWindowThreadProcessId, IsChild, IsIconic, IsWindow,
++				IsWindowVisible, LWA_ALPHA, LWA_COLORKEY, PostMessageW, SetForegroundWindow,
++				WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_POPUP,
+ 			},
+ 		},
+ 	},
+@@ -53,7 +53,7 @@ use super::{
+ 		error::{CoreResult, DesktopError},
+ 	},
+ 	delivery::{button_takes_bm_click, is_chromium_class, is_native_class, is_wpf_class},
+-	value_write::{Unanswered, operation_wait_ms, send_message_within},
++	value_write::{operation_wait_ms, send_message_within},
+ };
+ 
+ /// Top-level classes that host XAML/UWP/WinUI content.
+@@ -82,6 +82,30 @@ pub(super) fn root(hwnd: HWND) -> HWND {
+ 	if root.is_null() { hwnd } else { root }
+ }
+ 
++/// A Chromium renderer can expose a hidden or non-activating top-level
++/// proxy. A visible, activating popup is a separate target even if owned.
++pub(super) fn chromium_proxy(hwnd: HWND) -> bool {
++	if !with_class_name(hwnd, is_chromium_class) {
++		return false;
++	}
++	// SAFETY: these calls only query the supplied handle.
++	unsafe {
++		if IsWindowVisible(hwnd) == 0 {
++			return true;
++		}
++		let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
++		let no_activate = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE != 0;
++		style & WS_POPUP != 0 && style & WS_CAPTION == 0 && no_activate
++	}
++}
++
++/// Win32 owner of a renderer proxy, when the owner is visible.
++pub(super) fn visible_owner(hwnd: HWND) -> Option<HWND> {
++	// SAFETY: these calls only query the supplied handle and its owner.
++	let owner = root(unsafe { GetWindow(hwnd, GW_OWNER) });
++	(!owner.is_null() && unsafe { IsWindowVisible(owner) } != 0).then_some(owner)
++}
++
+ /// Class name of `hwnd`, or `<unknown>` when Win32 cannot report one.
+ pub(super) fn class_name(hwnd: HWND) -> String {
+ 	with_class_name(hwnd, |class| {
+@@ -114,9 +138,13 @@ fn with_class_name<R>(hwnd: HWND, inspect: impl FnOnce(&str) -> R) -> R {
+ 
+ /// Whether `hwnd`'s top-level window currently owns the foreground.
+ pub(super) fn owns_foreground(hwnd: HWND) -> bool {
++	foreground_root() == Some(root(hwnd))
++}
++
++pub(super) fn foreground_root() -> Option<HWND> {
+ 	// SAFETY: GetForegroundWindow has no preconditions.
+ 	let foreground = unsafe { GetForegroundWindow() };
+-	!foreground.is_null() && root(foreground) == root(hwnd)
++	(!foreground.is_null()).then(|| root(foreground))
+ }
+ 
+ /// Whether `hwnd` is drawn by Chromium (its own class or a renderer child),
+@@ -738,10 +766,21 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
+ /// `WS_EX_NOACTIVATE` (explicit `SetForegroundWindow` bypasses it), disabling
+ /// foreign windows (synchronous, racy and potentially permanent on a hang), or
+ /// restoring focus afterward (already disturbed the user and changed z-order).
+-pub(super) fn ensure_pattern_safe(root: HWND) -> CoreResult<()> {
++pub(super) fn ensure_pattern_safe(root: HWND, chrome_provider: bool) -> CoreResult<()> {
++	// SAFETY: these calls only query the resolved window.
++	if unsafe { IsWindow(root) } == 0 {
++		return Err(DesktopError::window_not_found("the UI Automation window no longer exists"));
++	}
++	if unsafe { IsWindowEnabled(root) } == 0 {
++		return Err(DesktopError::input_failed(format!(
++			"UI Automation window {} is disabled; no action was sent. Dismiss its modal dialog first.",
++			root.expose_provenance()
++		)));
++	}
+ 	// SAFETY: GetForegroundWindow has no preconditions.
+ 	if !in_front(root, unsafe { GetForegroundWindow() })
+-		&& (is_xaml_host(root)
++		&& (chrome_provider
++			|| is_xaml_host(root)
+ 			|| with_class_name(root, |class| is_chromium_class(class) || is_wpf_class(class))
+ 			|| has_chromium_descendant(root))
+ 	{
+@@ -816,14 +855,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
+ 		)
+ }
+ 
+-/// Sends a system or `WinForms` button its own `BM_CLICK` message and waits
+-/// for the answer. A reply alone does not prove that the app acted on it.
+-/// UI Automation's `Invoke` on these buttons activates their window first,
+-/// taking the foreground and the user's next keys, and a press and release
+-/// posted to the button can leave it unclicked. An automatic check box must
+-/// change state and an automatic radio button must end up checked, or the click
+-/// is reported as not taken. The click is sent only while the button is still
+-/// an enabled one inside `top`, the top-level window it was found in.
++/// Queues `BM_CLICK` so app code runs in its own message loop, not in an
++/// input-synchronous callback that can reject outgoing COM calls. Enqueueing
++/// does not prove delivery. Native check boxes and radio buttons also read
++/// back their state, without sending another click.
+ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+ 	let id = hwnd.expose_provenance();
+ 	if let Some(reason) = uipi_block(hwnd) {
+@@ -834,8 +869,7 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+ 	// SAFETY: GetWindowLongW only queries the handle.
+ 	let kind = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & 0xf;
+ 	let checkable = native_auto_button(hwnd);
+-	let send = |message| send_message_within(hwnd, message, 0, 0, false, operation_wait_ms());
+-	let check_state = || send(BM_GETCHECK).ok();
++	let check_state = || send_message_within(hwnd, BM_GETCHECK, 0, 0, false, operation_wait_ms()).ok();
+ 	let before = if checkable {
+ 		Some(check_state().ok_or_else(|| {
+ 			DesktopError::input_failed(format!(
+@@ -858,48 +892,49 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+ 	// The point past which a fenced AX request reports `AxUnconfirmed` rather
+ 	// than `Timeout` if its reply wait ends: from here the click may land.
+ 	control::dispatching()?;
+-	// A click that may have landed is reported as `InputFailed` with wording
+-	// that says so, not `AxUnconfirmed`: naming its target would query the same
+-	// possibly blocked app again.
+-	match send(BM_CLICK) {
+-		Ok(_) => {},
+-		Err(Unanswered::NoAnswer) => {
+-			return Err(DesktopError::input_failed(format!(
+-				"button {id}'s BM_CLICK was not confirmed and may already have taken effect; inspect \
+-				 the target before clicking again"
+-			)));
+-		},
+-		Err(Unanswered::Undelivered | Unanswered::OtherThread) => {
+-			return Err(DesktopError::input_failed(format!(
+-				"button {id} could not be sent BM_CLICK; nothing was clicked"
+-			)));
+-		},
+-	}
+-	let Some(before) = before else { return Ok(()) };
+-	// A control destroyed by its click reads as no answer here: the click may
+-	// have landed without changing anything.
+-	let Some(after) = check_state() else {
++	// SAFETY: BM_CLICK takes no pointers. Windows validates the checked HWND.
++	if unsafe { PostMessageW(hwnd, BM_CLICK, 0, 0) } == 0 {
+ 		return Err(DesktopError::input_failed(format!(
+-			"button {id} answered BM_CLICK but did not report its check state afterwards, so the \
+-			 click may have taken effect; inspect the target before clicking again"
+-		)));
+-	};
+-	let taken = if kind as i32 == BS_AUTORADIOBUTTON {
+-		after == BST_CHECKED as isize
+-	} else {
+-		after != before
+-	};
+-	if !taken {
+-		let state = if kind as i32 == BS_AUTORADIOBUTTON {
+-			"it was not checked after the click"
+-		} else {
+-			"its check state did not change"
+-		};
+-		return Err(DesktopError::input_failed(format!(
+-			"button {id} answered BM_CLICK but {state}; the app may have refused the click"
++			"Windows could not queue BM_CLICK for button {id}: {}; no click was sent",
++			std::io::Error::last_os_error()
+ 		)));
+ 	}
+-	Ok(())
++	let Some(before) = before else { return Ok(()) };
++	let radio = kind as i32 == BS_AUTORADIOBUTTON;
++	confirm_queued_click(
++		hwnd,
++		|| check_state().map(|after| if radio { after == BST_CHECKED as isize } else { after != before }),
++		if radio { "it was not checked" } else { "its check state did not change" },
++	)
++}
++
++/// A sent state query can overtake a posted click. Read for a short period,
++/// but never send another click when delivery or state is uncertain.
++pub(super) fn confirm_queued_click(
++	hwnd: HWND,
++	mut changed: impl FnMut() -> Option<bool>,
++	unchanged: &str,
++) -> CoreResult<()> {
++	let id = hwnd.expose_provenance();
++	let deadline = Instant::now() + Duration::from_millis(350);
++	loop {
++		control::check()?;
++		match changed() {
++			Some(true) => return Ok(()),
++			Some(false) => {},
++			None => return Err(DesktopError::input_failed(format!(
++				"button {id} did not report its check state after BM_CLICK was queued; the click \
++				 may have taken effect. Inspect the target before clicking again."
++			))),
++		}
++		let remaining = deadline.saturating_duration_since(Instant::now());
++		if remaining.is_zero() {
++			return Err(DesktopError::input_failed(format!(
++				"BM_CLICK was queued for button {id}, but {unchanged}; inspect the target before clicking again"
++			)));
++		}
++		control::wait(remaining.min(Duration::from_millis(10)))?;
++	}
+ }
+ 
+ #[cfg(test)]
+@@ -1158,6 +1193,7 @@ pub(super) mod tests {
+ 		static MOVE_ON_CHECK: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
+ 		static DESTROY_ON_CLICK: Cell<bool> = const { Cell::new(false) };
+ 		static CLICK_MESSAGES: Cell<usize> = const { Cell::new(0) };
++		static SYNC_CLICKS: Cell<usize> = const { Cell::new(0) };
+ 		static PRESSED_AT: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+ 	}
+ 
+@@ -1218,6 +1254,10 @@ pub(super) mod tests {
+ 	) -> LRESULT {
+ 		if message == BM_CLICK {
+ 			CLICK_MESSAGES.with(|clicks| clicks.set(clicks.get() + 1));
++			// SAFETY: only checks the current thread's dispatch context.
++			if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::InSendMessageEx(null_mut()) } != 0 {
++				SYNC_CLICKS.with(|clicks| clicks.set(clicks.get() + 1));
++			}
+ 		}
+ 		if message == WM_LBUTTONDOWN {
+ 			let point = (i32::from(lparam as i16), i32::from((lparam >> 16) as i16));
+@@ -1328,6 +1368,7 @@ pub(super) mod tests {
+ 	/// pressed ([`pressed_at`]) from now on.
+ 	pub(in crate::desktop::win32) fn record(button: HWND) {
+ 		CLICK_MESSAGES.with(|clicks| clicks.set(0));
++		SYNC_CLICKS.with(|clicks| clicks.set(0));
+ 		PRESSED_AT.with(|pressed| pressed.set(None));
+ 		subclass(button, Some(recording_button));
+ 	}
+@@ -1340,13 +1381,17 @@ pub(super) mod tests {
+ 		CLICK_MESSAGES.with(Cell::get)
+ 	}
+ 
++	pub(in crate::desktop::win32) fn synchronous_clicks() -> usize {
++		SYNC_CLICKS.with(Cell::get)
++	}
++
+ 	/// Client point of the last `WM_LBUTTONDOWN` a recorded button received.
+ 	pub(in crate::desktop::win32) fn pressed_at() -> Option<(i32, i32)> {
+ 		PRESSED_AT.with(Cell::get)
+ 	}
+ 
+ 	#[test]
+-	fn button_clicks_land_before_returning_and_unchanged_check_boxes_fail() {
++	fn queued_button_clicks_land_once_and_unchanged_check_boxes_fail() {
+ 		let fixture = ButtonThread::new();
+ 		let parent_id = fixture.run(|| button_parent() as usize);
+ 		let parent = parent_id as HWND;
+@@ -1357,14 +1402,16 @@ pub(super) mod tests {
+ 		unsafe {
+ 			let check = |button| SendMessageW(button, BM_GETCHECK, 0, 0);
+ 
+-			// Synchronous delivery must finish before click_button reports
+-			// success.
++			// The fixture's queue marker runs after BM_CLICK. The callback
++			// must not run in another thread's input-synchronous send.
+ 			let pushed = child(BS_PUSHBUTTON);
+ 			let group = child(BS_GROUPBOX);
+ 			assert_eq!(native_button(pushed), Some(NativeButton::Enabled));
+ 			assert_eq!(native_button(group), None);
++			let pushed_id = pushed as usize;
++			fixture.run(move || record(pushed_id as HWND));
+ 			click_button(pushed, parent).unwrap();
+-			assert_eq!(fixture.run(clicks), 1);
++			assert_eq!(fixture.run(|| (clicks(), click_messages(), synchronous_clicks())), (1, 1, 0));
+ 			EnableWindow(pushed, 0);
+ 			assert_eq!(native_button(pushed), Some(NativeButton::Disabled));
+ 			// A pointer click on a Win32 owner-drawn button stays a click at
+@@ -1434,7 +1481,7 @@ pub(super) mod tests {
+ 	}
+ 
+ 	#[test]
+-	fn same_thread_buttons_do_not_take_the_synchronous_click_route() {
++	fn same_thread_buttons_do_not_take_the_cross_thread_click_route() {
+ 		let parent = button_parent();
+ 		let pushed = button(parent, "BUTTON", BS_PUSHBUTTON as u32);
+ 		// Observe the routing decision, without entering a modal handler or
+@@ -1490,6 +1537,74 @@ pub(super) mod tests {
+ 		}
+ 	}
+ 
++	#[test]
++	fn chromium_proxies_resolve_to_the_host_but_activating_popups_keep_their_own_target() {
++		use uiautomation::{UIAutomation, types::Handle};
++
++		use crate::desktop::{ax::AxHandle, backend::AxBackend, win32::ax::Win32Ax};
++
++		let fixture = ButtonThread::new();
++		let (host, hidden, proxy, popup, modal) = fixture.run(|| {
++			let class = wide("Chrome_WidgetWin_8");
++			// SAFETY: the class name is valid for registration and creation.
++			let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
++			assert_ne!(unsafe {
++				RegisterClassW(&WNDCLASSW {
++					lpfnWndProc: Some(DefWindowProcW),
++					hInstance: instance,
++					lpszClassName: class.as_ptr(),
++					..Default::default()
++				})
++			}, 0);
++			let host = window("STATIC", rect(-30_000, -30_000, -29_800, -29_800));
++			let create = |style, extended, visible| {
++				// SAFETY: the fixture owns the host and the class name is live.
++				let hwnd = unsafe {
++					CreateWindowExW(extended, class.as_ptr(), class.as_ptr(), style,
++						-30_000, -30_000, 120, 80, host, null_mut(), instance, std::ptr::null())
++				};
++				assert!(!hwnd.is_null());
++				if visible {
++					// SAFETY: show only the owned window, without activating it.
++					assert_ne!(unsafe {
++						SetWindowPos(hwnd, null_mut(), 0, 0, 0, 0,
++							SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER)
++					}, 0);
++				}
++				hwnd.expose_provenance()
++			};
++			// SAFETY: these queries inspect only the live fixture windows.
++			let popup = create(WS_POPUP, 0, true);
++			unsafe {
++				assert_eq!(GetWindow(popup as HWND, GW_OWNER), host);
++				assert_ne!(IsWindowVisible(popup as HWND), 0);
++				assert_ne!(IsWindowEnabled(host), 0);
++			}
++			(host.expose_provenance(), create(WS_POPUP, 0, false),
++				create(WS_POPUP, WS_EX_NOACTIVATE, true), popup,
++				create(WS_POPUP | WS_CAPTION, 0, true))
++		});
++
++		let automation = UIAutomation::new().unwrap();
++		let element = |id| automation.element_from_handle(Handle::from(id as isize)).unwrap();
++		let mut ax = Win32Ax::new_initialized();
++		for (id, expected) in [(hidden, host), (proxy, host), (popup, popup), (modal, modal)] {
++			assert_eq!(ax.host_root(&element(id)), Some(expected as HWND));
++		}
++		assert!(!in_front(popup as HWND, host as HWND));
++		assert!(!in_front(host as HWND, popup as HWND));
++		assert_ne!(foreground_root(), Some(popup as HWND));
++		let refusal = ax.perform(&AxHandle::Uia(element(popup), None), "press").unwrap_err();
++		assert_eq!(refusal.code, ErrorCode::BackgroundUnavailable);
++		assert!(refusal.message.starts_with(&format!("window {popup} ")), "{refusal:?}");
++		fixture.run(move || {
++			// SAFETY: the fixture owns the host and its popups.
++			unsafe { EnableWindow(host as HWND, 0) };
++			assert_eq!(ensure_pattern_safe(host as HWND, true).unwrap_err().code, ErrorCode::InputFailed);
++			unsafe { DestroyWindow(host as HWND) };
++		});
++	}
++
+ 	/// Posted to the WPF window: it prints `mark` after queued WPF clicks.
+ 	const MARK: u32 = WM_APP + 7;
+ 	/// Posted to the WPF window: it opens its context menu.

@@ -24,7 +24,7 @@ test("Chromium scorecard requires a settled AX count and one refusal naming the 
 	assert.deepEqual(check([one, one]), { count: 1, effect: true, expectedRefusal: false });
 	assert.equal(check([zero, zero], text.replace("Notepad, ", "")).expectedRefusal, false);
 	assert.equal(check([zero, zero], text.replace(" Ask the user", " Close the covering app. Ask the user")).expectedRefusal, false);
-	assert.equal(check([one, one], "press performed", false).effect, true);
+	assert.equal(check([one, one], "press sent", false).effect, true);
 });
 
 test("WebView2 scorecard rejects a sent click with zero presses and checks the foreground-lock refusal", () => {

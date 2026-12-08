@@ -15,7 +15,7 @@ const { callTool, shutdown, useNative } = await import("../server/tools.mjs");
 const activationRefused = "InputFailed: Windows refused to activate the exact target window 1; no input was sent";
 
 async function withBrowser(test) {
-	const state = { front: "2", clicks: 0, presses: 0, clickModes: [], typed: [], keys: [], pressAttempts: [] };
+	const state = { front: "2", clicks: 0, presses: 0, clickModes: [], typed: [], keys: [], pressAttempts: [], activations: [] };
 	class Session {
 		capabilities = { backend: "win32", takeover: true };
 		screenState = {};
@@ -47,12 +47,14 @@ async function withBrowser(test) {
 		async axParent(ref) { return state.elements?.[ref]?.parent; }
 		async axPerform(ref, action) {
 			state.pressAttempts.push([ref, action]);
-			if (state.front !== "1")
-				throw new Error("BackgroundUnavailable: window 1 (Chrome_WidgetWin_1) can take foreground during UI Automation actions; no action was sent; use coordinate input instead");
+			const target = state.pressTarget ?? "1";
+			if (state.front !== target)
+				throw new Error(`BackgroundUnavailable: window ${target} (Chrome_WidgetWin_1) can take foreground during UI Automation actions; no action was sent; use coordinate input instead`);
 			state.presses++;
 		}
 		async raiseWindow(id) {
 			if (id === "2" && state.blockRestore) throw new Error("could not restore previous focus");
+			state.activations.push(id);
 			state.front = id;
 			state.afterRaise?.(id);
 		}
@@ -187,8 +189,24 @@ test("a failed text chunk reports earlier input progress even if it sent nothing
 test("the default takes over for a foreground-only AX press and hands focus back", async () => {
 	await withBrowser(async state => {
 		const pressed = await invoke("element_press", { ref: "e1" });
-		assert.match(pressed.content.map(c => c.text).join("\n"), /^press performed on e1[\s\S]*ran in takeover.*focus was handed back/);
+		assert.match(pressed.content.map(c => c.text).join("\n"), /^press sent on e1[\s\S]*ran in takeover.*focus was handed back/);
 		assert.deepEqual([state.presses, state.front, state.clicks], [1, "2", 0]);
+	});
+});
+
+test("#91 takeover raises the separate popup, not its owner", async () => {
+	await withBrowser(async state => {
+		state.pressTarget = "2";
+		state.front = "1";
+		await invoke("element_press", { ref: "e1" });
+		assert.deepEqual(state.activations, ["2", "1"]);
+		assert.deepEqual([state.presses, state.front], [1, "1"]);
+
+		state.front = "2";
+		state.activations.length = 0;
+		await invoke("element_press", { ref: "e1" });
+		assert.deepEqual(state.activations, []);
+		assert.deepEqual([state.presses, state.front], [2, "2"]);
 	});
 });
 
@@ -254,10 +272,7 @@ test("#20 a visible tab Close and another Chromium Close control keep their AX a
 			e1: tabClose(28, 28, false),
 			e2: { title: "Close", width: 0, height: 0, attributes: [["FrameworkId", "STRING(Chrome)"], ["ClassName", "STRING(Button)"]] },
 		};
-		for (const ref of ["e1", "e2"]) {
-			const result = await invoke("element_press", { ref });
-			assert.match(result.content[0].text, new RegExp(`^press performed on ${ref}\\b`));
-		}
+		for (const ref of ["e1", "e2"]) await invoke("element_press", { ref });
 		assert.deepEqual(state.pressAttempts, [["e1", "press"], ["e2", "press"]]);
 	});
 });
@@ -274,10 +289,7 @@ test("#20 matching Chromium page classes do not make a button a native tab Close
 			e14: { parent: { ref: "e15", role: "textarea", nativeRole: "Document" } },
 			e15: { parent: { ref: "e11", role: "window" } },
 		};
-		for (const ref of ["e1", "e2", "e3"]) {
-			const result = await invoke("element_press", { ref });
-			assert.match(result.content[0].text, new RegExp(`^press performed on ${ref}\\b`));
-		}
+		for (const ref of ["e1", "e2", "e3"]) await invoke("element_press", { ref });
 		assert.deepEqual(state.pressAttempts, [["e1", "press"], ["e2", "press"], ["e3", "press"]]);
 	});
 });
@@ -308,10 +320,7 @@ test("#20 a missing node is stale, but incomplete bounds alone do not refuse a p
 		};
 		state.missingNode = "e1";
 		await assert.rejects(invoke("element_press", { ref: "e1" }), /^Error: StaleRef: e1 expired/);
-		for (const ref of ["e2", "e3"]) {
-			const result = await invoke("element_press", { ref });
-			assert.match(result.content[0].text, new RegExp(`^press performed on ${ref}\\b`));
-		}
+		for (const ref of ["e2", "e3"]) await invoke("element_press", { ref });
 		assert.deepEqual(state.pressAttempts, [["e2", "press"], ["e3", "press"]]);
 	});
 });

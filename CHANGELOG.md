@@ -2,6 +2,15 @@
 
 All notable changes to this plugin. Versions follow [Semantic Versioning](https://semver.org/). The release workflow publishes the section of the tagged version as the GitHub release notes.
 
+## [Unreleased]
+
+### Fixed
+
+- Confirm Chromium click targets through passive WebView content. Keep warnings when another control is in the way or the pointer hit cannot be confirmed.
+- Use the visible WebView host for accessibility actions without treating its modal dialogues as the same window. Queue native button actions so Save As can complete outside the input callback.
+- Return confirmed focus or `null` without activation. Skip duplicate accessibility refs and match whole roles in window and scoped queries.
+- Report checkbox and radio state when the provider exposes it. Leave unsupported state absent.
+
 ## [0.14.0] - 2026-12-08
 
 ### Changed

@@ -1,5 +1,6 @@
 param([string]$Title, [switch]$WatchClicks, [string]$KeyLog, [string]$MarkerColor, [int]$Left, [int]$Top,
-    [string]$SavePath, [string]$SaveContents, [switch]$DesktopProbe, [switch]$HoldForeground)
+    [string]$SavePath, [string]$SaveContents, [switch]$DesktopProbe, [switch]$LockOnClick,
+    [string]$ProbeLog)
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $form = New-Object Windows.Forms.Form
 $form.Text = $Title
@@ -12,11 +13,6 @@ if ($DesktopProbe) {
     $form.ClientSize = New-Object Drawing.Size(340, 100)
     $form.StartPosition = 'Manual'
     $form.Location = New-Object Drawing.Point(10, 10)
-    if ($HoldForeground) {
-        Add-Type -Name Foreground -Namespace Scorecard -MemberDefinition '[DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint value);'
-        $form.Add_Activated({ [void][Scorecard.Foreground]::LockSetForegroundWindow(1) })
-        $form.Add_FormClosed({ [void][Scorecard.Foreground]::LockSetForegroundWindow(2) })
-    }
     [void]$form.ShowDialog()
     return
 }
@@ -28,6 +24,23 @@ if ($MarkerColor) {
     $form.ClientSize = New-Object Drawing.Size(180, 120)
     $form.TopMost = $true
     $form.BackColor = [Drawing.ColorTranslator]::FromHtml($MarkerColor)
+    if ($LockOnClick) {
+        Add-Type -Name Foreground -Namespace Scorecard -MemberDefinition '[DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint value);'
+        $form.Add_FormClosed({ [void][Scorecard.Foreground]::LockSetForegroundWindow(2) })
+    }
+    if ($WatchClicks) {
+        $button = New-Object Windows.Forms.Button
+        $button.Text = 'Cover clicks 0'
+        $button.Dock = 'Fill'
+        $button.Add_Click({
+            $button.Text = 'Cover clicks ' + (1 + [int]($button.Text -split ' ')[-1])
+            if ($LockOnClick) {
+                $locked = [Scorecard.Foreground]::LockSetForegroundWindow(1)
+                [IO.File]::WriteAllText($ProbeLog, "$locked")
+            }
+        })
+        [void]$form.Controls.Add($button)
+    }
     [void]$form.ShowDialog()
     return
 }

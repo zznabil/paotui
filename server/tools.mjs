@@ -778,8 +778,8 @@ function checkInputReady(ctx, s) {
 async function checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabledError, target) {
 	const gecko = isGecko(attributes);
 	const scope = gecko ? target : refTargets.get(ref);
-	// Refs are scoped by the addon; Gecko may be hit-tested in a different scope than the original lookup.
-	const id = gecko || scope === undefined ? runtimeId(attributes) : undefined;
+	// The hit-test and the original read can assign different refs to the same UIA element.
+	const id = runtimeId(attributes);
 	const hitsElement = async (x, y) => {
 		checkInputReady(ctx, s);
 		const seen = new Set();
@@ -787,19 +787,23 @@ async function checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabled
 		if (gecko && (node.role === "link" || node.role === "group"))
 			hit = await geckoContentOwner(s, hit, node.role) ?? hit;
 		while (hit?.ref && !seen.has(hit.ref)) {
-			if (hit.ref === ref || (id && runtimeId(await s.axAttributes(hit.ref)) === id)) {
+			const alternate = id && hit.role === node.role && hit.title === node.title;
+			if (hit.ref === ref || (alternate && runtimeId(await s.axAttributes(hit.ref)) === id)) {
 				if (hit.enabled === false) throw new Error(disabledError);
 				return true;
 			}
+			// A host window alone does not identify the control under the pointer.
+			if (hit.role === "window") break;
 			// A separate control owns the hit even when disabled or when its label was hit.
 			// A group may wrap passive content if it has no action of its own.
-			const passive = PASSIVE_HIT_ROLES.has(hit.role) || (!gecko && seen.size > 0 && hit.role === "group");
-			if (!passive || !hit.actions?.every(action => action === "scrollintoview")) return false;
+			const passive = PASSIVE_HIT_ROLES.has(hit.role) || (!gecko && hit.role === "group");
+			if (!passive || hit.actions?.some(action => action !== "scrollintoview")) return false;
 			seen.add(hit.ref);
 			hit = await s.axParent(hit.ref);
 		}
-		return false;
+		return null;
 	};
+	let allMismatch = true;
 	// The bounds have already been clipped to the window. Keep integer points inside even at fractional origins.
 	const pointAt = (start, length, fraction) =>
 		Math.max(Math.ceil(start), Math.min(Math.ceil(start + length) - 1, Math.floor(start + length * fraction)));
@@ -808,11 +812,16 @@ async function checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabled
 		for (const fx of [0.5, 0.125, 0.875]) {
 			const x = pointAt(bounds.x, bounds.width, fx);
 			const y = pointAt(bounds.y, bounds.height, fy);
-			if (!await hitsElement(x, y)) continue;
-			await sleep(CHROMIUM_HIT_SETTLE_MS);
-			if (await hitsElement(x, y)) return { x, y };
+			let hit = await hitsElement(x, y);
+			if (hit === true) {
+				await sleep(CHROMIUM_HIT_SETTLE_MS);
+				hit = await hitsElement(x, y);
+				if (hit === true) return { point: { x, y } };
+			}
+			allMismatch &&= hit === false;
 		}
 	}
+	return { allMismatch };
 }
 
 const exactWindow = (a, b) => !!a && !!b && String(a.id) === String(b.id) && a.pid !== undefined && a.pid === b.pid;
@@ -915,16 +924,23 @@ async function clickBrowserElement(ctx, s, ref, attributes, engine, browser, opt
 		if (!(bounds.width >= 1 && bounds.height >= 1)) throw new Error(noPoint);
 		// Prepare the native frame before the hit-test, so a capture cannot interpose before the click.
 		await framePoints(s, ctx, { target, frame: "window" }, [], win);
-		let point;
+		let check;
+		let failure;
 		try {
-			point = await checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabled, target);
+			check = await checkedClickPoint(ctx, s, node, ref, attributes, bounds, disabled, target);
 		} catch (error) {
 			checkInputReady(ctx, s);
 			const message = error?.message ?? String(error);
 			if (!/^(?:AxFailed|AxUnsupported|AxUnconfirmed|Timeout):/.test(message)) throw error;
-			ctx.verificationWarnings.push(`Pointer verification failed: ${message}`);
+			failure = `Pointer verification failed: ${message}`;
 		}
-		if (!point) ctx.verificationWarnings.push(`No checked pointer point reaches the ${engine} element; using the centre of its visible bounds. The click may reach another control.`);
+		const point = check?.point;
+		if (!point) {
+			const diagnostic = failure ?? (check?.allMismatch
+				? `No checked pointer point reaches the ${engine} element`
+				: `Pointer verification unavailable for the ${engine} element`);
+			ctx.verificationWarnings.push(`${diagnostic}; using the centre of its visible bounds. The click may reach another control.`);
+		}
 		const intended = point ?? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 		const [p] = await framePoints(s, ctx, { target, frame: "window" }, [{ x: intended.x - win.x, y: intended.y - win.y }], win);
 		const current = (await snapshotWindows(browser.probe))?.find(w =>
@@ -1484,21 +1500,37 @@ const SLOW_FIND_MS = Number(process.env.PAOTUI_SLOW_FIND_MS ?? 1000);
 /** Most nodes subtreeQuery reads before it stops, so a huge container cannot run past the call deadline. */
 const SUBTREE_MAX = 3000;
 const has = (field, text) => text === undefined || String(field ?? "").toLowerCase().includes(String(text).toLowerCase());
+const compactRole = role => String(role ?? "").toLowerCase().replace(/[ _-]/g, "");
+const queryRole = role => role === "radiobutton" ? "radio" : role;
+
+function hasRole(node, wanted) {
+	if (!wanted) return false;
+	const printed = queryRole(compactRole(node.role));
+	if (printed === wanted) return true;
+	// UIA calls the container Tab and the item TabItem; "tab" names the item.
+	return !(wanted === "tab" && printed === "tabgroup") && queryRole(compactRole(node.nativeRole)) === wanted;
+}
 /**
  * ax_find inside one container: a breadth-first walk of its descendants with the
  * native query's matching (role equal, title/value case-insensitive substrings).
  * Each node costs a few ms, so a small container answers far faster than a window walk.
  */
 async function subtreeQuery(s, ref, q) {
-	const role = q.role?.toLowerCase();
+	const role = q.role ? queryRole(compactRole(q.role)) : undefined;
+	const limit = Math.min(q.limit ?? 100, 5000);
+	if (limit <= 0) return [];
 	const found = [];
 	const queue = [ref];
-	let seen = 0;
-	while (queue.length && found.length < (q.limit ?? Infinity) && seen < SUBTREE_MAX) {
-		const kids = (await s.axChildren(queue.shift())) ?? [];
-		for (const n of kids) {
-			seen++;
-			if ((!role || [n.role, n.nativeRole].some(r => String(r ?? "").toLowerCase() === role)) && has(n.title, q.title) && has(n.value, q.value)) found.push(n);
+	const seen = new Set(queue);
+	for (let i = 0; i < queue.length; i++) {
+		for (const n of (await s.axChildren(queue[i])) ?? []) {
+			if (seen.has(n.ref)) continue;
+			if (seen.size > SUBTREE_MAX) return found;
+			seen.add(n.ref);
+			if ((role === undefined || hasRole(n, role)) && has(n.title, q.title) && has(n.value, q.value)) {
+				found.push(n);
+				if (found.length === limit) return found;
+			}
 			if (n.childCount > 0) queue.push(n.ref);
 		}
 	}
@@ -1659,11 +1691,11 @@ const TOOLS = [
 	tool(
 		"ax_find",
 		"Find elements",
-		"Query a window's AX tree by role/title/value; returns element records with refs and global desktop bounds. title and value match substrings (case-insensitive); exact matches come first, and exact: true returns only those.",
+		"Query a window's AX tree by role/title/value. Returns element refs, desktop bounds and selected/checked state when available. Roles match whole names or aliases. Title and value match substrings (case-insensitive); exact matches come first, and exact: true returns only those.",
 		obj(
 			{
 				target: TARGET,
-				role: str("Role, e.g. button, textfield."),
+				role: str("Whole role, e.g. tab, tabgroup, table, textfield, or a native alias such as TabItem or Edit."),
 				title: str("Label (substring)."),
 				value: str("Value (substring)."),
 				exact: bool("Only elements whose whole title/value equals the given text (case-insensitive, trimmed)."),
@@ -1720,7 +1752,10 @@ const TOOLS = [
 		RO,
 		async (a, ctx) => [json(await (await getSession(ctx)).axElementAt(a.target ?? "desktop", a.x, a.y))],
 	),
-	tool("ax_focused", "Focused element", "The element holding keyboard focus, or null.", obj({}), RO, async (a, ctx) => [json(await (await getSession(ctx)).axFocused())]),
+	tool("ax_focused", "Focused element", "The confirmed keyboard focus, or null when unavailable. Does not activate windows.", obj({}), RO, async (a, ctx) => {
+		const node = await (await getSession(ctx)).axFocused();
+		return [json(node?.focused === true ? node : null)];
+	}),
 	tool(
 		"menu_items",
 		"List menu items",
@@ -1909,7 +1944,7 @@ const TOOLS = [
 			const target = gecko ? browser.target : refTargets.get(a.ref);
 			const prepare = browser ? windows => requireGeckoForeground(browser, "press", windows)
 				: activate && isChromiumTabClose(attributes) ? prepareTabClose(s, a.ref) : undefined;
-			const lines = await watchAction(ctx, s, `${action} performed on ${a.ref}`, target,
+			const lines = await watchAction(ctx, s, `${action} sent on ${a.ref}`, target,
 				() => s.axPerform(a.ref, key), prepare);
 			if (!lines.includes(RECYCLED)) lines.push("Verify with a fresh read.");
 			return [text(lines.join("\n"))];

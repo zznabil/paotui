@@ -174,7 +174,7 @@ test("#39 a guarded AX press takes over in fallback and restores focus", async (
 			throw new Error("BackgroundUnavailable: window 1 (Chrome_WidgetWin_1) can take foreground during UI Automation actions; no action was sent; use coordinate input instead");
 		presses++;
 	};
-	assert.match(await run("element_press", { ref: "e1" }), /^press performed on e1[\s\S]*element_press ran in takeover.*focus was handed back/);
+	assert.match(await run("element_press", { ref: "e1" }), /^press sent on e1[\s\S]*element_press ran in takeover.*focus was handed back/);
 	assert.deepEqual([presses, front], [1, "2"]);
 	assert.equal(called("axPerform").length, 2);
 	assert.equal(called("axClick").length, 0);
@@ -313,11 +313,61 @@ test("#46 separate Invoke and Toggle actions warn when no checked pointer point 
 	assert.equal(called("click").length, 3);
 });
 
+test("#90 passive content and alternate UIA refs confirm the same click target", async () => {
+	await chromiumClickFixture("1");
+	const target = { ...webButton, title: "Save" };
+	const alternate = { ...target, ref: "e6" };
+	const image = { ref: "e5", role: "image" };
+	const overlay = { ...target, ref: "e7", title: "Overlay" };
+	const identity = ["RuntimeId", "ARRAY(42, 17, -3)"];
+	let delivered;
+	impl.axNode = async () => target;
+	impl.axAttributes = async ref => {
+		assert.ok([target.ref, alternate.ref].includes(ref), "only viable alternate refs need an identity read");
+		return [...webAttributes, identity];
+	};
+	impl.axElementAt = async (_scope, x) => x < 174 ? image : overlay;
+	impl.axParent = async ref => ref === image.ref ? alternate : undefined;
+	impl.click = async (_id, x) => { delivered = x < 37 ? "Save" : "Overlay"; };
+
+	const reply = await start("element_click", { ref: target.ref });
+	assert.deepEqual(reply.structuredContent.verificationWarnings, []);
+	assert.equal(delivered, "Save");
+	assert.equal(called("click").length, 1);
+});
+
 test("a failed Chromium hit-test warns and delivers the click once", async () => {
 	await chromiumClickFixture("1");
 	impl.axElementAt = async () => { throw new Error("AxFailed: hit-test unavailable"); };
-	assert.match(await run("element_click", { ref: "e1" }), /Pointer verification failed.*hit-test unavailable/);
+	const reply = await start("element_click", { ref: "e1" });
+	assert.deepEqual(reply.structuredContent.verificationWarnings, [
+		"Pointer verification failed: AxFailed: hit-test unavailable; using the centre of its visible bounds. The click may reach another control.",
+	]);
 	assert.equal(called("click").length, 1);
+});
+
+for (const composition of [false, true]) {
+	test(`#90 ${composition ? "a composition host image" : "an empty hit-test"} leaves pointer evidence unavailable`, async () => {
+		await chromiumClickFixture("1");
+		const image = { ref: "e5", role: "image" };
+		impl.axElementAt = async () => composition ? image : null;
+		impl.axParent = async ref => ref === image.ref ? { ref: "e6", role: "window" } : null;
+		const reply = await start("element_click", { ref: "e1" });
+		assert.match(reply.structuredContent.verificationWarnings[0], /^Pointer verification unavailable/);
+		assert.equal(reply.structuredContent.verificationWarnings.length, 1);
+		assert.equal(called("click").length, 1);
+	});
+}
+
+test("#90 a proven edge mismatch does not make an unresolved centre a proven miss", async () => {
+	await chromiumClickFixture("1");
+	const overlay = { ref: "e3", role: "button", title: "Edge overlay" };
+	impl.axElementAt = async (_scope, x, y) => x === 150 && y === 94 ? overlay : null;
+	const reply = await start("element_click", { ref: "e1" });
+	assert.deepEqual(reply.structuredContent.verificationWarnings, [
+		"Pointer verification unavailable for the Chromium element; using the centre of its visible bounds. The click may reach another control.",
+	]);
+	assert.deepEqual(called("click"), [["click", "1", 40, 28, { takeover: true, returnFocus: true }]]);
 });
 
 for (const reason of ["PermissionDenied: restricted target", "UserStopped: physical Escape", "InputFailed: the element is disabled"]) {
@@ -436,7 +486,7 @@ test("#46 unscoped Chromium refs identify the top-level window before describing
 	];
 	impl.axQuery = async () => [{ ref: "e1", role: "button" }];
 	impl.axElementAt = async () => ({ ref: "e2", role: "button" });
-	impl.axFocused = async () => ({ ref: "e3", role: "button" });
+	impl.axFocused = async () => ({ ref: "e3", role: "button", focused: true });
 	impl.axAttributes = async ref => ref === "e4" ? [["NativeWindowHandle", "I4(8)"]]
 		: ref === "e5" ? [["NativeWindowHandle", "I4(1)"]]
 		: [...webAttributes, ["NativeWindowHandle", "I4(0)"]];
@@ -622,6 +672,15 @@ test("#3 a client cancel frees the queue even when the native call ignores it", 
 	assert.equal(await run("ax_focused"), "null");
 });
 
+test("#93 ax_focused returns null for an unfocused ancestor without changing the foreground", async () => {
+	const edit = { ref: "e7", role: "textfield", focused: true };
+	for (const node of [{ ref: "e6", role: "group", nativeRole: "Pane", focused: false }, null, edit]) {
+		impl.axFocused = async () => node;
+		assert.deepEqual(JSON.parse(await run("ax_focused")), node === edit ? edit : null);
+	}
+	assert.deepEqual(log, [["axFocused"], ["axFocused"], ["axFocused"]]);
+});
+
 test("#3 a native reply that its worker is still busy recycles the session", async () => {
 	impl.click = async () => {
 		throw new Error("AxUnconfirmed: desktop action may already have been sent, but the operation did not reply in time; inspect before retrying");
@@ -675,7 +734,7 @@ test("#4 element_press returns once the modal it opened appears, although Invoke
 	};
 	await start("ax_find", { target: "1" });
 	const reply = await run("element_press", { ref: "e1" });
-	assert.match(reply, /press performed on e1: delivered.*new window opened: id 2 "All done".*Do not repeat/);
+	assert.match(reply, /press sent on e1: delivered.*new window opened: id 2 "All done".*Do not repeat/);
 	assert.match(reply, /session was recycled/);
 	assert.doesNotMatch(reply, /Verify with a fresh read/);
 });
@@ -713,7 +772,7 @@ test("element_press delivers every press alias through the Windows default actio
 		presses++;
 	};
 	const aliases = ["AXInvoke", "AXPress", "invoke", "press", "  aXiNvOkE  "];
-	for (const action of aliases) assert.match(await run("element_press", { ref: "e1", action }), /performed on e1/);
+	for (const action of aliases) await run("element_press", { ref: "e1", action });
 	assert.equal(presses, aliases.length);
 });
 
@@ -1147,7 +1206,7 @@ test("#50 a focused WPF TextBlock directs the click to a verified clickable ance
 	await assert.rejects(start("element_click", { ref: "e1", takeover: false }), { message: wpfBackgroundOnlyRefusal +
 		"The element at the click point has no UI Automation press action. Use element_press on its clickable ancestor e2.",
 	});
-	assert.match(await run("element_press", { ref: "e2" }), /performed on e2/);
+	await run("element_press", { ref: "e2" });
 	assert.deepEqual(called("axPerform").map(([, target, action]) => [target, action]), [["e2", "press"]]);
 });
 
@@ -1631,6 +1690,39 @@ test("turn 10 ax_find within a container walks only that subtree and matches lik
 	assert.deepEqual(called("axChildren").map(c => c[1]).slice(0, 2), ["e5", "e7"]);
 });
 
+test("#94 scoped queries count shared and cyclic refs once without merging equal labels", async () => {
+	const duplicate = { ref: "e2", role: "button", title: "Open", childCount: 1 };
+	const other = { ...duplicate, ref: "e4", childCount: 0 };
+	const root = { ref: "e1", role: "group", childCount: 2 };
+	const branch = { ref: "e3", role: "group", childCount: 2 };
+	const children = { e1: [duplicate, branch], e2: [root], e3: [duplicate, other] };
+	impl.axChildren = async ref => children[ref];
+	const query = { target: "1", within: root.ref, role: "button", limit: 2 };
+	assert.deepEqual(JSON.parse(await run("ax_find", query)), [duplicate, other]);
+	assert.deepEqual(called("axChildren").map(([, ref]) => ref), ["e1", "e2", "e3"]);
+});
+
+test("#95 scoped role filters separate tab, table and tabgroup even with a small limit", async () => {
+	const nodes = [
+		{ ref: "e2", role: "table", nativeRole: "DataGrid" },
+		{ ref: "e3", role: "tabgroup", nativeRole: "Tab" },
+		{ ref: "e4", role: "tab", nativeRole: "TabItem" },
+		{ ref: "e5", role: "tab", nativeRole: "TabItem" },
+		{ ref: "e6", role: "radiobutton", nativeRole: "RadioButton" },
+	];
+	impl.axChildren = async () => nodes;
+	const q = { target: "1", within: "e1", limit: 1 };
+	for (const [role, expected] of [
+		["tab", 2], ["Tab Item", 2], ["table", 0], ["Data_Grid", 0],
+		["tabgroup", 1], ["Radio", 4], ["radio-button", 4],
+	]) {
+		assert.deepEqual(JSON.parse(await run("ax_find", { ...q, role })), [nodes[expected]], role);
+	}
+	for (const role of ["ta", " -_ "])
+		assert.deepEqual(JSON.parse(await run("ax_find", { ...q, role })), [], role);
+	assert.deepEqual(JSON.parse(await run("ax_find", { ...q, limit: 0 })), []);
+});
+
 test("turn 11 a slow whole-window ax_find suggests within; a fast one or a within search does not", async () => {
 	impl.listWindows = async () => [{ id: "1", pid: 5, app: "App", title: "Doc" }];
 	impl.axQuery = async () => (await sleep(90), [{ ref: "e1", role: "button", title: "OK" }]);
@@ -2026,7 +2118,7 @@ test("Gecko group clicks avoid an actionable child image in both pointer modes",
 	assert.equal(called("axPerform").length, 0);
 
 	await impl.raiseWindow("1");
-	assert.match(await run("element_press", { ref: group.ref }), /^press performed on e1/);
+	await run("element_press", { ref: group.ref });
 	assert.deepEqual(called("axPerform").map(([, target, action]) => [target, action]), [[group.ref, "press"]]);
 });
 
@@ -2352,7 +2444,7 @@ test("Gecko link content clicks its link only when the link is requested", async
 	assert.equal(called("click").length, 0);
 	assert.equal(called("axPerform").length, 0);
 	imageFocusable = false;
-	assert.match(await run("element_press", { ref: link.ref }), /^press performed on e1/);
+	await run("element_press", { ref: link.ref });
 	for (const takeover of [false, true])
 		assert.match(await run("element_click", { ref: link.ref, takeover }), /^element_click: sent/);
 	assert.equal(called("click").length, 2);
@@ -2380,7 +2472,7 @@ for (const role of ["image", "group"]) {
 		impl.axElementAt = async () => role === "image" ? node : caption;
 		impl.axPerform = async () => undefined;
 
-		assert.match(await run("element_press", { ref: node.ref }), /^press performed on e1/);
+		await run("element_press", { ref: node.ref });
 		assert.match(await run("element_click", { ref: node.ref, takeover: false }), /^element_click: sent/);
 		assert.deepEqual(called("axPerform").map(([, target, action]) => [target, action]), [[node.ref, "press"]]);
 		assert.equal(called("click").length, 1);

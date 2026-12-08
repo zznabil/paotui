@@ -120,6 +120,7 @@ export function scorecardV2({ ob, call, parse, windows, wait, sleep, dir, record
 		return counts;
 	};
 	const exactButton = (children, title) => children?.filter(node => node.role === "button" && node.title === title) ?? [];
+	const pointerConfirmed = reply => !/No checked pointer point|Pointer verification (?:failed|unavailable)/i.test(reply.text);
 	const positionBrowser = (target, maximize = false) => {
 		const command = "Add-Type -AssemblyName System.Windows.Forms; Add-Type -Name Native -Namespace Scorecard -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags); [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr h,int n); [DllImport(\"user32.dll\")] public static extern bool IsZoomed(IntPtr h);'; " +
 			`$h=[IntPtr]${Number(target)}; [void][Scorecard.Native]::SetWindowPos($h,[IntPtr](-1),0,0,0,0,19); ` +
@@ -578,7 +579,7 @@ const target = document.getElementById('target'), overlay = document.getElementB
 					throw new Error("scratch WebView2 window identity or foreground changed before the click");
 				const clicked = await call("element_click", { ref: exposedButton.ref });
 				const counts = (await readCounts(win.id, " count ")).map(titles => [...new Set(titles)].sort());
-				const effect = !clicked.isError && /^element_click: sent\b/.test(clicked.text)
+				const effect = !clicked.isError && /^element_click: sent\b/.test(clicked.text) && pointerConfirmed(clicked)
 					&& counts.every(sample => sample.join(", ") === "Overlay count 0, Target count 1");
 				detail(name, { centreHit: parse(hit)?.title, counts, reply: clicked.text });
 				check(name, { call: combine(discovery.reply, exposed, clicked), effect, note: `AX counters: ${JSON.stringify(counts)}. ${clicked.text}` });
@@ -642,7 +643,7 @@ function count(id, event) {
 					const clicked = await call("element_click", { ref: discovery.node.ref });
 					const counts = (await readCounts(win.id, `${state} `)).map(titles =>
 						[...new Set(titles?.filter(label => label.startsWith(`${state} `) && label.includes(" count ")))].sort());
-					const effect = !clicked.isError && /^element_click: sent\b/.test(clicked.text)
+					const effect = !clicked.isError && /^element_click: sent\b/.test(clicked.text) && pointerConfirmed(clicked)
 						&& counts.every(sample => sample.join(", ") === `${state} child count 0, ${state} row count 1`);
 					calls.push(discovery.reply, clicked);
 					results.push({ state, effect, counts, reply: clicked.text });
