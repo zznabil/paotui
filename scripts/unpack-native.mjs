@@ -9,13 +9,15 @@ import { NATIVE_VERSION } from "../server/native.mjs";
 
 const [archives, destination] = process.argv.slice(2).map(value => path.resolve(value));
 assert.ok(archives && destination, "Usage: node scripts/unpack-native.mjs <tarball-directory> <package-root>");
+assert.equal(process.platform, "win32", "native release validation requires Windows");
+const tar = path.join(process.env.SystemRoot, "System32", "tar.exe");
 const pkg = JSON.parse(readFileSync(path.join(destination, "package.json"), "utf8"));
 for (const arch of ["arm64", "x64"]) {
 	const name = `@oh-my-pi/pi-natives-win32-${arch}`;
 	const archive = path.basename(new URL(pkg.optionalDependencies[name]).pathname);
 	const dir = path.join(destination, "node_modules", name);
 	mkdirSync(dir, { recursive: true });
-	const result = spawnSync("tar", ["-xzf", path.join(archives, archive), "-C", dir, "--strip-components=1"], { stdio: "inherit" });
+	const result = spawnSync(tar, ["-xzf", path.join(archives, archive), "-C", dir, "--strip-components=1"], { stdio: "inherit" });
 	if (result.error) throw result.error;
 	assert.equal(result.status, 0, `cannot extract ${archive}`);
 	const manifest = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));

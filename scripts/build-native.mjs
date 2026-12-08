@@ -2,7 +2,7 @@
 // Usage: bun scripts/build-native.mjs <disposable-source-checkout> <output-directory>
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -43,11 +43,5 @@ assert.equal(native.__piNativesBuildVersion(), NATIVE_VERSION);
 assert.ok(Object.getOwnPropertyDescriptor(native.DesktopSession.prototype, "verificationWarnings")?.get,
 	"built addon must support non-blocking verification");
 mkdirSync(output, { recursive: true });
-const stage = mkdtempSync(path.join(output, ".pack-"));
-try {
-	cpSync(path.join(packageDir, "npm", tag), path.join(stage, "package"), { recursive: true });
-	run("tar", ["-czf", path.join(output, `pi-natives-${tag}-${NATIVE_VERSION}.tgz`), "-C", stage, "package"]);
-} finally {
-	rmSync(stage, { recursive: true, force: true });
-}
+cpSync(path.join(packageDir, "npm", tag), path.join(output, "package"), { recursive: true });
 console.log(`Built paotui native ${NATIVE_VERSION} for ${tag} from ${revision}`);
