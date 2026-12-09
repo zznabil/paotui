@@ -4,6 +4,16 @@
 
 **Paotui (跑腿, ‘errand runner’) gives six agent hosts desktop control one Windows window at a time.**
 
+## Experimental software
+
+![Experimental software warning: use Paotui at your own risk, without warranties; liability exclusions apply only as permitted by law. Full notice follows.](assets/experimental-warning.svg)
+
+**Experimental software. Use at your own risk.** Paotui is provided AS IS, without warranties or guarantees of any kind.
+
+To the fullest extent permitted by applicable law, Paotui and its authors, developers, owners, agents, creators and contributors disclaim liability.
+This includes loss, damage or claims arising from using, misusing or relying on Paotui, or actions performed with or by it.
+This notice does not limit rights that cannot be waived under applicable law.
+
 [Quick start](#quick-start) · [Tool workflow](#tool-workflow) · [Safety boundary](#safety-boundary) · [Tool reference](docs/reference.md#tool-catalogue)
 
 ## Quick start

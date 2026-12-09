@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 730" width="560" height="730" role="img" aria-labelledby="title desc">
+  <title id="title">Experimental software. Use at your own risk.</title>
+  <desc id="desc">Paotui is provided AS IS, without warranties or guarantees of any kind. To the fullest extent permitted by applicable law, Paotui and its authors, developers, owners, agents, creators and contributors disclaim liability. This includes loss, damage or claims arising from using, misusing or relying on Paotui, or actions performed with or by it. This notice does not limit rights that cannot be waived under applicable law.</desc>
+  <defs>
+    <style>
+      text{font-family:system-ui,'Segoe UI',sans-serif;fill:#58291f}
+      .heading{font-size:30px;font-weight:750}
+      .line{font-size:26px}
+      .strong{font-weight:750}
+    </style>
+  </defs>
+  <rect width="560" height="730" rx="19" fill="#803b30"/>
+  <path d="M23 10h514q12 0 12 13l1 99H10V23q0-13 13-13Z" fill="#edc293"/>
+  <path d="M10 133h540v572q0 15-15 15H25q-15 0-15-15Z" fill="#f7e3c5"/>
+  <g stroke="#652d24" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m54 28 23 40H31Z" fill="#f2b95f"/>
+    <path d="M54 42v11m0 7v1" fill="none"/>
+  </g>
+  <text class="heading" x="94" y="57">Experimental software.</text>
+  <text class="line strong" x="32" y="102">Use at your own risk.</text>
+  <text class="line" x="32" y="176">
+    <tspan x="32">Paotui is provided AS IS, without</tspan>
+    <tspan x="32" dy="34">warranties or guarantees of any kind.</tspan>
+  </text>
+  <text class="line" x="32" y="264">
+    <tspan x="32">To the fullest extent permitted by</tspan>
+    <tspan x="32" dy="34">applicable law, Paotui and its authors,</tspan>
+    <tspan x="32" dy="34">developers, owners, agents, creators</tspan>
+    <tspan x="32" dy="34">and contributors disclaim liability.</tspan>
+  </text>
+  <text class="line" x="32" y="420">
+    <tspan x="32">This includes loss, damage or claims</tspan>
+    <tspan x="32" dy="34">arising from using, misusing or relying</tspan>
+    <tspan x="32" dy="34">on Paotui, or actions performed with</tspan>
+    <tspan x="32" dy="34">or by it.</tspan>
+  </text>
+  <path d="M32 564h496" stroke="#803b30" stroke-width="2"/>
+  <text class="line" x="32" y="616">
+    <tspan x="32">This notice does not limit rights that</tspan>
+    <tspan x="32" dy="34">cannot be waived under applicable</tspan>
+    <tspan x="32" dy="34">law.</tspan>
+  </text>
+</svg>
