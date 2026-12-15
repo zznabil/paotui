@@ -136,6 +136,13 @@ The second provider block lasts 15060 ms, with native query 15096 ms and hand-ba
 Neither guest has held input at return or delivers the late action. These two passes quantify
 reproducibility for this local build; they are not a universal focus reliability claim.
 
+A [fresh trial of the preceding PR native](../test/speed-results/codex-turn7-primitives-prior-native.json)
+also passes the same primitive harness with the candidate server and watcher repair. It measures
+cold pointer 706 ms, batch p50/p95 247/594 ms, Enter 124.8/128 ms and hand-back 9973 ms during
+a 15062 ms provider block. There is no measured additional batch speedup from the stricter
+focus admission in this turn; its purpose is preventing keys when focus is unconfirmed. The
+larger clock comparison also includes earlier native bulk-read work, not just this turn's edits.
+
 Injected Escape is explicitly identified by the independent low-level hook. Its host cancel
 rejects the active request and two queued requests, with no extra placement and no held input.
 Deterministic native tests cover the hardware-stop decision logic; they do not prove a physical
