@@ -11,7 +11,7 @@ set "PAOTUI_NATIVE_FILE=%CD%\test\bench-native.cjs"
 set "PAOTUI_BENCH_NATIVE=%PAOTUI_OWNED_NATIVE%"
 set "PAOTUI_STOP_ON_REFUSAL=1"
 echo Owner-attended Paotui validation. Only disposable test windows receive input.
-echo Candidate native: %PAOTUI_OWNED_NATIVE%
+echo Candidate native: "%PAOTUI_OWNED_NATIVE%"
 echo Select the exact queue fixture named in READY, click its Begin button,
 echo release all keys and buttons, and leave input untouched.
 echo Do not press Escape until the explicit PRESS ESCAPE NOW cue in phase two.
