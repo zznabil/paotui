@@ -103,8 +103,11 @@ The [query receipt](../test/speed-results/codex-turn5-ci-native-bulk.json) retai
 | WebView2 buttons | 69/81 | 25/26 |
 | WebView2 text fields | 59/69 | 24/25 |
 
-Local repository checks pass 532 tests. New tests protect owner/process identity, safety-stop classification, startup bounds and observer cleanup.
+Local repository checks pass 534 tests. New tests protect owner/process identity, safety-stop classification, startup bounds and observer cleanup.
 PowerShell and compiled observer modes reject mismatched identity before `SendInput`.
+CI exposes an observer ready-timeout leak: the unready helper remains alive after rejection. Cleanup now kills that helper before returning.
+The parallel suite loads a freshly compiled copy of the same observer core, avoiding competing runtime compilation without increasing the five-second readiness bound.
+CI also runs the original uncached PowerShell path separately. A one-millisecond forced-startup-timeout test verifies actual helper termination.
 Exact-head CI results appear in PR 99 and the handoff; green source/archive checks do not turn incomplete live acceptance into a pass.
 
 ## Release gate

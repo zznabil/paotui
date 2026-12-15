@@ -1,6 +1,9 @@
 # Read-only physical-input metadata for an owner-attended fixture session.
 # Records counters, Escape count and held states, never typed text or pointer coordinates.
 $ErrorActionPreference='Stop'
+if ($env:PAOTUI_OBSERVER_ASSEMBLY) {
+ Add-Type -Path $env:PAOTUI_OBSERVER_ASSEMBLY
+} else {
 Add-Type -TypeDefinition @'
 using System;
 using System.Collections.Generic;
@@ -42,7 +45,8 @@ public static class PaotuiInputObserver {
   for(int k=2;k<255;k++)if((GetAsyncKeyState(k)&0x8000)!=0)throw new Exception("injected Escape held-input refusal");
   // VK_LBUTTON may be held by the owned drag being cancelled. No synthetic hardware flag exists.
   var events=new[]{new Input{type=1,vk=27},new Input{type=1,vk=27,flags=2}};
-  if(SendInput(2,events,40)!=2)throw new Exception("injected Escape refused");
+  uint inserted=SendInput(2,events,40);
+  if(inserted!=2){if(inserted==1)SendInput(1,new[]{new Input{type=1,vk=27,flags=2}},40);throw new Exception("injected Escape refused");}
  }
  static void Physical(bool escape){long n=Interlocked.Increment(ref physical);if(escape)Interlocked.Increment(ref escapes);Console.WriteLine("{\"type\":\"physical\",\"count\":"+n+",\"escape\":"+(escape?"true":"false")+"}");}
  static IntPtr Keyboard(int c,IntPtr w,IntPtr l){if(c>=0){if((Marshal.ReadInt32(l,8)&0x12)==0)Physical(Marshal.ReadInt32(l)==27&&(w.ToInt64()==0x100||w.ToInt64()==0x104));else if(w.ToInt64()==0x100||w.ToInt64()==0x104)Interlocked.Increment(ref injectedKeys);}return CallNextHookEx(kh,c,w,l);}
@@ -52,6 +56,7 @@ public static class PaotuiInputObserver {
  public static void Stop(){if(thread!=null){PostThreadMessage(threadId,0x12,UIntPtr.Zero,IntPtr.Zero);thread.Join(1500);}}
 }
 '@
+}
 [PaotuiInputObserver]::Start()
 try{
  [Console]::WriteLine('{"type":"ready"}')

@@ -55,7 +55,11 @@ $web.Source = [Uri]::new($Page)
 if ($StateFile) {
     $web.Add_CoreWebView2InitializationCompleted({
         $web.CoreWebView2.add_WebMessageReceived({ param($sender,$eventArgs)
-            if ($eventArgs.Source.StartsWith('file:')) { [IO.File]::WriteAllText($StateFile, $eventArgs.WebMessageAsJson) }
+            if ($eventArgs.Source.StartsWith('file:')) {
+                $body = $eventArgs.WebMessageAsJson
+                # Key counters belong to the executable probe, never the canvas state channel.
+                if ($body -notmatch '"type"\s*:\s*"key-count"') { [IO.File]::WriteAllText($StateFile, $body) }
+            }
         })
     })
 }
