@@ -9,7 +9,7 @@ const root=process.cwd();mkdirSync(path.join(root,'scratch'),{recursive:true});
 const stage=mkdtempSync(path.join(root,'scratch','turn5-sandbox-'));
 const selectedProfile=process.env.PAOTUI_ACCEPTANCE_PROFILE,selectedFamily=process.env.PAOTUI_ACCEPTANCE_FAMILY;
 assert.ok(!selectedProfile||['baseline','candidate'].includes(selectedProfile),'Unknown profile');
-assert.ok(!selectedFamily||['queue','draft','clock','outline','diagram','slow','parallel','primitives'].includes(selectedFamily),'Unknown family');
+assert.ok(!selectedFamily||['queue','draft','clock','outline','diagram','slow','parallel','primitives','native-tests'].includes(selectedFamily),'Unknown family');
 const input=path.join(stage,'input'),repo=path.join(input,'repo'),results=path.join(stage,'results');
 mkdirSync(repo,{recursive:true});mkdirSync(results);
 for(const file of execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(Boolean)){
@@ -17,6 +17,7 @@ for(const file of execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split(
 }
 for(const file of ['test/stage-unattended-sandbox.mjs','test/run-unattended-validation.mjs','test/sandbox-progress.mjs','test/owned-foreground-identity.mjs','test/acceptance-stop.mjs','test/fixtures/unattended-host.cs'])if(existsSync(path.join(root,file)))copyFileSync(path.join(root,file),path.join(repo,file));
 copyFileSync(process.execPath,path.join(input,'node.exe'));
+if(selectedFamily==='native-tests')copyFileSync(path.resolve(process.env.PAOTUI_ACCEPTANCE_NATIVE_TEST_EXE),path.join(input,'native-tests.exe'));
 mkdirSync(path.join(repo,'.native-build'));
 for(const file of ['turn4-final.node','claude-turn3-stamped.node'])copyFileSync(file==='turn4-final.node'&&process.env.PAOTUI_ACCEPTANCE_NATIVE?path.resolve(process.env.PAOTUI_ACCEPTANCE_NATIVE):path.join(root,'.native-build',file),path.join(repo,'.native-build',file));
 writeFileSync(path.join(stage,'provenance.json'),JSON.stringify({sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),candidateSha256:createHash('sha256').update(readFileSync(path.join(repo,'.native-build','turn4-final.node'))).digest('hex'),networking:'disabled',hostProfilesMapped:false},null,2));
@@ -48,6 +49,17 @@ try{
  cpSync('C:/input/repo','C:/paotui',{recursive:true});process.chdir('C:/paotui');
  Object.assign(process.env,{PATH:'C:/input;C:/input/bin;'+process.env.PATH,NUGET_PACKAGES:'C:/input/nuget',WEBVIEW2_BROWSER_EXECUTABLE_FOLDER:'C:\\\\runtime',PAOTUI_NATIVE_FILE:'C:/paotui/test/bench-native.cjs',PAOTUI_STOP_ON_REFUSAL:'1',PAOTUI_FIXTURE_EXE:'C:/input/bin/PaotuiOwnedFixture.exe',PAOTUI_ISOLATED_ACCEPTANCE:'1',PAOTUI_ACCEPTANCE_COOPERATIVE:${JSON.stringify(process.env.PAOTUI_ACCEPTANCE_COOPERATIVE??'')},PAOTUI_NATIVE_FOREGROUND_TRACE:'C:/results/native-foreground.jsonl',PAOTUI_ACCEPTANCE_REQUIRE_CURRENT:${JSON.stringify(process.env.PAOTUI_ACCEPTANCE_REQUIRE_CURRENT??'')}});
  const failures=[];
+ if(${JSON.stringify(selectedFamily!=='primitives'&&process.env.PAOTUI_ACCEPTANCE_DIAGNOSTICS!=='1')})delete process.env.PAOTUI_NATIVE_FOREGROUND_TRACE;
+ if(${JSON.stringify(selectedFamily==='native-tests')}){
+  const nativeResults=[];
+  for(const filter of ['desktop::win32::window::tests::','desktop::control::tests::','desktop::ax::tests::','watchdog_expiry_fences_without_synthetic_or_physical_input','ending_watchdog_before_deadline_keeps_the_token_usable']){
+   const result=spawnSync('C:/input/native-tests.exe',[filter,'--test-threads=1'],{encoding:'utf8',timeout:120000,maxBuffer:4*1024*1024});
+   nativeResults.push({filter,code:result.status,output:(result.stdout??'')+(result.stderr??'')});
+  }
+  writeFileSync('C:/results/native-tests.json',JSON.stringify(nativeResults,null,2));
+  if(nativeResults.some(v=>v.code!==0))throw Error('selected native tests failed');
+  writeFileSync('C:/results/complete.txt','passed');process.exit(0);
+ }
  const run=(file,args,name)=>{writeFileSync('C:/results/current.txt',name);const r=spawnSync('C:/input/node.exe',[file,...args],{encoding:'utf8',timeout:600000,maxBuffer:4*1024*1024});writeFileSync('C:/results/'+name+'.log',(r.stdout??'')+(r.stderr??''));if(r.status!==0){failures.push(name);const result='C:/results/'+name+'.json',data=existsSync(result)?readFileSync(result,'utf8'):r.stderr??'';if(safetyStop(data))throw Error(name+' safety stop; no subsequent input');}return r.status===0};
  for(const profile of ${JSON.stringify(selectedFamily==='primitives'?[]:selectedProfile?[selectedProfile]:['baseline','candidate'])}){process.env.PAOTUI_BENCH_NATIVE='C:/paotui/.native-build/'+(profile==='baseline'?'claude-turn3-stamped.node':'turn4-final.node');for(const family of ${JSON.stringify(selectedFamily?[selectedFamily]:['queue','draft','clock','outline','diagram','slow','parallel'])})run('test/bench-speed.mjs',['--flow','fast','--unattended','true','--only',family,'--reps','5','--out','C:/results/'+profile+'-'+family+'.json'],profile+'-'+family)}
  if(${JSON.stringify(!selectedFamily||selectedFamily==='primitives')}){process.env.PAOTUI_BENCH_NATIVE='C:/paotui/.native-build/turn4-final.node';run('test/bench-owned-primitives.mjs',['--unattended','--out','C:/results/primitives.json'],'primitives');}if(failures.length)throw Error('Acceptance cases failed without replay: '+failures.join(', '));writeFileSync('C:/results/complete.txt','passed');

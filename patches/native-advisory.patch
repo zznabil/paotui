@@ -5952,7 +5952,7 @@ index 0000000000..b7726b5ed3
 +	(full, rects)
 +}
 diff --git a/crates/natives/src/desktop/win32/window.rs b/crates/natives/src/desktop/win32/window.rs
-index 1a7912a550..03e8cbf140 100644
+index 1a7912a550..0a99f0a917 100644
 --- a/crates/natives/src/desktop/win32/window.rs
 +++ b/crates/natives/src/desktop/win32/window.rs
 @@ -38,9 +38,9 @@ use windows_sys::{
@@ -6092,7 +6092,7 @@ index 1a7912a550..03e8cbf140 100644
  	let mut rect = RECT::default();
  	// SAFETY: both calls validate the handle and write one RECT.
  	let read = unsafe {
-@@ -678,10 +757,41 @@ fn executable_is_any(hwnd: HWND, names: &[&str]) -> bool {
+@@ -678,10 +757,44 @@ fn executable_is_any(hwnd: HWND, names: &[&str]) -> bool {
  /// Foreground-lock refusal is handled by the caller before it sends input.
  pub(super) fn activate(target: HWND) -> CoreResult<bool> {
  	control::check()?;
@@ -6130,15 +6130,18 @@ index 1a7912a550..03e8cbf140 100644
 +		} != 0;
 +		// SAFETY: both getters take no caller-owned pointers.
 +		let (thread, raw_front) = unsafe { (GetCurrentThreadId(), GetForegroundWindow()) };
-+		let _ = writeln!(
-+			output,
++		let line = format!(
 +			"{}",
 +			serde_json::json!({"phase":phase,"foregroundLockMs":if lock_read {Some(foreground_lock_ms)} else {None},"at":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0,|d|d.as_millis()),"caller":std::process::id(),"thread":thread,"target":target as usize,"targetPid":process_id(target),"accepted":accepted,"front":front as usize,"frontPid":process_id(front),"rawFront":raw_front as usize,"keyboard":focused_descendant(target).map(|h|h as usize)})
 +		);
++		let mut line = line.into_bytes();
++		line.push(b'\n');
++		// Emit one complete append, not formatter fragments shared by writers.
++		let _ = output.write_all(&line);
  	}
  }
  
-@@ -691,13 +801,13 @@ pub(super) fn wait_for_foreground(target: HWND, timeout: Duration) -> CoreResult
+@@ -691,13 +804,13 @@ pub(super) fn wait_for_foreground(target: HWND, timeout: Duration) -> CoreResult
  	let deadline = Instant::now() + timeout;
  	loop {
  		control::check()?;
@@ -6155,7 +6158,7 @@ index 1a7912a550..03e8cbf140 100644
  			return Ok(false);
  		}
  		control::wait(remaining.min(Duration::from_millis(10)))?;
-@@ -738,10 +848,22 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
+@@ -738,10 +851,22 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
  /// `WS_EX_NOACTIVATE` (explicit `SetForegroundWindow` bypasses it), disabling
  /// foreign windows (synchronous, racy and potentially permanent on a hang), or
  /// restoring focus afterward (already disturbed the user and changed z-order).
@@ -6180,7 +6183,7 @@ index 1a7912a550..03e8cbf140 100644
  			|| with_class_name(root, |class| is_chromium_class(class) || is_wpf_class(class))
  			|| has_chromium_descendant(root))
  	{
-@@ -816,14 +938,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
+@@ -816,14 +941,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
  		)
  }
  
@@ -6199,7 +6202,7 @@ index 1a7912a550..03e8cbf140 100644
  pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	let id = hwnd.expose_provenance();
  	if let Some(reason) = uipi_block(hwnd) {
-@@ -834,8 +952,8 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+@@ -834,8 +955,8 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	// SAFETY: GetWindowLongW only queries the handle.
  	let kind = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & 0xf;
  	let checkable = native_auto_button(hwnd);
@@ -6210,7 +6213,7 @@ index 1a7912a550..03e8cbf140 100644
  	let before = if checkable {
  		Some(check_state().ok_or_else(|| {
  			DesktopError::input_failed(format!(
-@@ -855,51 +973,70 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+@@ -855,51 +976,70 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  			top.expose_provenance()
  		)));
  	}
@@ -6318,7 +6321,7 @@ index 1a7912a550..03e8cbf140 100644
  }
  
  #[cfg(test)]
-@@ -1158,6 +1295,7 @@ pub(super) mod tests {
+@@ -1158,6 +1298,7 @@ pub(super) mod tests {
  		static MOVE_ON_CHECK: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
  		static DESTROY_ON_CLICK: Cell<bool> = const { Cell::new(false) };
  		static CLICK_MESSAGES: Cell<usize> = const { Cell::new(0) };
@@ -6326,7 +6329,7 @@ index 1a7912a550..03e8cbf140 100644
  		static PRESSED_AT: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
  	}
  
-@@ -1218,6 +1356,11 @@ pub(super) mod tests {
+@@ -1218,6 +1359,11 @@ pub(super) mod tests {
  	) -> LRESULT {
  		if message == BM_CLICK {
  			CLICK_MESSAGES.with(|clicks| clicks.set(clicks.get() + 1));
@@ -6338,7 +6341,7 @@ index 1a7912a550..03e8cbf140 100644
  		}
  		if message == WM_LBUTTONDOWN {
  			let point = (i32::from(lparam as i16), i32::from((lparam >> 16) as i16));
-@@ -1328,6 +1471,7 @@ pub(super) mod tests {
+@@ -1328,6 +1474,7 @@ pub(super) mod tests {
  	/// pressed ([`pressed_at`]) from now on.
  	pub(in crate::desktop::win32) fn record(button: HWND) {
  		CLICK_MESSAGES.with(|clicks| clicks.set(0));
@@ -6346,7 +6349,7 @@ index 1a7912a550..03e8cbf140 100644
  		PRESSED_AT.with(|pressed| pressed.set(None));
  		subclass(button, Some(recording_button));
  	}
-@@ -1340,13 +1484,49 @@ pub(super) mod tests {
+@@ -1340,13 +1487,49 @@ pub(super) mod tests {
  		CLICK_MESSAGES.with(Cell::get)
  	}
  
@@ -6397,7 +6400,7 @@ index 1a7912a550..03e8cbf140 100644
  		let fixture = ButtonThread::new();
  		let parent_id = fixture.run(|| button_parent() as usize);
  		let parent = parent_id as HWND;
-@@ -1357,14 +1537,16 @@ pub(super) mod tests {
+@@ -1357,14 +1540,16 @@ pub(super) mod tests {
  		unsafe {
  			let check = |button| SendMessageW(button, BM_GETCHECK, 0, 0);
  
@@ -6417,7 +6420,7 @@ index 1a7912a550..03e8cbf140 100644
  			EnableWindow(pushed, 0);
  			assert_eq!(native_button(pushed), Some(NativeButton::Disabled));
  			// A pointer click on a Win32 owner-drawn button stays a click at
-@@ -1434,7 +1616,7 @@ pub(super) mod tests {
+@@ -1434,7 +1619,7 @@ pub(super) mod tests {
  	}
  
  	#[test]
@@ -6426,7 +6429,7 @@ index 1a7912a550..03e8cbf140 100644
  		let parent = button_parent();
  		let pushed = button(parent, "BUTTON", BS_PUSHBUTTON as u32);
  		// Observe the routing decision, without entering a modal handler or
-@@ -1467,6 +1649,25 @@ pub(super) mod tests {
+@@ -1467,6 +1652,25 @@ pub(super) mod tests {
  		hwnd
  	}
  
@@ -6452,7 +6455,7 @@ index 1a7912a550..03e8cbf140 100644
  	#[test]
  	fn non_activating_popups_owned_by_the_foreground_are_in_front() {
  		let (main, other) = (top_level(), top_level());
-@@ -1490,6 +1691,112 @@ pub(super) mod tests {
+@@ -1490,6 +1694,112 @@ pub(super) mod tests {
  		}
  	}
  
