@@ -1,0 +1,216 @@
+{
+ "errors": 35,
+ "newSpans": [],
+ "diagnostics": [
+  {
+   "code": "clippy::missing_const_for_fn",
+   "file": "crates\\natives\\src\\desktop\\win32\\ax.rs",
+   "line": 66,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::missing_const_for_fn",
+   "file": "crates\\natives\\src\\desktop\\win32\\ax.rs",
+   "line": 71,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::undocumented_unsafe_blocks",
+   "file": "crates\\natives\\src\\desktop\\win32\\ax.rs",
+   "line": 141,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::doc_markdown",
+   "file": "crates\\natives\\src\\desktop\\win32\\ax.rs",
+   "line": 1215,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::single_match_else",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 191,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::significant_drop_in_scrutinee",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 261,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::significant_drop_in_scrutinee",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 268,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::map_unwrap_or",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 325,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::field_reassign_with_default",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 543,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::undocumented_unsafe_blocks",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 501,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::undocumented_unsafe_blocks",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 571,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 612,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 612,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\capture.rs",
+   "line": 623,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::missing_const_for_fn",
+   "file": "crates\\natives\\src\\desktop\\win32\\input.rs",
+   "line": 1189,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::clone_on_copy",
+   "file": "crates\\natives\\src\\desktop\\win32\\input.rs",
+   "line": 1439,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::clone_on_copy",
+   "file": "crates\\natives\\src\\desktop\\win32\\input.rs",
+   "line": 1515,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::branches_sharing_code",
+   "file": "crates\\natives\\src\\desktop\\win32\\input.rs",
+   "line": 2525,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::collapsible_if",
+   "file": "crates\\natives\\src\\desktop\\win32\\input.rs",
+   "line": 2546,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::non_send_fields_in_send_ty",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 185,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::significant_drop_in_scrutinee",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 402,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::significant_drop_in_scrutinee",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 405,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::significant_drop_in_scrutinee",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 429,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::field_reassign_with_default",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 734,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 811,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 811,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 822,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::used_underscore_binding",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 826,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 901,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::chunks_exact_to_as_chunks",
+   "file": "crates\\natives\\src\\desktop\\win32\\wgc.rs",
+   "line": 904,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::undocumented_unsafe_blocks",
+   "file": "crates\\natives\\src\\desktop\\win32\\window.rs",
+   "line": 128,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::doc_markdown",
+   "file": "crates\\natives\\src\\desktop\\win32\\window.rs",
+   "line": 167,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::undocumented_unsafe_blocks",
+   "file": "crates\\natives\\src\\desktop\\win32\\window.rs",
+   "line": 857,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::used_underscore_binding",
+   "file": "crates\\natives\\src\\desktop\\mod.rs",
+   "line": 921,
+   "inBaseline": true
+  },
+  {
+   "code": "clippy::manual_is_variant_and",
+   "file": "crates\\natives\\src\\desktop\\mod.rs",
+   "line": 1487,
+   "inBaseline": true
+  }
+ ]
+}

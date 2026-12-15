@@ -1,0 +1,2197 @@
+{
+  "change": "Independent bounded post-hit-test observation budget; same identity, cycle and uniqueness checks",
+  "runs": [
+    {
+      "receipt": {
+        "when": "2026-12-15T21:41:23.306Z",
+        "hardwareEvidence": false,
+        "status": "passed",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-neZsxG",
+        "sandboxId": "3211c330-a6c8-4122-aa83-ae37e920e63f",
+        "cleaned": true
+      },
+      "provenance": {
+        "sourceHead": "ada7e6c993cba5d84452b261342244f5186de86f",
+        "candidateSha256": "6006220b3ff5af719b79e8472999dc790e59c2ae320101756e4cbfef3f3e6b13",
+        "networking": "disabled",
+        "hostProfilesMapped": false,
+        "fixtureSha256": "cc5c28540740d771f7d8c6ad1c4a3eb7965e88697372631ad340bb0c67371547",
+        "sdk": "1.0.3719.77",
+        "sourceFiles": {
+          "test/bench-speed.mjs": "16bc0d8cb005e81be5beda752cbe8a8f9e110e879827887b0db33225a2a1e160",
+          "test/bench-owned-primitives.mjs": "d9aa1ae69b13a34da15dc59dd0d46188f48b9ee9bc30fd5dbdc812a50ac00b17",
+          "test/input-observer.mjs": "5ea22a0a0b9b991955187d2be697841e6a1f580a4c6f7b2caf5a73be291f1e59",
+          "test/fixtures/unattended-host.cs": "8eb7a497db7ffd2abe04e4c7b34bed34bdfc683e74eda0a7eb29f380436b1f04",
+          "test/fixtures/input-observer.ps1": "4526bfe36d0fa2378a312f9dab0f667f78710d6a038dd008118817669a0554e6",
+          "test/fixtures/speed.html": "5ff2d2ce595f7e53f1f903a463cf5960b311548a1d1de5393fb9b632d380a0e8",
+          "test/owned-foreground-identity.mjs": "5e0bd688632e65b8e304f0cf269b4a7504bed1c2e1e2478e90c801a65a2aee16",
+          "test/acceptance-stop.mjs": "dd96c180f8ceac6b932edc6f67733e71122d85024ce28d5c5d343b6ea29d8138"
+        }
+      },
+      "watcherSha256": "d0e8b52ea455f265a79bfc8a50eee9ca2706e7819c352417877de702fa234145",
+      "results": {
+        "flow": "fast",
+        "root": "C:\\paotui",
+        "reps": 5,
+        "when": "2026-12-15T21:42:58.032Z",
+        "node": "v24.16.0",
+        "modelCalls": 0,
+        "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+        "ownerAttended": false,
+        "unattended": true,
+        "requireForeground": false,
+        "finalState": {
+          "type": "state",
+          "physical": 0,
+          "escapes": 0,
+          "injectedKeys": 0,
+          "idleMs": 85859,
+          "foreground": "197170",
+          "pid": 2668,
+          "held": [],
+          "image": "PaotuiOwnedFixture",
+          "started": "639329677501359947",
+          "root": "197170",
+          "rootPid": 2668,
+          "nativeRoot": "197170"
+        },
+        "cooperativeFixtureReturn": false,
+        "cooperativeResults": [],
+        "machine": {
+          "cpus": 20,
+          "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+          "ramGiB": 4
+        },
+        "tasks": {
+          "draft": {
+            "wall": {
+              "n": 5,
+              "first": 6753.9573,
+              "p50": 3780.0234999999993,
+              "p95": 6753.9573,
+              "min": 3563.0096000000012,
+              "max": 6753.9573,
+              "warm": {
+                "n": 4,
+                "p50": 3655.8821000000007,
+                "p95": 3784.269500000002
+              }
+            },
+            "success": 5,
+            "reps": 5,
+            "turns": {
+              "n": 5,
+              "first": 1,
+              "p50": 1,
+              "p95": 1,
+              "min": 1,
+              "max": 1,
+              "warm": {
+                "n": 4,
+                "p50": 1,
+                "p95": 1
+              }
+            }
+          }
+        },
+        "tools": {
+          "list_windows": {
+            "n": 9,
+            "first": 13.160899999999856,
+            "p50": 0.7880000000000109,
+            "p95": 13.160899999999856,
+            "min": 0.659900000000107,
+            "max": 13.160899999999856,
+            "warm": {
+              "n": 8,
+              "p50": 0.772899999999936,
+              "p95": 7.571699999999964
+            }
+          },
+          "ax_find": {
+            "n": 31,
+            "first": 746.5814,
+            "p50": 43.66500000000087,
+            "p95": 437.8324999999995,
+            "min": 21.93539999999939,
+            "max": 746.5814,
+            "warm": {
+              "n": 30,
+              "p50": 42.34860000000117,
+              "p95": 172.5546000000004
+            }
+          },
+          "live_start": {
+            "n": 1,
+            "first": 3.137699999999313,
+            "p50": 3.137699999999313,
+            "p95": 3.137699999999313,
+            "min": 3.137699999999313,
+            "max": 3.137699999999313,
+            "warm": {
+              "n": 0
+            }
+          },
+          "run_sequence": {
+            "n": 5,
+            "first": 6706.856699999999,
+            "p50": 3734.554600000003,
+            "p95": 6706.856699999999,
+            "min": 3517.930500000002,
+            "max": 6706.856699999999,
+            "warm": {
+              "n": 4,
+              "p50": 3610.7111999999997,
+              "p95": 3735.1149000000005
+            }
+          },
+          "live_stop": {
+            "n": 1,
+            "first": 5.744400000003225,
+            "p50": 5.744400000003225,
+            "p95": 5.744400000003225,
+            "min": 5.744400000003225,
+            "max": 5.744400000003225,
+            "warm": {
+              "n": 0
+            }
+          }
+        },
+        "rows": {
+          "draft": [
+            {
+              "ms": 6753.9573,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:3162.6ms(lookup search 65.3, act 3090.9, wait 4.5) set_value:ok:998.8ms(lookup search 37.1, act 956.1, wait 4.7) set_value:ok:1023.8ms(lookup search 37.6, act 980.8, wait 4.2) press:ok:456.7ms(lookup search 38.8, act 44.1, wait -) verify:ok:50.9ms(lookup search 49.7, act -, wait -)"
+            },
+            {
+              "ms": 3655.8821000000007,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:986.7ms(lookup search 39.5, act 942.2, wait 4.5) set_value:ok:1067.9ms(lookup search 43.1, act 1020.3, wait 4) set_value:ok:1025.5ms(lookup search 38.3, act 982.2, wait 4.2) press:ok:442.6ms(lookup search 39.9, act 33.5, wait -) verify:ok:54.3ms(lookup search 50.5, act -, wait -)"
+            },
+            {
+              "ms": 3780.0234999999993,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:1090ms(lookup search 38.3, act 1046.8, wait 4.3) set_value:ok:1057.1ms(lookup search 38.1, act 1014.3, wait 4) set_value:ok:1060.7ms(lookup search 38.5, act 1017.9, wait 3.8) press:ok:441.8ms(lookup search 38.5, act 36.5, wait -) verify:ok:50.2ms(lookup search 49.2, act -, wait -)"
+            },
+            {
+              "ms": 3563.0096000000012,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:953.7ms(lookup search 40.4, act 908.6, wait 3.8) set_value:ok:1001.8ms(lookup search 38.2, act 958.1, wait 5) set_value:ok:1014.8ms(lookup search 38.4, act 971.4, wait 4.3) press:ok:455ms(lookup search 36.7, act 36.1, wait -) verify:ok:52ms(lookup search 50.1, act -, wait -)"
+            },
+            {
+              "ms": 3784.269500000002,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:1022.1ms(lookup search 37.7, act 980, wait 4) set_value:ok:1128.3ms(lookup search 38.3, act 1085.2, wait 4.3) set_value:ok:1055ms(lookup search 40.2, act 1009.6, wait 4.3) press:ok:438.1ms(lookup search 35, act 32.1, wait -) verify:ok:50.5ms(lookup search 48.2, act -, wait -)"
+            }
+          ]
+        },
+        "failures": [],
+        "foregroundTransitions": {
+          "type": "transitions",
+          "count": 41,
+          "now": 1797370977238.4,
+          "rows": [
+            {
+              "seq": 1,
+              "source": "sampled",
+              "at": 1797370949956.3,
+              "eventTick": 0,
+              "hwnd": "131148",
+              "pid": 7140,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "131148",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "131148",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 2,
+              "source": "event",
+              "at": 1797370950752.4,
+              "eventTick": 80984,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 3,
+              "source": "sampled",
+              "at": 1797370950760.9,
+              "eventTick": 0,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 4,
+              "source": "event",
+              "at": 1797370959059.7,
+              "eventTick": 89281,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 5,
+              "source": "event",
+              "at": 1797370959065.6,
+              "eventTick": 89296,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 6,
+              "source": "event",
+              "at": 1797370960116.7,
+              "eventTick": 90343,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 7,
+              "source": "event",
+              "at": 1797370960118.3,
+              "eventTick": 90343,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 8,
+              "source": "event",
+              "at": 1797370961117.2,
+              "eventTick": 91343,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 9,
+              "source": "event",
+              "at": 1797370961119.5,
+              "eventTick": 91343,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 10,
+              "source": "event",
+              "at": 1797370962289.4,
+              "eventTick": 92515,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 11,
+              "source": "event",
+              "at": 1797370962291.6,
+              "eventTick": 92531,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 12,
+              "source": "event",
+              "at": 1797370962731.4,
+              "eventTick": 92953,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 13,
+              "source": "event",
+              "at": 1797370962733.4,
+              "eventTick": 92953,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 14,
+              "source": "event",
+              "at": 1797370963731.7,
+              "eventTick": 93953,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 15,
+              "source": "event",
+              "at": 1797370963734.6,
+              "eventTick": 93953,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 16,
+              "source": "event",
+              "at": 1797370964795.2,
+              "eventTick": 95015,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 17,
+              "source": "event",
+              "at": 1797370964797.6,
+              "eventTick": 95015,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 18,
+              "source": "event",
+              "at": 1797370965964.8,
+              "eventTick": 96203,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 19,
+              "source": "event",
+              "at": 1797370965967.7,
+              "eventTick": 96203,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 20,
+              "source": "event",
+              "at": 1797370966403.4,
+              "eventTick": 96625,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 21,
+              "source": "event",
+              "at": 1797370966406.8,
+              "eventTick": 96625,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 22,
+              "source": "event",
+              "at": 1797370967507.2,
+              "eventTick": 97734,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 23,
+              "source": "event",
+              "at": 1797370967509,
+              "eventTick": 97734,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 24,
+              "source": "event",
+              "at": 1797370968553.9,
+              "eventTick": 98781,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 25,
+              "source": "event",
+              "at": 1797370968556.1,
+              "eventTick": 98781,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 26,
+              "source": "event",
+              "at": 1797370969747.3,
+              "eventTick": 99968,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 27,
+              "source": "event",
+              "at": 1797370969750.1,
+              "eventTick": 99968,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 28,
+              "source": "event",
+              "at": 1797370970179.3,
+              "eventTick": 100406,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 29,
+              "source": "event",
+              "at": 1797370970183,
+              "eventTick": 100421,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 30,
+              "source": "event",
+              "at": 1797370972139.7,
+              "eventTick": 102359,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 31,
+              "source": "event",
+              "at": 1797370972142.3,
+              "eventTick": 102359,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 32,
+              "source": "event",
+              "at": 1797370973303.4,
+              "eventTick": 103531,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 33,
+              "source": "event",
+              "at": 1797370973306.8,
+              "eventTick": 103531,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 34,
+              "source": "event",
+              "at": 1797370973764.9,
+              "eventTick": 103984,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 35,
+              "source": "event",
+              "at": 1797370973767.4,
+              "eventTick": 103984,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 36,
+              "source": "event",
+              "at": 1797370974764.3,
+              "eventTick": 104984,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 37,
+              "source": "event",
+              "at": 1797370974766.1,
+              "eventTick": 104984,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 38,
+              "source": "event",
+              "at": 1797370975901.1,
+              "eventTick": 106140,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 39,
+              "source": "event",
+              "at": 1797370975903.6,
+              "eventTick": 106140,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 40,
+              "source": "event",
+              "at": 1797370977086.5,
+              "eventTick": 107312,
+              "hwnd": "66304",
+              "pid": 5212,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197170",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197170",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 41,
+              "source": "event",
+              "at": 1797370977088.5,
+              "eventTick": 107312,
+              "hwnd": "197170",
+              "pid": 2668,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197170",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197170",
+              "image": "PaotuiOwnedFixture"
+            }
+          ]
+        },
+        "timeline": [
+          {
+            "name": "list_windows",
+            "at": 1797370950142,
+            "end": 1797370950155,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950255,
+            "end": 1797370950256,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950366,
+            "end": 1797370950367,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950478,
+            "end": 1797370950479,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950588,
+            "end": 1797370950589,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950699,
+            "end": 1797370950700,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950810,
+            "end": 1797370950817,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950817,
+            "end": 1797370950818,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797370950818,
+            "end": 1797370950819,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370950819,
+            "end": 1797370951566,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370951665,
+            "end": 1797370951699,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370951808,
+            "end": 1797370951838,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370951950,
+            "end": 1797370951974,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952075,
+            "end": 1797370952105,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952217,
+            "end": 1797370952251,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952359,
+            "end": 1797370952381,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952485,
+            "end": 1797370952517,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952626,
+            "end": 1797370952667,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952768,
+            "end": 1797370952827,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370952942,
+            "end": 1797370953041,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370953150,
+            "end": 1797370953214,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370953323,
+            "end": 1797370953369,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370953480,
+            "end": 1797370953506,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370953622,
+            "end": 1797370953653,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370953764,
+            "end": 1797370953789,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370953890,
+            "end": 1797370953931,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370954032,
+            "end": 1797370954106,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370954206,
+            "end": 1797370954643,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370954756,
+            "end": 1797370954812,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370954914,
+            "end": 1797370954977,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370955084,
+            "end": 1797370955241,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370955241,
+            "end": 1797370955414,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370955414,
+            "end": 1797370955500,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370955500,
+            "end": 1797370955569,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370955569,
+            "end": 1797370955668,
+            "error": false
+          },
+          {
+            "name": "live_start",
+            "at": 1797370955675,
+            "end": 1797370955678,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797370955680,
+            "end": 1797370962387,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370962388,
+            "end": 1797370962432,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797370962434,
+            "end": 1797370966044,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370966046,
+            "end": 1797370966088,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797370966090,
+            "end": 1797370969824,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370969826,
+            "end": 1797370969868,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797370969870,
+            "end": 1797370973388,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370973389,
+            "end": 1797370973431,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797370973433,
+            "end": 1797370977168,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797370977169,
+            "end": 1797370977216,
+            "error": false
+          },
+          {
+            "name": "live_stop",
+            "at": 1797370977217,
+            "end": 1797370977223,
+            "error": false
+          }
+        ]
+      }
+    },
+    {
+      "receipt": {
+        "when": "2026-12-15T21:44:04.497Z",
+        "hardwareEvidence": false,
+        "status": "passed",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-lSV70D",
+        "sandboxId": "bd056b27-7256-454e-a07f-985570bed506",
+        "cleaned": true
+      },
+      "provenance": {
+        "sourceHead": "ada7e6c993cba5d84452b261342244f5186de86f",
+        "candidateSha256": "6006220b3ff5af719b79e8472999dc790e59c2ae320101756e4cbfef3f3e6b13",
+        "networking": "disabled",
+        "hostProfilesMapped": false,
+        "fixtureSha256": "6b75ff22d0c7c2e1b211532637a392a0fa7fd440622cce6e69635796cfc78946",
+        "sdk": "1.0.3719.77",
+        "sourceFiles": {
+          "test/bench-speed.mjs": "16bc0d8cb005e81be5beda752cbe8a8f9e110e879827887b0db33225a2a1e160",
+          "test/bench-owned-primitives.mjs": "d9aa1ae69b13a34da15dc59dd0d46188f48b9ee9bc30fd5dbdc812a50ac00b17",
+          "test/input-observer.mjs": "5ea22a0a0b9b991955187d2be697841e6a1f580a4c6f7b2caf5a73be291f1e59",
+          "test/fixtures/unattended-host.cs": "8eb7a497db7ffd2abe04e4c7b34bed34bdfc683e74eda0a7eb29f380436b1f04",
+          "test/fixtures/input-observer.ps1": "4526bfe36d0fa2378a312f9dab0f667f78710d6a038dd008118817669a0554e6",
+          "test/fixtures/speed.html": "5ff2d2ce595f7e53f1f903a463cf5960b311548a1d1de5393fb9b632d380a0e8",
+          "test/owned-foreground-identity.mjs": "5e0bd688632e65b8e304f0cf269b4a7504bed1c2e1e2478e90c801a65a2aee16",
+          "test/acceptance-stop.mjs": "dd96c180f8ceac6b932edc6f67733e71122d85024ce28d5c5d343b6ea29d8138"
+        }
+      },
+      "watcherSha256": "d0e8b52ea455f265a79bfc8a50eee9ca2706e7819c352417877de702fa234145",
+      "results": {
+        "flow": "fast",
+        "root": "C:\\paotui",
+        "reps": 5,
+        "when": "2026-12-15T21:45:42.256Z",
+        "node": "v24.16.0",
+        "modelCalls": 0,
+        "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+        "ownerAttended": false,
+        "unattended": true,
+        "requireForeground": false,
+        "finalState": {
+          "type": "state",
+          "physical": 0,
+          "escapes": 0,
+          "injectedKeys": 0,
+          "idleMs": 86656,
+          "foreground": "197176",
+          "pid": 4672,
+          "held": [],
+          "image": "PaotuiOwnedFixture",
+          "started": "639329679154495945",
+          "root": "197176",
+          "rootPid": 4672,
+          "nativeRoot": "197176"
+        },
+        "cooperativeFixtureReturn": false,
+        "cooperativeResults": [],
+        "machine": {
+          "cpus": 20,
+          "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+          "ramGiB": 4
+        },
+        "tasks": {
+          "draft": {
+            "wall": {
+              "n": 5,
+              "first": 6386.029200000001,
+              "p50": 3594.5303999999996,
+              "p95": 6386.029200000001,
+              "min": 3471.424500000001,
+              "max": 6386.029200000001,
+              "warm": {
+                "n": 4,
+                "p50": 3564.021700000001,
+                "p95": 3747.7459
+              }
+            },
+            "success": 5,
+            "reps": 5,
+            "turns": {
+              "n": 5,
+              "first": 1,
+              "p50": 1,
+              "p95": 1,
+              "min": 1,
+              "max": 1,
+              "warm": {
+                "n": 4,
+                "p50": 1,
+                "p95": 1
+              }
+            }
+          }
+        },
+        "tools": {
+          "list_windows": {
+            "n": 10,
+            "first": 12.277099999999791,
+            "p50": 1.1368999999999687,
+            "p95": 12.277099999999791,
+            "min": 0.8252999999999702,
+            "max": 12.277099999999791,
+            "warm": {
+              "n": 9,
+              "p50": 1.1368999999999687,
+              "p95": 11.54340000000002
+            }
+          },
+          "ax_find": {
+            "n": 30,
+            "first": 768.5278000000003,
+            "p50": 37.451500000000124,
+            "p95": 427.71429999999964,
+            "min": 19.537399999999707,
+            "max": 768.5278000000003,
+            "warm": {
+              "n": 29,
+              "p50": 37.451500000000124,
+              "p95": 166.16820000000007
+            }
+          },
+          "live_start": {
+            "n": 1,
+            "first": 3.281300000000556,
+            "p50": 3.281300000000556,
+            "p95": 3.281300000000556,
+            "min": 3.281300000000556,
+            "max": 3.281300000000556,
+            "warm": {
+              "n": 0
+            }
+          },
+          "run_sequence": {
+            "n": 5,
+            "first": 6341.5952,
+            "p50": 3548.667300000001,
+            "p95": 6341.5952,
+            "min": 3422.7252000000008,
+            "max": 6341.5952,
+            "warm": {
+              "n": 4,
+              "p50": 3518.632899999997,
+              "p95": 3705.6124
+            }
+          },
+          "live_stop": {
+            "n": 1,
+            "first": 6.214299999999639,
+            "p50": 6.214299999999639,
+            "p95": 6.214299999999639,
+            "min": 6.214299999999639,
+            "max": 6.214299999999639,
+            "warm": {
+              "n": 0
+            }
+          }
+        },
+        "rows": {
+          "draft": [
+            {
+              "ms": 6386.029200000001,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:2888.5ms(lookup search 89.8, act 2793.1, wait 3.9) set_value:ok:961.6ms(lookup search 35.8, act 921, wait 4.1) set_value:ok:936.8ms(lookup search 33.9, act 898.3, wait 4) press:ok:435.6ms(lookup search 36.1, act 26.8, wait -) verify:ok:45.4ms(lookup search 42.1, act -, wait -)"
+            },
+            {
+              "ms": 3747.7459,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:1080.7ms(lookup search 34.8, act 1041.4, wait 3.8) set_value:ok:1004.9ms(lookup search 35.2, act 965.2, wait 3.8) set_value:ok:1087.3ms(lookup search 36.8, act 1046.2, wait 3.7) press:ok:439.6ms(lookup search 36.5, act 33.4, wait -) verify:ok:51.6ms(lookup search 50.9, act -, wait -)"
+            },
+            {
+              "ms": 3564.021700000001,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:1048.5ms(lookup search 36.3, act 1007.9, wait 3.7) set_value:ok:998.6ms(lookup search 36.4, act 958, wait 3.8) set_value:ok:941.3ms(lookup search 33.4, act 904.1, wait 3.3) press:ok:449.3ms(lookup search 35.5, act 31.7, wait -) verify:ok:44.7ms(lookup search 42, act -, wait -)"
+            },
+            {
+              "ms": 3594.5303999999996,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:994.1ms(lookup search 37.6, act 951.3, wait 4.8) set_value:ok:1024ms(lookup search 53.7, act 965.8, wait 3.7) set_value:ok:1002.9ms(lookup search 37.1, act 961.7, wait 3.6) press:ok:435.1ms(lookup search 38.6, act 28.9, wait -) verify:ok:48.6ms(lookup search 45, act -, wait -)"
+            },
+            {
+              "ms": 3471.424500000001,
+              "ok": true,
+              "turns": 1,
+              "calls": 2,
+              "errors": 0,
+              "detail": "set_value:ok:923.5ms(lookup search 35.7, act 883.1, wait 4.2) set_value:ok:999.6ms(lookup search 36.1, act 959, wait 4) set_value:ok:973ms(lookup search 34, act 934.9, wait 3.6) press:ok:444.1ms(lookup search 34.3, act 29.5, wait -) verify:ok:44.1ms(lookup search 42.5, act -, wait -)"
+            }
+          ]
+        },
+        "failures": [],
+        "foregroundTransitions": {
+          "type": "transitions",
+          "count": 45,
+          "now": 1797371141457.6,
+          "rows": [
+            {
+              "seq": 1,
+              "source": "sampled",
+              "at": 1797371115276.3,
+              "eventTick": 0,
+              "hwnd": "197078",
+              "pid": 6752,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197078",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197078",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 2,
+              "source": "event",
+              "at": 1797371116187.7,
+              "eventTick": 82921,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 3,
+              "source": "sampled",
+              "at": 1797371116198.5,
+              "eventTick": 0,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 4,
+              "source": "event",
+              "at": 1797371123879.5,
+              "eventTick": 90609,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 5,
+              "source": "sampled",
+              "at": 1797371123880.4,
+              "eventTick": 0,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 6,
+              "source": "event",
+              "at": 1797371123882.8,
+              "eventTick": 90609,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 7,
+              "source": "sampled",
+              "at": 1797371123895.7,
+              "eventTick": 0,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 8,
+              "source": "event",
+              "at": 1797371125830.6,
+              "eventTick": 92546,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 9,
+              "source": "sampled",
+              "at": 1797371125831.4,
+              "eventTick": 0,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 10,
+              "source": "event",
+              "at": 1797371125834.2,
+              "eventTick": 92562,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 11,
+              "source": "sampled",
+              "at": 1797371125838.5,
+              "eventTick": 0,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 12,
+              "source": "event",
+              "at": 1797371126934.3,
+              "eventTick": 93671,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 13,
+              "source": "event",
+              "at": 1797371126935.9,
+              "eventTick": 93671,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 14,
+              "source": "event",
+              "at": 1797371127372,
+              "eventTick": 94093,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 15,
+              "source": "event",
+              "at": 1797371127373.8,
+              "eventTick": 94093,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 16,
+              "source": "event",
+              "at": 1797371128443.1,
+              "eventTick": 95171,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 17,
+              "source": "event",
+              "at": 1797371128445.6,
+              "eventTick": 95171,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 18,
+              "source": "event",
+              "at": 1797371129442.3,
+              "eventTick": 96156,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 19,
+              "source": "event",
+              "at": 1797371129445.6,
+              "eventTick": 96171,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 20,
+              "source": "event",
+              "at": 1797371130682,
+              "eventTick": 97406,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 21,
+              "source": "event",
+              "at": 1797371130684.1,
+              "eventTick": 97406,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 22,
+              "source": "event",
+              "at": 1797371131090.1,
+              "eventTick": 97812,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 23,
+              "source": "event",
+              "at": 1797371131092.6,
+              "eventTick": 97812,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 24,
+              "source": "event",
+              "at": 1797371132139.7,
+              "eventTick": 98859,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 25,
+              "source": "event",
+              "at": 1797371132141.6,
+              "eventTick": 98859,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 26,
+              "source": "event",
+              "at": 1797371133136.8,
+              "eventTick": 99859,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 27,
+              "source": "event",
+              "at": 1797371133138.7,
+              "eventTick": 99859,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 28,
+              "source": "event",
+              "at": 1797371134256.7,
+              "eventTick": 100984,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 29,
+              "source": "event",
+              "at": 1797371134259,
+              "eventTick": 100984,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 30,
+              "source": "event",
+              "at": 1797371134652.3,
+              "eventTick": 101375,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 31,
+              "source": "event",
+              "at": 1797371134654.8,
+              "eventTick": 101375,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 32,
+              "source": "event",
+              "at": 1797371135710,
+              "eventTick": 102437,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 33,
+              "source": "event",
+              "at": 1797371135713.4,
+              "eventTick": 102437,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 34,
+              "source": "event",
+              "at": 1797371136678.4,
+              "eventTick": 103406,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 35,
+              "source": "event",
+              "at": 1797371136682.5,
+              "eventTick": 103406,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 36,
+              "source": "event",
+              "at": 1797371138271.6,
+              "eventTick": 105000,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 37,
+              "source": "event",
+              "at": 1797371138274.2,
+              "eventTick": 105000,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 38,
+              "source": "event",
+              "at": 1797371139191,
+              "eventTick": 105906,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 39,
+              "source": "event",
+              "at": 1797371139192.9,
+              "eventTick": 105921,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 40,
+              "source": "sampled",
+              "at": 1797371139192.1,
+              "eventTick": 0,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 41,
+              "source": "sampled",
+              "at": 1797371139206.2,
+              "eventTick": 0,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 42,
+              "source": "event",
+              "at": 1797371140171.9,
+              "eventTick": 106890,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "197176",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 43,
+              "source": "event",
+              "at": 1797371140175.1,
+              "eventTick": 106890,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            },
+            {
+              "seq": 44,
+              "source": "event",
+              "at": 1797371141317.8,
+              "eventTick": 108046,
+              "hwnd": "66304",
+              "pid": 5268,
+              "class": "Chrome_RenderWidgetHostHWND",
+              "rootOwner": "197176",
+              "style": 1445986304,
+              "exStyle": 32,
+              "current": "66304",
+              "image": "msedgewebview2"
+            },
+            {
+              "seq": 45,
+              "source": "event",
+              "at": 1797371141319.9,
+              "eventTick": 108046,
+              "hwnd": "197176",
+              "pid": 4672,
+              "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+              "rootOwner": "197176",
+              "style": 382664704,
+              "exStyle": 327936,
+              "current": "197176",
+              "image": "PaotuiOwnedFixture"
+            }
+          ]
+        },
+        "timeline": [
+          {
+            "name": "list_windows",
+            "at": 1797371115455,
+            "end": 1797371115468,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371115567,
+            "end": 1797371115568,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371115678,
+            "end": 1797371115679,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371115789,
+            "end": 1797371115789,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371115899,
+            "end": 1797371115900,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371116010,
+            "end": 1797371116011,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371116120,
+            "end": 1797371116123,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371116231,
+            "end": 1797371116242,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371116242,
+            "end": 1797371116245,
+            "error": false
+          },
+          {
+            "name": "list_windows",
+            "at": 1797371116245,
+            "end": 1797371116246,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371116247,
+            "end": 1797371117015,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117116,
+            "end": 1797371117138,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117243,
+            "end": 1797371117281,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117385,
+            "end": 1797371117405,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117512,
+            "end": 1797371117549,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117654,
+            "end": 1797371117680,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117780,
+            "end": 1797371117803,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371117906,
+            "end": 1797371117932,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118047,
+            "end": 1797371118069,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118173,
+            "end": 1797371118193,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118299,
+            "end": 1797371118321,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118425,
+            "end": 1797371118446,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118552,
+            "end": 1797371118577,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118678,
+            "end": 1797371118699,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118804,
+            "end": 1797371118834,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371118947,
+            "end": 1797371118976,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371119089,
+            "end": 1797371119116,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371119230,
+            "end": 1797371119274,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371119387,
+            "end": 1797371119815,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371119924,
+            "end": 1797371119972,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371120082,
+            "end": 1797371120200,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371120200,
+            "end": 1797371120366,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371120367,
+            "end": 1797371120488,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371120488,
+            "end": 1797371120549,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371120549,
+            "end": 1797371120659,
+            "error": false
+          },
+          {
+            "name": "live_start",
+            "at": 1797371120666,
+            "end": 1797371120669,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797371120672,
+            "end": 1797371127013,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371127015,
+            "end": 1797371127056,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797371127057,
+            "end": 1797371130763,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371130764,
+            "end": 1797371130804,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797371130805,
+            "end": 1797371134324,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371134325,
+            "end": 1797371134368,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797371134369,
+            "end": 1797371137918,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371137919,
+            "end": 1797371137962,
+            "error": false
+          },
+          {
+            "name": "run_sequence",
+            "at": 1797371137964,
+            "end": 1797371141386,
+            "error": false
+          },
+          {
+            "name": "ax_find",
+            "at": 1797371141388,
+            "end": 1797371141434,
+            "error": false
+          },
+          {
+            "name": "live_stop",
+            "at": 1797371141435,
+            "end": 1797371141442,
+            "error": false
+          }
+        ]
+      }
+    }
+  ]
+}

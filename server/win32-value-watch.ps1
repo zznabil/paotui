@@ -202,6 +202,10 @@ sealed class RendererProbe : IDisposable
         if (GetAncestor(WindowFromPoint(point), RootAncestor) != new IntPtr(hwnd)) return Fail("covered-at-field");
         var hit = AutomationElement.FromPoint(new System.Windows.Point(point.X, point.Y));
         if (hit == null || !hit.GetRuntimeId().SequenceEqual(field.GetRuntimeId())) return Fail("hit-mismatch");
+        // The synchronous provider hit test may consume the pre-read's budget.
+        // Give the post-read its own bounded window; the same cycle challenge,
+        // exact hit identity and unique responding renderer are still required.
+        clock.Restart();
         var after = QuietCycles(renderers, clock, before);
         if (after == null) return Fail("not-quiet-after");
         int responded = -1;

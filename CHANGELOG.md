@@ -19,6 +19,7 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ### Changed
 
+- Chromium value confirmation gives its post-hit-test renderer observation a separate bounded window, so a slow provider read cannot consume that observation budget; identity and renderer-response checks remain required.
 - **Native addon:** `@oh-my-pi/pi-natives-win32-x64@19.4.9-paotui.3` replaces `19.4.9-paotui.2`.
 - `run_sequence` searches the whole window (or a `within` container) for every `find`, so a duplicate target that appeared since an earlier lookup stops the step as `Ambiguous` instead of acting on a cached ref.
 - After physical Escape, every input call already queued behind the stopped call is refused with `UserStopped`; nothing of theirs is sent.
