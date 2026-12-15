@@ -140,6 +140,8 @@ All three are opt-in. Existing tools and their replies are unchanged. [Measureme
 
 **Interruption:** physical Escape and client cancellation stop a sequence or gesture between steps. The native layer releases held buttons and keys. The reply lists completed steps; inspect before continuing.
 
+**Foreground admission:** `run_sequence` with `requireForeground: true` requires an already-foreground target at native admission and retains per-step identity and activity checks. It issues no top-level activation request and refuses older addons that cannot enforce this. It cannot be combined with background-only steps. This is useful when foreground must not be borrowed: Windows can permit takeover but refuse subsequent hand-back after input. A `FocusRestore` error can therefore follow completed actions; inspect the completed-step receipts and never repeat those actions. The default borrowing path remains available and reports a failed hand-back as a refusal, not a successful restore.
+
 ## Accessibility reads
 
 `ax_find` matches complete role names, ignoring case and separators. Use `tab` for an item, `tabgroup` for its container, or `table` for a table.

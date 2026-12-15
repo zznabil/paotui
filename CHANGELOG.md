@@ -8,6 +8,7 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ### Added
 
+- `run_sequence` accepts `requireForeground: true` for an atomic native admission that requires the target already be foreground and issues no activation request. Unsupported addons refuse this mode rather than borrowing foreground.
 - Opt-in live perception: `live_start`, `live_frame` and `live_stop` watch up to four windows with adaptive capture, changed regions and fresh-frame checks. `live_frame` returns only pixels confirmed after the last input to that window and at most `maxAgeMs` (default 100) before the call, or `StaleFrame`, so a small change an idle app makes by itself is not hidden by an older confirmation. Moves, resizes, scale and title changes, process reuse and closed windows start a new epoch and drop cached refs. A separate read-only worker prepares focus, dialogue, loading and control observations.
 - Optional private live stream: a token-protected local named pipe, never a network listener. Each client holds at most one unsent frame; nothing is saved. [Client](scripts/live-client.mjs)
 - `run_sequence` runs up to 50 local steps on one window in one call with a receipt per step. It checks Escape, cancellation, window identity, foreground and new dialogues before each step, waits on real UI changes, checks postconditions and stops at the first divergence without repeating completed steps. Controls named like Send, Submit, Delete or Pay stop with `ApprovalRequired` unless the user authorised that exact action.
@@ -28,6 +29,9 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 - Measured baseline and results for this iteration: [docs/speed.md](docs/speed.md).
 
 ### Fixed
+
+- Ref-based keyboard input confirms the exact focused element before sending keys and avoids redundant UIA focus changes on an already focused field. Unconfirmed focus refuses input even in advisory mode.
+- Cleanup leaves a new foreground window untouched when no window was borrowed, rather than reactivating the original target.
 
 - Guarded foreground input no longer stops when Windows briefly reports an embedded child window, such as a WebView2 renderer, as the foreground window. The child resolves to its exact top-level window; owned popups stay separate targets and are still refused.
 - Chromium value writes are confirmed when UI Automation reports the web element's process as 0: the renderer check finds the browser process from the element's host window.

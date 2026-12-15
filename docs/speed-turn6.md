@@ -102,6 +102,6 @@ Physical Escape was not performed; no operator was present. The injected Escape 
 | `cargo clippy` on the changed native files | No findings |
 | CI on `77a8271` and `d06ff2e` | All five checks pass |
 
-The full 714-test native suite was not run locally, because several of its tests take the host foreground; CI runs it.
+The full 714-test native suite was not run locally, because several tests take foreground. Paotui's CI builds the addon and runs Node tests; it does not execute the full native suite. Selected native tests need a disposable guest when they create windows or input.
 
 Per-process memory and physical-host WGC-versus-poll performance remain unmeasured.

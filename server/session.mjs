@@ -197,6 +197,7 @@ export function sessionSupports(session, feature) {
 	}
 	if (feature === "takeoverBatch") return typeof session.takeoverBatch === "function";
 	if (feature === "takeoverLease") return typeof session.beginTakeoverLease === "function" && typeof session.endTakeoverLease === "function";
+	if (feature === "currentForegroundLease") return typeof session.beginCurrentForegroundLease === "function" && typeof session.endTakeoverLease === "function";
 	if (feature === "wgc") return typeof session.wgcStart === "function" && typeof session.wgcWaitFrame === "function" && typeof session.wgcStop === "function";
 	return false;
 }

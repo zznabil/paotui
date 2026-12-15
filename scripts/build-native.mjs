@@ -42,7 +42,7 @@ const native = createRequire(import.meta.url)(binary);
 assert.equal(native.__piNativesBuildVersion(), NATIVE_VERSION);
 assert.ok(Object.getOwnPropertyDescriptor(native.DesktopSession.prototype, "verificationWarnings")?.get,
 	"built addon must support non-blocking verification");
-for (const method of ["takeoverBatch", "beginTakeoverLease", "endTakeoverLease", "wgcStart", "wgcWaitFrame", "wgcStop"])
+for (const method of ["takeoverBatch", "beginTakeoverLease", "beginCurrentForegroundLease", "endTakeoverLease", "wgcStart", "wgcWaitFrame", "wgcStop"])
 	assert.equal(typeof native.DesktopSession.prototype[method], "function", `built addon lacks ${method}`);
 mkdirSync(output, { recursive: true });
 cpSync(path.join(packageDir, "npm", NATIVE_TAG), path.join(output, "package"), { recursive: true });

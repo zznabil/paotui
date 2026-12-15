@@ -64,6 +64,7 @@ $("add").onclick = () => {
 	$("items").append(li);
 	$("url").value = "";
 	$("qstatus").textContent = `Queued ${++queued}: ${value}`;
+ window.chrome?.webview?.postMessage({type:'cooperative-done'});
 };
 $("url").addEventListener("keydown", e => { if (e.key === "Enter") $("add").click(); });
 
@@ -72,6 +73,7 @@ $("url").addEventListener("keydown", e => { if (e.key === "Enter") $("add").clic
 $("save").onclick = () => {
 	$("dstatus").textContent = `Draft saved: ${$("subject").value}`;
 	for (const id of ["to", "subject", "body"]) $(id).value = "";
+ window.chrome?.webview?.postMessage({type:'cooperative-done'});
 };
 $("send").onclick = () => { $("dstatus").textContent = "SENT"; };
 
@@ -152,6 +154,7 @@ if (name === "tick" && Number(arg) > 0) {
 }
 
 // Slow: a spinner until the delay passes, then a Continue button appears.
+$("ready").onclick=()=>{$("sstatus").textContent="Continued";window.chrome?.webview?.postMessage({type:'cooperative-done'})};
 if (name === "slow") setTimeout(() => {
 	$("spinner").remove();
 	$("sstatus").textContent = "Ready";

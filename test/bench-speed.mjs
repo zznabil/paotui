@@ -29,6 +29,8 @@ let coldInput;
 let focusTimer, focusChecking=false;
 let readyFile;
 let foregroundTransitions;
+let finalState;
+const cooperativeResults=[];
 
 function sdk() {
 	const cache = path.join(process.env.NUGET_PACKAGES || path.join(homedir(), ".nuget", "packages"), "microsoft.web.webview2");
@@ -41,9 +43,11 @@ readyFile = path.join(scratch,"operator-ready");
 const children = [];
 function fixture(title, mode) {
  const identityFile=path.join(scratch,title+'-identity.json');
+ const returnFile=process.env.PAOTUI_ACCEPTANCE_COOPERATIVE==='1'?path.join(scratch,title+'-return'):undefined;
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
 	const child = spawn(process.env.PAOTUI_FIXTURE_EXE ?? "powershell.exe", [...(process.env.PAOTUI_FIXTURE_EXE ? [] : ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1")]),
-  ...(unattended && title.endsWith('-'+startupKind) ? [] : ["-NoActivate"]), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(process.env.PAOTUI_FIXTURE_EXE?['-IdentityFile',identityFile]:[]), ...(ownerMode && !unattended && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: ["ignore", "ignore", "pipe"], windowsHide: !(unattended && title.endsWith('-'+startupKind)) });
+  ...(unattended && title.endsWith('-'+startupKind) ? [] : ["-NoActivate"]), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(process.env.PAOTUI_FIXTURE_EXE?['-IdentityFile',identityFile,...(returnFile?['-ReturnFile',returnFile]:[])]:[]), ...(ownerMode && !unattended && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: ["ignore", "ignore", "pipe"], windowsHide: !(unattended && title.endsWith('-'+startupKind)) });
+ child.returnFile=returnFile;
 	child.identityFile=identityFile;
 	child.fixtureError = "";
 	child.stderr.on("data", data => { child.fixtureError = (child.fixtureError + data).slice(-4000); });
@@ -62,6 +66,7 @@ await server.init();
 // Every call is one model turn in the "tools" flow. Record wall time per call.
 const calls = [];
 async function call(name, a = {}) {
+	if(name==='run_sequence'&&process.env.PAOTUI_ACCEPTANCE_REQUIRE_CURRENT==='1')a={...a,requireForeground:true};
 	let before;
 	if (ownerArmed) {
 		if (ownerStop) throw ownerStop;
@@ -71,6 +76,8 @@ async function call(name, a = {}) {
 		if(state.held.length && active.size===0)throw(ownerStop=Error("Held input before call; validation stopped"));
 	}
 	const t0 = performance.now(), at = Date.now();
+ const cooperative=children.find(c=>c.returnFile&&String(c.pin?.id)===String(a.target));
+ if(cooperative&&before){const original=foregroundRoot(before);writeFileSync(cooperative.returnFile,`${original.id} ${original.pid}`)}
 	let r;
 	if (ownerArmed) {const job=server.start(name,a);active.add(job.id);try{r=await job.reply;}finally{active.delete(job.id)}}
 	else r=await server.call(name,a);
@@ -251,7 +258,7 @@ const tasks = {
 		try {
 			if (flow === "fast") {
 				const r = await call("run_sequence", { target: id, steps: [
-					{ action: "press", find: { role: "button", title: "Continue", exact: true }, waitMs: 8000 },
+					{ action: "press", find: { role: "button", title: "Continue", exact: true }, expect:{find:{title:'Continued',exact:true}}, waitMs: 8000 },
 				] });
 				return { ok: !r.r.isError && /"status": ?"completed"/.test(r.text), turns: turns + 1, detail: r.r.isError ? r.text.slice(0, 300) : undefined };
 			}
@@ -390,6 +397,8 @@ try {
 	clearInterval(focusTimer);
 	// Windows-reported foreground transitions, for correlation with the epoch call timeline.
 	if(unattended&&observer)try{foregroundTransitions=await observer.transitions()}catch(error){foregroundTransitions={error:error.message}}
+	if(observer)try{finalState=await observer.snapshot()}catch{}
+	for(const child of children)if(child.returnFile)try{cooperativeResults.push(JSON.parse(readFileSync(child.returnFile+'.result','utf8')))}catch{}
 	server.close();
 	stopAll();
 	await observer?.close();
@@ -402,7 +411,7 @@ for (const c of calls) (perTool[c.name] ??= []).push(c.ms);
 const summary = {
 	flow, root, reps, when: new Date().toISOString(), node: process.version,
 	modelCalls: 0, turnsMeaning: "Estimated planner turns from tool-call grouping; no model was invoked",
-	ownerAttended:ownerMode && !unattended, unattended, stopped:ownerStop?.message,
+	ownerAttended:ownerMode && !unattended, unattended, requireForeground:process.env.PAOTUI_ACCEPTANCE_REQUIRE_CURRENT==='1',finalState, cooperativeFixtureReturn:process.env.PAOTUI_ACCEPTANCE_COOPERATIVE==='1', cooperativeResults, stopped:ownerStop?.message,
 	coldInput,
 	machine: { cpus: cpus().length, cpu: cpus()[0]?.model, ramGiB: Math.round(totalmem() / 2 ** 30) },
 	tasks: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { ...v, rows: undefined }])),

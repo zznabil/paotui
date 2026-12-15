@@ -16,6 +16,8 @@ public static class OwnedFixtureHost{
  // SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE keeps a quiet fixture behind without focus.
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
  static string[] args;
@@ -53,12 +55,14 @@ public static class OwnedFixtureHost{
     string readyFile=Arg("-ReadyFile"),controlFile=Arg("-ControlFile"),stateFile=Arg("-StateFile");
     Button ready=null;Timer cue=null;
     if(readyFile!=null){form.ClientSize=new Size(620,410);form.Padding=new Padding(0,45,0,0);ready=new Button{Text="Begin approved Paotui validation; then leave input untouched"};ready.SetBounds(5,5,605,35);ready.Click+=(s,e)=>{File.WriteAllText(readyFile,"started");ready.Enabled=false;};form.Controls.Add(ready);ready.BringToFront();}
+    string returnFile=Arg("-ReturnFile");if(returnFile!=null)PaotuiInputObserver.Start();
+    Action cooperativeReturn=()=>{if(returnFile==null||!File.Exists(returnFile))return;string request=File.ReadAllText(returnFile);File.Delete(returnFile);var p=request.Split(' ');var previous=new IntPtr(long.Parse(p[0]));uint previousPid;GetWindowThreadProcessId(previous,out previousPid);var current=GetForegroundWindow();string state=PaotuiInputObserver.Snapshot();bool eligible=GetAncestor(current,2)==form.Handle&&IsWindow(previous)&&previousPid==uint.Parse(p[1])&&GetAncestor(previous,2)==previous&&state.Contains("\"physical\":0,")&&state.Contains("\"held\":[]");bool accepted=false;if(eligible&&previous!=form.Handle)accepted=SetForegroundWindow(previous);File.WriteAllText(returnFile+".result","{\"cooperative\":true,\"at\":"+DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+",\"caller\":"+System.Diagnostics.Process.GetCurrentProcess().Id+",\"eligible\":"+eligible.ToString().ToLowerInvariant()+",\"accepted\":"+accepted.ToString().ToLowerInvariant()+",\"previous\":\""+previous.ToInt64()+"\",\"before\":\""+current.ToInt64()+"\",\"after\":\""+GetForegroundWindow().ToInt64()+"\"}");};
     web.CoreWebView2InitializationCompleted+=(s,e)=>{if(!e.IsSuccess){Console.Error.WriteLine("Owned WebView2 initialization failed: "+e.InitializationException);form.Close();return;}
      string identity=Arg("-IdentityFile");if(identity!=null){Action update=()=>{var rows=new System.Collections.Generic.List<string>();foreach(var info in web.CoreWebView2.Environment.GetProcessInfos())try{var proc=System.Diagnostics.Process.GetProcessById(info.ProcessId);rows.Add("{\"pid\":"+proc.Id+",\"started\":\""+proc.StartTime.ToUniversalTime().Ticks+"\"}");}catch{}File.WriteAllText(identity+".tmp","{\"pid\":"+System.Diagnostics.Process.GetCurrentProcess().Id+",\"id\":\""+form.Handle.ToInt64()+"\",\"webview\":["+string.Join(",",rows)+"]}");if(File.Exists(identity))File.Replace(identity+".tmp",identity,null);else File.Move(identity+".tmp",identity);};update();web.CoreWebView2.Environment.ProcessInfosChanged+=(sender,changed)=>update();}
-     if(stateFile!=null)web.CoreWebView2.WebMessageReceived+=(sender,message)=>{if(message.Source.StartsWith("file:")){string body=message.WebMessageAsJson;string keys=Arg("-KeysFile");if(body.Contains("key-count")){if(keys!=null)File.WriteAllText(keys,body);}else File.WriteAllText(stateFile,body);}};};
+     if(stateFile!=null||returnFile!=null)web.CoreWebView2.WebMessageReceived+=(sender,message)=>{if(message.Source.StartsWith("file:")){string body=message.WebMessageAsJson;if(body.Contains("cooperative-done")){cooperativeReturn();return;}string keys=Arg("-KeysFile");if(body.Contains("key-count")){if(keys!=null)File.WriteAllText(keys,body);}else if(stateFile!=null)File.WriteAllText(stateFile,body);}};};
     web.NavigationCompleted+=(s,e)=>{if(!e.IsSuccess){Console.Error.WriteLine("Owned WebView2 navigation failed: "+e.WebErrorStatus);form.Close();}};
     if(controlFile!=null&&ready!=null){cue=new Timer{Interval=50};cue.Tick+=(s,e)=>{if(File.Exists(controlFile))ready.Text=File.ReadAllText(controlFile);};cue.Start();}
-    form.Shown+=(s,e)=>{web.Source=new Uri(Arg("-Page"));if(quiet)SetWindowPos(form.Handle,new IntPtr(1),0,0,0,0,0x13);};try{Application.Run(form);}finally{if(cue!=null)cue.Dispose();}
+    form.Shown+=(s,e)=>{web.Source=new Uri(Arg("-Page"));if(quiet)SetWindowPos(form.Handle,new IntPtr(1),0,0,0,0,0x13);};try{Application.Run(form);}finally{if(cue!=null)cue.Dispose();if(returnFile!=null)PaotuiInputObserver.Stop();}
    }
   }return 0;
  }

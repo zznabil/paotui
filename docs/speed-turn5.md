@@ -84,7 +84,7 @@ It also counts injected keydowns to detect late wedge delivery and witness synth
 Those stronger assertions are present and fail closed, but have not completed after later foreground refusal. No final pixel-proof or new counter result is claimed.
 Per-process memory and physical-host WGC-versus-poll performance remain unmeasured here.
 
-Physical Escape remains a separate optional observation through the manual path.
+Physical Escape remains a separate required release observation under [iteration two](speed-turn2.md) and [iteration three](speed-turn3.md); unattended or injected tests do not satisfy it.
 Twenty native control tests pass deterministically, including physical-stop accounting, queued generations, held-button release and cancellation.
 They manufacture no hardware event and are not the full 713-test native suite.
 

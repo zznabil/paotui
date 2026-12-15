@@ -15,6 +15,7 @@ const session = new native.DesktopSession({ escapeStopKey, advisoryVerification:
 const features = {
 	takeoverBatch: typeof session.takeoverBatch === "function",
 	takeoverLease: typeof session.beginTakeoverLease === "function" && typeof session.endTakeoverLease === "function",
+	currentForegroundLease: typeof session.beginCurrentForegroundLease === "function" && typeof session.endTakeoverLease === "function",
 	wgc: typeof session.wgcStart === "function" && typeof session.wgcWaitFrame === "function" && typeof session.wgcStop === "function",
 };
 const meta = () => ({

@@ -682,6 +682,24 @@ test("a sequence ends its single lease after divergence and reports a cleanup fa
 	assert.equal(called("keyChord").length, 2);
 });
 
+test("requireForeground uses only the native current-window admission",async()=>{
+ impl.features={takeoverLease:true,currentForegroundLease:true};
+ impl.beginCurrentForegroundLease=async()=>({activated:false});impl.endTakeoverLease=async()=>({handedBack:false});
+ await call('run_sequence',{target:'9',requireForeground:true,steps:[{action:'keys',keys:'a'}]});
+ assert.equal(called('beginCurrentForegroundLease').length,1);assert.equal(called('beginTakeoverLease').length,0);assert.equal(called('keyChord').length,1);
+});
+test("requireForeground fails closed on older native without borrowing",async()=>{
+ impl.features={takeoverLease:true};
+ await assert.rejects(call('run_sequence',{target:'9',requireForeground:true,steps:[{action:'keys',keys:'a'}]}),/NativeFeatureUnavailable/);
+ assert.equal(called('beginTakeoverLease').length,0);assert.equal(called('keyChord').length,0);
+});
+test("requireForeground never retries a native foreground race as a takeover",async()=>{
+ impl.features={takeoverLease:true,currentForegroundLease:true};
+ impl.beginCurrentForegroundLease=async()=>{throw Error('ForegroundRequired: no input or activation was sent')};
+ await assert.rejects(call('run_sequence',{target:'9',requireForeground:true,steps:[{action:'keys',keys:'a'}]}),/ForegroundRequired/);
+ assert.equal(called('beginCurrentForegroundLease').length,1);assert.equal(called('beginTakeoverLease').length,0);assert.equal(called('keyChord').length,0);
+});
+
 test("stream reader rejects oversized headers before buffering their body", () => {
 	const read = messageReader(() => assert.fail("oversized message delivered"));
 	const header = Buffer.alloc(4);

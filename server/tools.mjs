@@ -1816,6 +1816,7 @@ async function runSequence(a, ctx) {
 		if (step.action === "wait" && !step.find && !step.gone && !(step.ms >= 0)) throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs find, gone or ms; nothing was sent`);
 	}
 	if (steps.some(step => step.action === "set_value")) warmValueWatcher();
+	if(a.requireForeground&&steps.some(step=>step.takeover===false))throw new Error("InvalidArguments: requireForeground cannot be combined with background-only steps; nothing was sent");
 	const probe = await getProbe(ctx);
 	const start = await snapshotWindows(probe);
 	const win = start?.find(w => String(w.id) === target);
@@ -1828,6 +1829,7 @@ async function runSequence(a, ctx) {
 	let leaseError;
 	let leaseRefusal;
 	let leaseSupported = TAKEOVER !== "refuse" && sessionSupports(s, "takeoverLease");
+	if (a.requireForeground && (!leaseSupported || !sessionSupports(s,"currentForegroundLease"))) throw new Error("NativeFeatureUnavailable: requireForeground needs current-foreground lease support and permitted input; nothing was sent");
 	const releaseLease = async (cancelled = false) => {
 		if (!leaseActive) return;
 		leaseActive = false;
@@ -1837,9 +1839,10 @@ async function runSequence(a, ctx) {
 	const ensureLease = async step => {
 		if (leaseActive) return true;
 		if (!leaseSupported || TAKEOVER === "refuse" || step.takeover === false) return false;
-		if (step.takeover === undefined && TAKEOVER !== "prefer" && step.action !== "focus") return false;
+		if (!a.requireForeground && step.takeover === undefined && TAKEOVER !== "prefer" && step.action !== "focus") return false;
 		try {
-			await s.beginTakeoverLease(target, { maxLeaseMs: 10_000, withCursor: true });
+			if(a.requireForeground)await s.beginCurrentForegroundLease(target,{maxLeaseMs:10_000,withCursor:true});
+			else await s.beginTakeoverLease(target, { maxLeaseMs: 10_000, withCursor: true });
 			leaseActive = true;
 			return true;
 		} catch (error) {
@@ -1938,7 +1941,7 @@ async function runSequence(a, ctx) {
 				}
 				// Earlier writes must still hold before a step that may change them.
 				if (CONSUMING.has(step.action)) await checkWrites();
-				const wantsTakeover = step.action === "focus" || step.action === "click" || step.action === "type" || step.action === "keys" || (step.action === "set_value" && axWriteRefused);
+				const wantsTakeover = step.action === "focus" || step.action === "click" || step.action === "type" || step.action === "keys" || (step.action === "set_value" && axWriteRefused) || (a.requireForeground && !["wait","verify"].includes(step.action));
 				if (wantsTakeover) {
 					await ensureLease(step);
 					if (leaseRefusal) throw leaseRefusal;
@@ -2947,6 +2950,7 @@ const TOOLS = [
 		'Run up to 50 local steps on one window in a single call, with a receipt per step. Before each step it checks Escape, cancellation, the window and its process, and that the user did not move to another app. It resolves each element by a fresh search of the window (or a within container), so a duplicate stops the step as Ambiguous; it waits for real UI changes instead of fixed sleeps, checks postconditions and stops at the first divergence. Completed steps are never repeated. Actions: focus, set_value, type, press, click, keys, verify, wait. A press or click on a control named like Send, Submit, Delete, Pay or Confirm stops with ApprovalRequired unless the step has approved: true, which you may set only when the user authorised that exact action.',
 		obj({
 			target: str("Window id from list_windows."),
+			requireForeground: bool("Require the target already be foreground. Never activate another window; refusal sends nothing. Useful when Windows cannot guarantee hand-back."),
 			steps: {
 				type: "array",
 				description: 'Steps in order, e.g. [{"action":"set_value","find":{"role":"textfield","title":"URL","exact":true},"value":"https://example.test"},{"action":"press","find":{"role":"button","title":"Add"}},{"action":"verify","find":{"title":"Queued 1"}}].',
