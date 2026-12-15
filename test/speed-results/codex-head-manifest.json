@@ -1,0 +1,63 @@
+{
+ "when": "2026-12-15T11:12:23.341Z",
+ "baseHead": "7c9ee84aa3f3f87db4f86827bd0ad3609ef750e7",
+ "nativeSource": "67e3ac158b31c811b126d7e0e201ce62c60001b7",
+ "nativeProfile": "local (optimised)",
+ "nativeHashes": {
+  "publishedBaseline": "82941380ed02dc54778dcb276e1fc96c24de372e7c49165ebfca3e9f90ceab99",
+  "exploratory": "dfcf51bf81ccc592fc1d5cc300c574e927e3c25c3ceabe7b8bdfdce11200562b",
+  "strictCaptureAndTick": "bcdc60fa91f4fbd7e1a50d18d0533e7c17eb01ce9dc705eed185586b2c74503a",
+  "finalNative": "196ec71830470ec72657e32c856a10c3163b6a056ce974b0f629f9e37850eb94"
+ },
+ "sourceHashes": {
+  "patches/native-advisory.patch": "c0c8db95d1eed449a5e5dfa8e9f416dffaff441dfc526bc044be218e91af00a6",
+  "server/tools.mjs": "9e4408e9f66dd943051e09a33f083dac69bd423d77cbd5a318c209b648e36661",
+  "server/live.mjs": "1c72efba53f0b5e594488f50363095ce3b5a4e4d406122a4d2d4664abbba224d",
+  "server/live-stream.mjs": "c3a453b422a6508e5b47a7d3edbb6e1763b1427c09eb3e13d621b96292942c04",
+  "server/win32-value-watch.ps1": "f21eee2930d7f6b8f607c7736f1dd38268396602001cb41a668e3f8461570e04",
+  "test/bench-background-guards.mjs": "4cd71059f90e735fb2f3538dc796d80efaf29dc4a80dd0fdc676fa77a7efb2ee",
+  "test/bench-live.mjs": "cab86b3e736e5308058ab2049277cc8a650c9dbf6d9ddd6ae011104a1313123d",
+  "test/bench-capture.mjs": "7d0e1cde1ebf02e49ad182c5ae8915b3a816dbe3fedb8fa1716234261df95e1f",
+  "test/bench-speed.mjs": "89e3a895cb192f8435536e5826f6829b66555a9c6064bd2b22007e6699c6c213",
+  "test/bench-tick.mjs": "f7edcf41912d876c9f0900a2b7c3f720f5cefc4a68b26fba201e4ff6043d774c",
+  "test/fixtures/speed.html": "b1cf0b583d17eb589035c861bee6ed79b5bd12ac2c804a17141534eacaadf81e"
+ },
+ "checks": {
+  "server": {
+   "passed": 522,
+   "total": 522
+  },
+  "selectedNative": {
+   "passed": 10,
+   "totalRun": 10,
+   "available": 708
+  },
+  "manifest": "pass",
+  "pinDriftOffline": "pass",
+  "claudeStrictValidator": "pass",
+  "valueWatcherCompile": "pass"
+ },
+ "modelCalls": 0,
+ "foregroundInput": "on hold pending owner permission; strict cold tasks refused before input",
+ "finalNativeArtifacts": [
+  "codex-capture-final-head.json",
+  "codex-background-cleanup.json",
+  "codex-background-guards-final.json",
+  "codex-background-head.json",
+  "codex-passive-head.json"
+ ],
+ "strictEarlierNativeArtifacts": [
+  "codex-strict-candidate.json",
+  "codex-strict-live.json",
+  "codex-strict-tick.json",
+  "codex-strict-enter.json"
+ ],
+ "limits": [
+  "No physical Escape or wedged-provider restoration bound measured",
+  "No inference or visual decision-to-action time measured",
+  "Automatic globally complete AX reuse unfinished",
+  "Release archive and CI results are reported separately for the committed head"
+ ],
+ "hashScope": "Local working-tree source bytes; Git may normalise line endings",
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

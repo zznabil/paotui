@@ -18,6 +18,10 @@ const has = (field, text) => text === undefined || String(field ?? "").toLowerCa
 const compactRole = role => String(role ?? "").toLowerCase().replace(/[ _-]/g, "");
 const queryRole = role => (role === "radiobutton" ? "radio" : role);
 
+export const isExactMatch = (node, q) => !!node
+	&& (q.title === undefined || same(node.title, q.title))
+	&& (q.value === undefined || same(node.value, q.value));
+
 /** True when node satisfies the query with ax_find's rules (whole role; title/value substring, or whole with exact). */
 export function nodeMatches(node, q) {
 	if (!node) return false;
@@ -27,12 +31,16 @@ export function nodeMatches(node, q) {
 		const native = queryRole(compactRole(node.nativeRole));
 		if (printed !== wanted && !(native === wanted && !(wanted === "tab" && printed === "tabgroup"))) return false;
 	}
-	if (q.exact) return (q.title === undefined || same(node.title, q.title)) && (q.value === undefined || same(node.value, q.value));
+	if (q.exact) return isExactMatch(node, q);
 	return has(node.title, q.title) && has(node.value, q.value);
 }
 
 export const sameBounds = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 export const sameWindow = (a, b) => !!a && !!b && a.pid === b.pid && a.title === b.title && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+export const inWindowBounds = (win, node) => !!win && !!node
+	&& node.width > 0 && node.height > 0 && win.width > 0 && win.height > 0
+	&& node.x + node.width > win.x && node.x < win.x + win.width
+	&& node.y + node.height > win.y && node.y < win.y + win.height;
 
 export class AxCache {
 	constructor(max = MAX_ENTRIES) {
@@ -51,10 +59,14 @@ export class AxCache {
 		return entry;
 	}
 
-	set(target, q, node, window, epoch) {
+	set(target, q, node, window, epoch, meta = {}) {
 		const key = queryKey(target, q);
 		this.entries.delete(key);
-		this.entries.set(key, { target: String(target), q, ref: node.ref, node, window, epoch, at: Date.now() });
+		this.entries.set(key, {
+			target: String(target), q, ref: node.ref, node, window, epoch, at: Date.now(),
+			unique: meta.unique ?? true,
+			wasExact: meta.wasExact ?? (!!q.exact || isExactMatch(node, q)),
+		});
 		while (this.entries.size > this.max) this.entries.delete(this.entries.keys().next().value);
 	}
 

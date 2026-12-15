@@ -26,7 +26,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), "paotui-live-"));
 const children = [];
 const fixture = (title, mode) => {
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
-	const c = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk], { stdio: "ignore" });
+	const c = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"), "-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk], { stdio: "ignore", windowsHide: true });
 	children.push(c);
 	return c;
 };
@@ -36,7 +36,7 @@ const tree = pid => JSON.parse(ps(`$all = Get-CimInstance Win32_Process; $ids = 
 const moveWindow = (id, x, y) => ps(`Add-Type -Name W -Namespace B -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);'; [B.W]::SetWindowPos([IntPtr]${Number(id)}, [IntPtr]::Zero, ${x}, ${y}, 0, 0, 0x15) | Out-Null`);
 const leftButtonDown = () => ps(`Add-Type -Name K -Namespace B -MemberDefinition '[DllImport("user32.dll")] public static extern short GetAsyncKeyState(int v);'; [B.K]::GetAsyncKeyState(1) -band 0x8000`) !== "0";
 
-const server = startServer({ PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_DATA_DIR: path.join(scratch, "data") });
+const server = startServer({ PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_AUDIT_WINDOW_ONLY: "1", PAOTUI_DATA_DIR: path.join(scratch, "data") });
 await server.init();
 const call = async (name, { allowError, ...a } = {}) => {
 	const t0 = performance.now();
@@ -47,15 +47,15 @@ const call = async (name, { allowError, ...a } = {}) => {
 	if (r.isError && !allowError) throw new Error(`${name}: ${textOf(r).slice(0, 400)}`);
 	return { r, ms, json, text: textOf(r) };
 };
-const owned = async (child, title) => (await call("list_windows", { title, wait: 10000 })).json.find(w => w.pid === child.pid || w.title === title);
+const owned = async (child, title) => (await call("list_windows", { title, wait: 10000 })).json.find(w => w.pid === child.pid && w.title === title);
 const waitFind = async (target, q) => {
 	for (let i = 0; i < 100; i++) { const r = await call("ax_find", { target, ...q, limit: 1 }); if (r.json?.[0]) return r.json[0]; await sleep(100); }
 	throw new Error(`no ${JSON.stringify(q)}`);
 };
 const foreground = async () => (await call("list_windows", {})).json.find(w => w.focused)?.id;
 const padStatus = async id => {
-	const m = /strokes (\d+) points (\d+) labels (\d+) fills (\d+)/.exec((await call("ax_find", { target: id, title: "strokes ", limit: 1 })).json?.[0]?.title ?? "");
-	return m && { strokes: +m[1], points: +m[2], labels: +m[3], fills: +m[4] };
+	const m = /strokes (\d+) points (\d+) labels (\d+) fills (\d+)(?: placements (\d+))?/.exec((await call("ax_find", { target: id, title: "strokes ", limit: 1 })).json?.[0]?.title ?? "");
+	return m && { strokes: +m[1], points: +m[2], labels: +m[3], fills: +m[4], placements: +(m[5] ?? 0) };
 };
 
 const out = { reps, when: new Date().toISOString() };
@@ -99,6 +99,12 @@ try {
 		withoutLive: { cpuPct: +(((idle0.cpu - before.cpu) / 3) * 100).toFixed(1), wsMiB: idle0.ws, handles: idle0.handles, processes: idle0.processes },
 		liveIdle: { cpuPct: +(((live1.cpu - live0.cpu) / 5) * 100).toFixed(1), wsMiB: live1.ws, handles: live1.handles, processes: live1.processes },
 	};
+	if (args["background-only"]) {
+		out.backgroundOnly = true;
+		await call("live_stop", {});
+		const stopped = tree(server.pid);
+		out.resources.afterStop = { wsMiB:stopped.ws, handles:stopped.handles, processes:stopped.processes };
+	} else {
 
 	// C. After input: delta arrival over the pipe and fresh reads through MCP.
 	const fg0 = await foreground();
@@ -177,7 +183,8 @@ try {
 	const bg = await call("gesture", { target: cid, kind: "strokes", frame: "window", takeover: false, strokes: [[{ x: ox2 + 30, y: oy2 + 250 }, { x: ox2 + 200, y: oy2 + 250 }]], allowError: true });
 	await sleep(300);
 	out.background = { callMs: bg.ms, error: bg.r.isError ? bg.text.slice(0, 200) : undefined, strokeLanded: (await padStatus(cid)).strokes === b0.strokes + 1 };
-	out.throughput = { placements: 24, callMs: place.ms, actionsPerSecond: summary?.actionsPerSecond, stepMs: summary?.stepMs, takeover: summary?.takeover, labelsUnchanged: (await padStatus(cid)).labels === p0.labels };
+	const placed = await padStatus(cid);
+	out.throughput = { placements: 24, verifiedPlacements: placed.placements - p0.placements, callMs: place.ms, actionsPerSecond: summary?.actionsPerSecond, stepMs: summary?.stepMs, takeover: summary?.takeover, labelsUnchanged: placed.labels === p0.labels };
 	// G. Overlap: an animating owned window covers the watched canvas. Its pixels must not leak
 	// into the canvas frames, and the frames must carry the covered flag.
 	const coverChild = fixture(`${tag}-cover`, "slow-600000");
@@ -188,14 +195,19 @@ try {
 	await sleep(2000);
 	const overlapped = (await call("live_frame", { target: cid, image: "none" })).json;
 	out.overlap = { framesWhileCovered: overlapped.seq - seq0, covered: overlapped.covered };
-	try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(coverChild.pid)], { stdio: "ignore" }); } catch {}
+	try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(coverChild.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 	await call("live_stop", {});
 	const stopped = tree(server.pid);
 	out.resources.afterStop = { wsMiB: stopped.ws, handles: stopped.handles, processes: stopped.processes };
+	}
+} catch (error) {
+	if (!/refused.*activat|must be in the foreground|BackgroundUnavailable/.test(error.message)) throw error;
+	out.unavailable = "Windows refused foreground delivery; remaining input-dependent checks were not run and no workaround was used";
+	process.exitCode = 2;
 } finally {
 	liveSocket?.destroy();
 	server.close();
-	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore" }); } catch {}
+	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 	await sleep(500);
 	try { rmSync(scratch, { recursive: true, force: true }); } catch {}
 }

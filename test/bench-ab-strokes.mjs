@@ -12,7 +12,7 @@ const sdk = path.join(cache, readdirSync(cache)[0]);
 const scratch = mkdtempSync(path.join(tmpdir(), "ab-"));
 const title = `paotui-ab-${process.pid}`;
 const page = pathToFileURL(path.join(repo, "test/fixtures/speed.html")).href + "#canvas";
-const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(repo, "test/scorecard-webview2.ps1"), "-Title", title, "-Page", page, "-Profile", path.join(scratch, "p"), "-Sdk", sdk], { stdio: "ignore" });
+const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(repo, "test/scorecard-webview2.ps1"), "-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, "p"), "-Sdk", sdk], { stdio: "ignore", windowsHide: true });
 const s = startServer({ PAOTUI_DATA_DIR: path.join(scratch, "d") }); await s.init();
 const J = r => { for (const c of r.content ?? []) { try { return JSON.parse(c.text); } catch {} } };
 try {
@@ -28,4 +28,4 @@ try {
   await s.call("live_start", { target: id });
   for (let i = 0; i < 4; i++) { await runG("gestureLive"); await runD("dragsLive"); }
   for (const [k, v] of Object.entries(res)) console.log(k, v.map(x => x.toFixed(0)).join(" "));
-} finally { s.close(); execFileSync("taskkill.exe", ["/T","/F","/PID", String(child.pid)], { stdio: "ignore" }); }
+} finally { s.close(); execFileSync("taskkill.exe", ["/T","/F","/PID", String(child.pid)], { stdio: "ignore", windowsHide: true }); }

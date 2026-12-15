@@ -29,15 +29,15 @@ const children = [];
 function fixture(title, mode) {
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
 	const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"),
-		"-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk()], { stdio: "ignore", windowsHide: false });
+		"-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk()], { stdio: "ignore", windowsHide: true });
 	children.push(child);
 	return child;
 }
 const stopAll = () => {
-	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore" }); } catch {}
+	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 };
 
-const env = { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_DATA_DIR: path.join(scratch, "data") };
+const env = { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_AUDIT_WINDOW_ONLY: "1", PAOTUI_DATA_DIR: path.join(scratch, "data") };
 const server = startServer(env, root);
 await server.init();
 
@@ -47,7 +47,7 @@ async function call(name, a = {}) {
 	const t0 = performance.now();
 	const r = await server.call(name, a);
 	const ms = performance.now() - t0;
-	calls.push({ name, ms, error: !!r.isError });
+	calls.push({ name, ms, error: !!r.isError, ...(r.isError ? { errorText: textOf(r), structured: r.structuredContent } : {}) });
 	return { r, ms, text: textOf(r), json: (() => { try { return JSON.parse(textOf(r)); } catch { return undefined; } })() };
 }
 /** Per-step receipts of a run_sequence reply, compacted for the bench rows. */
@@ -76,7 +76,7 @@ let focusedTarget;
 
 async function owned(child, title) {
 	const r = await call("list_windows", { title, wait: 10000 });
-	const w = r.json?.find(x => x.pid === child.pid || x.title === title);
+	const w = r.json?.find(x => x.pid === child.pid && x.title === title);
 	if (!w) throw new Error(`fixture ${title} did not open`);
 	return w;
 }
@@ -233,7 +233,7 @@ const tasks = {
 			fail(await call("element_press", { ref }), "press continue");
 			return { ok: true, turns: turns + 1 };
 		} finally {
-			try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" }); } catch {}
+			try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 		}
 	},
 };
@@ -250,7 +250,9 @@ const results = {};
 const stats = xs => {
 	const s = [...xs].sort((a, b) => a - b);
 	const q = p => s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)];
-	return { n: s.length, first: xs[0], p50: q(0.5), p95: q(0.95), min: s[0], max: s.at(-1) };
+	const warm = [...xs.slice(1)].sort((a, b) => a - b);
+	const wq = p => warm[Math.min(warm.length - 1, Math.ceil(p * warm.length) - 1)];
+	return { n: s.length, first: xs[0], p50: q(0.5), p95: q(0.95), min: s[0], max: s.at(-1), warm: { n: warm.length, p50: wq(.5), p95: wq(.95) } };
 };
 const tag = `paotui-speed-${process.pid}`;
 try {
@@ -306,11 +308,14 @@ const perTool = {};
 for (const c of calls) (perTool[c.name] ??= []).push(c.ms);
 const summary = {
 	flow, root, reps, when: new Date().toISOString(), node: process.version,
+	modelCalls: 0, turnsMeaning: "Estimated planner turns from tool-call grouping; no model was invoked",
 	machine: { cpus: cpus().length, cpu: cpus()[0]?.model, ramGiB: Math.round(totalmem() / 2 ** 30) },
 	tasks: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { ...v, rows: undefined }])),
 	tools: Object.fromEntries(Object.entries(perTool).map(([k, v]) => [k, stats(v)])),
 	rows: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v.rows])),
+	failures: calls.filter(c => c.error),
 };
 const out = JSON.stringify(summary, null, 1);
 if (args.out) writeFileSync(args.out, out);
 console.log(JSON.stringify({ tasks: summary.tasks, tools: summary.tools }, null, 1));
+if (Object.values(results).some(r => r.success !== r.reps)) process.exitCode = 1;

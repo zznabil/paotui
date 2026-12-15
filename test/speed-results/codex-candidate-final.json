@@ -1,0 +1,1349 @@
+{
+ "flow": "fast",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions",
+ "reps": 5,
+ "when": "2026-12-15T10:31:44.790Z",
+ "node": "v24.16.0",
+ "modelCalls": 0,
+ "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {
+  "queue": {
+   "wall": {
+    "n": 5,
+    "first": 2030.9774000000002,
+    "p50": 1167.2176,
+    "p95": 2030.9774000000002,
+    "min": 1149.7924000000003,
+    "max": 2030.9774000000002,
+    "warm": {
+     "n": 4,
+     "p50": 1157.9340000000002,
+     "p95": 1182.6970000000001
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "draft": {
+   "wall": {
+    "n": 5,
+    "first": 1321.1672999999992,
+    "p50": 1242.7396000000008,
+    "p95": 1321.1672999999992,
+    "min": 1222.7343999999994,
+    "max": 1321.1672999999992,
+    "warm": {
+     "n": 4,
+     "p50": 1237.5995000000003,
+     "p95": 1258.4977999999992
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "clock": {
+   "wall": {
+    "n": 5,
+    "first": 4815.561900000001,
+    "p50": 870.0197999999982,
+    "p95": 4815.561900000001,
+    "min": 590.6929999999993,
+    "max": 4815.561900000001,
+    "warm": {
+     "n": 4,
+     "p50": 733.0419000000002,
+     "p95": 1010.222099999999
+    }
+   },
+   "success": 4,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "outline": {
+   "wall": {
+    "n": 5,
+    "first": 2213.0434999999998,
+    "p50": 2217.3048999999955,
+    "p95": 2236.3623000000007,
+    "min": 2184.831299999998,
+    "max": 2236.3623000000007,
+    "warm": {
+     "n": 4,
+     "p50": 2217.3048999999955,
+     "p95": 2236.3623000000007
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 3,
+    "p50": 3,
+    "p95": 3,
+    "min": 3,
+    "max": 3,
+    "warm": {
+     "n": 4,
+     "p50": 3,
+     "p95": 3
+    }
+   }
+  },
+  "diagram": {
+   "wall": {
+    "n": 5,
+    "first": 1388.3721000000005,
+    "p50": 1384.3055999999997,
+    "p95": 1392.1085999999996,
+    "min": 1379.881300000001,
+    "max": 1392.1085999999996,
+    "warm": {
+     "n": 4,
+     "p50": 1382.9977999999974,
+     "p95": 1392.1085999999996
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "slow": {
+   "wall": {
+    "n": 5,
+    "first": 2886.878800000006,
+    "p50": 2748.4562000000005,
+    "p95": 2886.878800000006,
+    "min": 2626.1960000000036,
+    "max": 2886.878800000006,
+    "warm": {
+     "n": 4,
+     "p50": 2633.486499999999,
+     "p95": 2755.876900000003
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "parallel": {
+   "wall": {
+    "n": 5,
+    "first": 4441.943599999999,
+    "p50": 4556.629000000001,
+    "p95": 4613.284500000002,
+    "min": 4441.943599999999,
+    "max": 4613.284500000002,
+    "warm": {
+     "n": 4,
+     "p50": 4556.629000000001,
+     "p95": 4613.284500000002
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  }
+ },
+ "tools": {
+  "list_windows": {
+   "n": 8,
+   "first": 684.7328,
+   "p50": 544.8004000000001,
+   "p95": 684.7328,
+   "min": 0.9757999999999356,
+   "max": 684.7328,
+   "warm": {
+    "n": 7,
+    "p50": 544.8004000000001,
+    "p95": 664.7331000000049
+   }
+  },
+  "ax_find": {
+   "n": 43,
+   "first": 914.7054,
+   "p50": 326.00329999999667,
+   "p95": 404.33000000000175,
+   "min": 51.89859999999862,
+   "max": 914.7054,
+   "warm": {
+    "n": 42,
+    "p50": 315.4207999999999,
+    "p95": 395.3718000000008
+   }
+  },
+  "live_start": {
+   "n": 1,
+   "first": 1.949800000000323,
+   "p50": 1.949800000000323,
+   "p95": 1.949800000000323,
+   "min": 1.949800000000323,
+   "max": 1.949800000000323,
+   "warm": {
+    "n": 0
+   }
+  },
+  "run_sequence": {
+   "n": 25,
+   "first": 2030.7145999999998,
+   "p50": 1415.8620999999985,
+   "p95": 4517.361700000009,
+   "min": 1149.6731999999993,
+   "max": 4539.272199999999,
+   "warm": {
+    "n": 24,
+    "p50": 1400.9226000000053,
+    "p95": 4517.361700000009
+   }
+  },
+  "gesture": {
+   "n": 15,
+   "first": 4656.834199999999,
+   "p50": 649.4331999999995,
+   "p95": 4656.834199999999,
+   "min": 303.71830000000045,
+   "max": 4656.834199999999,
+   "warm": {
+    "n": 14,
+    "p50": 647.8820000000051,
+    "p95": 1277.7357999999986
+   }
+  },
+  "click": {
+   "n": 5,
+   "first": 203.98719999999958,
+   "p50": 207.83150000000023,
+   "p95": 215.82470000000103,
+   "min": 203.98719999999958,
+   "max": 215.82470000000103,
+   "warm": {
+    "n": 4,
+    "p50": 207.83150000000023,
+    "p95": 215.82470000000103
+   }
+  },
+  "live_stop": {
+   "n": 1,
+   "first": 2.161000000007334,
+   "p50": 2.161000000007334,
+   "p95": 2.161000000007334,
+   "min": 2.161000000007334,
+   "max": 2.161000000007334,
+   "warm": {
+    "n": 0
+   }
+  }
+ },
+ "rows": {
+  "queue": [
+   {
+    "ms": 2030.9774000000002,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1870.1 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1182.6970000000001,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1168 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empty\n"
+   },
+   {
+    "ms": 1157.9340000000002,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1141.9 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1167.2176,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1149.9 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1149.7924000000003,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1135.5 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empt"
+   }
+  ],
+  "draft": [
+   {
+    "ms": 1321.1672999999992,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1213.2 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1258.4977999999992,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1170.9 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1222.7343999999994,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1136 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empty\n"
+   },
+   {
+    "ms": 1237.5995000000003,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1143.8 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1242.7396000000008,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1152.2 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empt"
+   }
+  ],
+  "clock": [
+   {
+    "ms": 4815.561900000001,
+    "ok": false,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 0->11"
+   },
+   {
+    "ms": 590.6929999999993,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 11->23"
+   },
+   {
+    "ms": 733.0419000000002,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 23->35"
+   },
+   {
+    "ms": 870.0197999999982,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 35->47"
+   },
+   {
+    "ms": 1010.222099999999,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 47->59"
+   }
+  ],
+  "outline": [
+   {
+    "ms": 2213.0434999999998,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":1,\"points\":36,\"labels\":59,\"fills\":1}"
+   },
+   {
+    "ms": 2236.3623000000007,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":2,\"points\":72,\"labels\":59,\"fills\":2}"
+   },
+   {
+    "ms": 2221.2504999999983,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":3,\"points\":108,\"labels\":59,\"fills\":3}"
+   },
+   {
+    "ms": 2184.831299999998,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":4,\"points\":144,\"labels\":59,\"fills\":4}"
+   },
+   {
+    "ms": 2217.3048999999955,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":5,\"points\":180,\"labels\":59,\"fills\":5}"
+   }
+  ],
+  "diagram": [
+   {
+    "ms": 1388.3721000000005,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":10,\"points\":204,\"labels\":59,\"fills\":5}"
+   },
+   {
+    "ms": 1384.3055999999997,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":15,\"points\":228,\"labels\":59,\"fills\":5}"
+   },
+   {
+    "ms": 1379.881300000001,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":20,\"points\":252,\"labels\":59,\"fills\":5}"
+   },
+   {
+    "ms": 1382.9977999999974,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":25,\"points\":276,\"labels\":59,\"fills\":5}"
+   },
+   {
+    "ms": 1392.1085999999996,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":30,\"points\":300,\"labels\":59,\"fills\":5}"
+   }
+  ],
+  "slow": [
+   {
+    "ms": 2886.878800000006,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2748.4562000000005,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2755.876900000003,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2626.1960000000036,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2633.486499999999,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   }
+  ],
+  "parallel": [
+   {
+    "ms": 4441.943599999999,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:993.6ms(lookup cache 4.3, act 986.4, wait 2.3) press:ok:428ms(lookup search 52.3, act 23.4, wait -) verify:ok:67.2ms(lookup search 65.5, act -, wait -) set_value:ok:909.6ms(lookup cache 3.8, act 903, wait 2.5) set_value:ok:873.5ms(lookup search 78.3, act 792, wait 2.4) set_value:ok:859.5ms(lookup search 72.4, act 784.1, wait 2.2) press:ok:94.5ms(lookup search 64.5, act 23.4, wait -) verify:ok:72.9ms(lookup search 67.8, act -, wait -)"
+   },
+   {
+    "ms": 4613.284500000002,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:849.9ms(lookup cache 3.1, act 844.4, wait 2.1) press:ok:427.7ms(lookup cache 2.3, act 22.5, wait -) verify:ok:67.2ms(lookup search 64.9, act -, wait -) set_value:ok:922.3ms(lookup cache 2.7, act 917.2, wait 2) set_value:ok:891.5ms(lookup cache 2.4, act 886.2, wait 2.5) set_value:ok:817.8ms(lookup cache 3, act 812.4, wait 1.8) press:ok:427.6ms(lookup cache 2.1, act 20.9, wait -) verify:ok:70.2ms(lookup search 67.5, act -, wait -)"
+   },
+   {
+    "ms": 4592.371299999999,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:890.7ms(lookup cache 2.8, act 885.5, wait 2) press:ok:420.8ms(lookup cache 2.7, act 19.7, wait -) verify:ok:73.6ms(lookup search 70.5, act -, wait -) set_value:ok:921.4ms(lookup cache 2.8, act 915.9, wait 2.1) set_value:ok:784.5ms(lookup cache 2.3, act 779.8, wait 2) set_value:ok:870.9ms(lookup cache 2.5, act 865.9, wait 2.1) press:ok:425.4ms(lookup cache 2.8, act 23.1, wait -) verify:ok:65.7ms(lookup search 65.1, act -, wait -)"
+   },
+   {
+    "ms": 4524.101200000005,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:852.2ms(lookup cache 3.2, act 846.5, wait 2.2) press:ok:437.8ms(lookup cache 2.5, act 20.8, wait -) verify:ok:80.5ms(lookup search 78.7, act -, wait -) set_value:ok:877.5ms(lookup cache 3, act 872.3, wait 2) set_value:ok:833.1ms(lookup cache 2.6, act 828, wait 2.1) set_value:ok:797.6ms(lookup cache 2.4, act 792.3, wait 2.4) press:ok:427.3ms(lookup cache 2.9, act 20, wait -) verify:ok:76.3ms(lookup search 74.6, act -, wait -)"
+   },
+   {
+    "ms": 4556.629000000001,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:858.8ms(lookup cache 2.5, act 853.5, wait 2.1) press:ok:421.3ms(lookup cache 2.8, act 18.2, wait -) verify:ok:81.5ms(lookup search 80.5, act -, wait -) set_value:ok:867ms(lookup cache 2.4, act 862.2, wait 2.1) set_value:ok:839.9ms(lookup cache 2.5, act 835.1, wait 1.9) set_value:ok:846.4ms(lookup cache 2.4, act 841.4, wait 2.3) press:ok:420.2ms(lookup cache 2.2, act 18.9, wait -) verify:ok:80.2ms(lookup search 77, act -, wait -)"
+   }
+  ]
+ },
+ "failures": [
+  {
+   "name": "run_sequence",
+   "ms": 2030.7145999999998,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1870.1 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empty\nVerification warning: after capture of 4393246: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4393246",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "search",
+       "ms": 159.8,
+       "waitedMs": 161
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1870.1,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4393246 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1870.1,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 0,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4393246",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4393246",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4393246: capture is covered, locked or empty",
+      "after capture of 4393246: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1182.6538,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1168 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empty\nVerification warning: after capture of 4393246: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4393246",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.8,
+       "waitedMs": 2.8
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1168,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4393246 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1168,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 1,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4393246",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4393246",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4393246: capture is covered, locked or empty",
+      "after capture of 4393246: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1157.8777,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1141.9 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empty\nVerification warning: after capture of 4393246: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4393246",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.5,
+       "waitedMs": 2.5
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1141.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4393246 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1141.9,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 2,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4393246",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4393246",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4393246: capture is covered, locked or empty",
+      "after capture of 4393246: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1167.1715999999997,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1149.9 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empty\nVerification warning: after capture of 4393246: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4393246",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.5,
+       "waitedMs": 2.5
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1149.9,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4393246 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1149.9,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 3,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4393246",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4393246",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4393246: capture is covered, locked or empty",
+      "after capture of 4393246: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1149.6731999999993,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1135.5 ms\nInputFailed: Windows refused to raise window 4393246 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4393246: capture is covered, locked or empty\nVerification warning: after capture of 4393246: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4393246",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.7,
+       "waitedMs": 2.7
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1135.5,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4393246 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1135.5,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 4,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4393246",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4393246",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4393246: capture is covered, locked or empty",
+      "after capture of 4393246: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1232.7507999999998,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1213.2 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empty\nVerification warning: after capture of 4000746: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4000746",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "search",
+       "ms": 69.5,
+       "waitedMs": 69.9
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1213.1,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4000746 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1213.2,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 4,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4000746",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4000746",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4000746: capture is covered, locked or empty",
+      "after capture of 4000746: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1186.2620000000006,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1170.9 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empty\nVerification warning: after capture of 4000746: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4000746",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.5,
+       "waitedMs": 3.5
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1170.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4000746 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1170.9,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 5,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4000746",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4000746",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4000746: capture is covered, locked or empty",
+      "after capture of 4000746: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1153.857899999999,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1136 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empty\nVerification warning: after capture of 4000746: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4000746",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.2,
+       "waitedMs": 3.2
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1135.9,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4000746 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1136,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 6,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4000746",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4000746",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4000746: capture is covered, locked or empty",
+      "after capture of 4000746: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1163.5679999999993,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1143.8 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empty\nVerification warning: after capture of 4000746: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4000746",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.3,
+       "waitedMs": 3.3
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1143.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4000746 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1143.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 7,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4000746",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4000746",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4000746: capture is covered, locked or empty",
+      "after capture of 4000746: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1172.7808999999997,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1152.2 ms\nInputFailed: Windows refused to raise window 4000746 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 4000746: capture is covered, locked or empty\nVerification warning: after capture of 4000746: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "4000746",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.4,
+       "waitedMs": 2.4
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1152.2,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4000746 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1152.2,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4000746",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4000746",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4000746: capture is covered, locked or empty",
+      "after capture of 4000746: capture is covered, locked or empty"
+     ]
+    }
+   }
+  }
+ ],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

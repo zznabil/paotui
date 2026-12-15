@@ -1,0 +1,33 @@
+{
+ "when": "2026-12-15T10:30:25.330Z",
+ "nativeSha256": "dfcf51bf81ccc592fc1d5cc300c574e927e3c25c3ceabe7b8bdfdce11200562b",
+ "modelCalls": 0,
+ "runs": [
+  {
+   "name": "candidate-final",
+   "out": "test/speed-results/codex-candidate-final.json",
+   "exitCode": 1
+  },
+  {
+   "name": "live-final",
+   "out": "test/speed-results/codex-live-final.json",
+   "exitCode": 0
+  },
+  {
+   "name": "tick-final",
+   "out": "test/speed-results/codex-tick-final.json",
+   "exitCode": 1
+  },
+  {
+   "name": "capture-parity",
+   "out": "test/speed-results/codex-capture-parity.json",
+   "exitCode": 0
+  },
+  {
+   "name": "enter-final",
+   "out": "test/speed-results/codex-enter-final.json",
+   "exitCode": 0
+  }
+ ],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

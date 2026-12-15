@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { HOST, SETTING_SOURCES, SETTINGS, SETTINGS_FILE, VERSION } from "./config.mjs";
 import { dataDir } from "./settings.mjs";
 import { describeOpened, describeWindow, describeWindowMiss, openedSince, snapshotWindows } from "./windows.mjs";
-import { dropSession, getNative, getSession as openSession, onMainDropped, peekSession, setSessionLogger, useNative } from "./session.mjs";
+import { dropSession, getNative, getSession as openSession, onMainDropped, peekSession, sessionSupports, setSessionLogger, useNative } from "./session.mjs";
 import { cropScale, decodePng, encodePng, isUniform, pngDimensions } from "./blank.mjs";
 import { captureCaps, estimateImageTokens, imageCostLine } from "./image-cost.mjs";
 import { screenshotDelta } from "./delta.mjs";
@@ -13,7 +13,7 @@ import { layoutAxFrames, renderAxFrame } from "./ax-frames.mjs";
 import { InputAudit, inputActions } from "./input-audit.mjs";
 import { LiveHub, LIMITS as LIVE_LIMITS, cropPng } from "./live.mjs";
 import { LiveStream } from "./live-stream.mjs";
-import { AxCache, nodeMatches, sameBounds, sameWindow } from "./ax-cache.mjs";
+import { AxCache, inWindowBounds, isExactMatch, nodeMatches, sameBounds, sameWindow } from "./ax-cache.mjs";
 import { dragMs, placements, samplePath, sampleStroke } from "./gesture.mjs";
 import { stopValueWatcher, warmValueWatcher, win32Values } from "./win32-value.mjs";
 
@@ -436,6 +436,14 @@ async function sendActivating(s, send, opts, notes, pattern = ACTIVATE_REFUSED, 
 
 /** Prefer real input, but try background after a Windows activation failure that sent nothing. */
 async function input(ctx, s, method, target, opts, send, clickArgs) {
+	if (ctx.call?.guardedSequence) {
+		const deliver = send;
+		send = async options => {
+			if (options.takeover === true && !(await ctx.call.ensureTakeover?.()))
+				throw new Error("NativeFeatureUnavailable: guarded foreground sequences require the bundled takeover-lease addon; nothing was sent for this step");
+			return deliver(options);
+		};
+	}
 	checkEscape(s);
 	const screen = target !== "element" && isScreen(target);
 	if (TAKEOVER === "refuse") {
@@ -864,12 +872,15 @@ async function withExactWindow(ctx, s, label, { probe, target, owner }, takeover
 				onTakeover?.(focusReturn);
 			} catch (error) {
 				if (!RAISE_REFUSED.test(error?.message ?? "")) throw error;
+				if (ctx.call?.guardedSequence) throw error;
 				ctx.verificationWarnings.push(`Windows did not confirm activation of window ${target}; input may reach another window.`);
 			}
 		}
 		const win = window;
-		if (takeover && !exactWindow((await snapshotWindows(probe))?.find(w => w.focused), owner))
+		if (takeover && !exactWindow((await snapshotWindows(probe))?.find(w => w.focused), owner)) {
+			if (ctx.call?.guardedSequence) throw new Error(`InputFailed: ${label} lost foreground before dispatch; no input was sent`);
 			ctx.verificationWarnings.push(`${label} does not hold confirmed foreground; input may reach another window.`);
+		}
 		result = await send(target, win);
 	} finally {
 		if (focusReturn && !ctx.over) {
@@ -899,6 +910,13 @@ async function guardedAx(ctx, s, action) {
 		const windows = await snapshotWindows(probe);
 		const owner = windows?.find(w => String(w.id) === target);
 		if (owner?.pid === undefined) throw error;
+		// The native guard confirms this AX action sent nothing. A sequence may
+		// now borrow the foreground once for its remaining foreground actions.
+		if (ctx.call?.ensureTakeover) {
+			if (!(await ctx.call.ensureTakeover())) throw new Error("NativeFeatureUnavailable: guarded foreground sequences require the bundled takeover-lease addon; nothing was sent for this step");
+			checkInputReady(ctx, s);
+			return action();
+		}
 		const window = { probe, target, owner };
 		const send = () => withExactWindow(ctx, s, "the UI Automation window", window, true, () => {
 			checkInputReady(ctx, s);
@@ -1001,7 +1019,10 @@ async function browserValueTarget(ctx, s, ref, attributes) {
 	const id = runtimeId(attributes);
 	if (!id || ctx.over || performance.now() >= ctx.deadline) return;
 	try {
-		const windows = await snapshotWindows(await getProbe(ctx));
+		const known = ctx.call?.knownWindow;
+		const windows = known && refTargets.get(ref) === String(known.id)
+			? [known]
+			: await snapshotWindows(await getProbe(ctx));
 		const owner = await owningAxWindow(s, { ref }, attributes, windows, { verifyPid: true });
 		checkValueWriteStop(ctx, s);
 		if (owner) return { window: owner.window, id };
@@ -1057,6 +1078,7 @@ async function setBrowserValue(ctx, s, ref, value, attributes, engine) {
 	ctx.browserWriteEngine = engine;
 	try {
 		await writeAxValue(ctx, s, ref, value);
+		ctx.valueWriteAt = performance.now();
 	} catch (error) {
 		const message = error?.message ?? String(error);
 		if (INPUT_STOP.test(message)) throw error;
@@ -1667,7 +1689,7 @@ async function resolveElement(ctx, s, target, query, { nth, whole = false } = {}
 	if (best.length > 1) return { node: undefined, ambiguous: best.slice(0, 5), via: "search", ms, count: best.length };
 	if (best.length === 1) {
 		const window = watcher ? watcher.identity : await windowRow(ctx, target);
-		axCache.set(target, q, best[0], window, watcher?.epoch);
+		axCache.set(target, q, best[0], window, watcher?.epoch, { unique: true, wasExact: !!(q.exact || isExactMatch(best[0], q)) });
 	}
 	return { node: best[0], via: "search", ms, count: best.length };
 }
@@ -1725,20 +1747,30 @@ const CONSUMING = new Set(["press", "click", "keys", "type", "focus"]);
 
 const SEQUENCE_ACTIONS = ["focus", "set_value", "type", "press", "click", "keys", "verify", "wait"];
 
+async function sequenceDelay(ctx, ms) {
+	const until = performance.now() + ms;
+	for (;;) {
+		if (ctx.cancelled || ctx.over) throw new Error("Cancelled: run_sequence stopped during its pause; no next action was sent");
+		const left = until - performance.now();
+		if (left <= 0) return;
+		await sleep(Math.min(left, 10));
+	}
+}
+
 /** Run one inner tool on the sequence's queue slot, with the parent's cancellation. */
 async function innerTool(parent, name, rawArgs) {
 	const entry = TOOLS.find(t => t.def.name === name);
 	validate(entry.def.inputSchema, rawArgs);
 	const args = normalise(name, rawArgs);
 	// Writes inside a sequence hold for a shorter window: the sequence re-reads every written field before it reports completion.
-	const sub = { unqueued: false, cancelled: false, observeMs: SEQUENCE_OBSERVE_MS, abort: () => { sub.cancelled = true; } };
+	const sub = { unqueued: false, cancelled: false, guardedSequence: true, ensureTakeover:parent.ensureTakeover, observeMs: SEQUENCE_OBSERVE_MS, knownWindow: parent.knownWindow, abort: () => { sub.cancelled = true; } };
 	parent.current = sub;
 	if (parent.call.cancelled) sub.cancelled = true;
 	const release = liveHub.hold(parent.target);
 	try {
 		const result = await execute(entry, name, args, sub);
 		const warnings = sub.context?.verificationWarnings ?? [];
-		return { result, warnings, ctx: sub.context };
+		return { result, warnings, valueWriteAt: sub.context?.valueWriteAt };
 	} finally {
 		release();
 		parent.current = undefined;
@@ -1777,8 +1809,41 @@ async function runSequence(a, ctx) {
 	if (!win) throw new Error(`WindowNotFound: window ${target} is not in list_windows; nothing was sent`);
 	const front0 = start.find(w => w.focused);
 	let known = start;
-	const parent = { call, target, current: undefined };
+	const parent = { call, target, current: undefined, knownWindow: win };
 	const abort = call.abort;
+	let leaseActive = false;
+	let leaseError;
+	let leaseRefusal;
+	let leaseSupported = TAKEOVER !== "refuse" && sessionSupports(s, "takeoverLease");
+	const releaseLease = async (cancelled = false) => {
+		if (!leaseActive) return;
+		leaseActive = false;
+		try { await s.endTakeoverLease(cancelled); }
+		catch (error) { leaseError = error; }
+	};
+	const ensureLease = async step => {
+		if (leaseActive) return true;
+		if (!leaseSupported || TAKEOVER === "refuse" || step.takeover === false) return false;
+		if (step.takeover === undefined && TAKEOVER !== "prefer" && step.action !== "focus") return false;
+		try {
+			await s.beginTakeoverLease(target, { maxLeaseMs: 10_000, withCursor: true });
+			leaseActive = true;
+			return true;
+		} catch (error) {
+			const msg = error?.message ?? "";
+			if (ACTIVATE_REFUSED.test(msg) || NO_FOREGROUND.test(msg)) {
+				leaseSupported = false;
+				leaseRefusal = error;
+				return;
+			}
+			throw error;
+		}
+	};
+	parent.ensureTakeover = async () => {
+		const held = await ensureLease({ takeover:true });
+		if (leaseRefusal) throw leaseRefusal;
+		return held;
+	};
 	call.abort = (why, grace) => { parent.current?.abort?.(why, 0); abort(why, grace); };
 	const receipts = [];
 	const t0 = performance.now();
@@ -1792,7 +1857,7 @@ async function runSequence(a, ctx) {
 	const checkWrites = async () => {
 		for (const w of pending) {
 			const left = SEQUENCE_HOLD_MS - (performance.now() - w.at);
-			if (left > 0) await sleep(left);
+			if (left > 0) await sequenceDelay(ctx, left);
 			const now = await s.axNode(w.ref).catch(() => undefined);
 			if ((now?.value ?? "") !== w.value) {
 				const r = receipts[w.step - 1];
@@ -1804,167 +1869,192 @@ async function runSequence(a, ctx) {
 		}
 		pending = [];
 	};
-	for (const [i, step] of steps.entries()) {
-		const r = { step: i + 1, action: step.action };
-		receipts.push(r);
-		const ts = performance.now();
-		try {
-			// Preconditions: no Escape, no cancel, same window and process, no foreign foreground.
-			checkInputReady(ctx, s);
-			const now = await snapshotWindows(probe);
-			const w = now?.find(x => String(x.id) === target);
-			if (!w) throw new Divergence("WindowGone", `window ${target} closed before ${stepLabel(i, step)}`);
-			if (w.pid !== win.pid) throw new Divergence("WindowReused", `window ${target} now belongs to process ${w.pid}, not ${win.pid}`);
-			const front = now.find(x => x.focused);
-			if (front && front0 && String(front.id) !== String(front0.id) && front.pid !== win.pid)
-				throw new Divergence("UserActivity", `the foreground moved to ${describeWindow(front)} during the sequence; stopping so the user keeps priority`);
-			// A dialogue the app opened changes what later steps would act on.
-			const opened = openedSince(known, now, win.pid);
-			if (opened.length) {
-				if (steps[i - 1]?.expect?.dialog !== true)
-					throw new Divergence("DialogOpened", `${describeOpened(opened)} opened during the sequence; act on that window id in a new call`, { dialogs: opened.map(w => pick(w, ["id", "title", "pid"])) });
-				known = now;
-			}
-			// Resolve the element, waiting for it when asked (slow pages).
-			let node;
-			const query = step.find;
-			if (step.ref) node = await s.axNode(step.ref);
-			else if (query) {
-				const waitMs = Math.min(30_000, step.waitMs ?? 0);
-				let last;
-				const got = await waitUntil(ctx, target, async () => {
-					last = await resolveElement(ctx, s, target, query, { nth: step.nth });
-					if (last.ambiguous) return last;
-					return last.node && (step.action === "verify" || step.action === "wait" || last.node.enabled !== false) ? last : undefined;
-				}, waitMs);
-				if (got.cancelled) throw new Error(`Cancelled: run_sequence stopped before ${stepLabel(i, step)}`);
-				if (last?.ambiguous)
-					throw new Divergence("Ambiguous", `${last.count} elements match ${JSON.stringify(query)}; add exact, role, within or nth`, { candidates: last.ambiguous.map(n => pick(n, ["ref", "role", "title", "value"])) });
-				if (!got.ok) {
-					if (step.action === "verify" || step.action === "wait") throw new Divergence("Postcondition", `nothing matching ${JSON.stringify(query)} appeared within ${waitMs} ms`);
-					throw new Divergence(last?.node ? "Disabled" : "NotFound", `${last?.node ? "the element stayed disabled" : `no element matches ${JSON.stringify(query)}`}${waitMs ? ` within ${waitMs} ms` : ""}`);
+	try {
+		for (const [i, step] of steps.entries()) {
+			const r = { step: i + 1, action: step.action };
+			receipts.push(r);
+			const ts = performance.now();
+			try {
+				if (step.action === "wait") await releaseLease(false);
+				// Preconditions: no Escape, no cancel, same window and process, no foreign foreground.
+				checkInputReady(ctx, s);
+				const now = await snapshotWindows(probe);
+				const w = now?.find(x => String(x.id) === target);
+				if (!w) throw new Divergence("WindowGone", `window ${target} closed before ${stepLabel(i, step)}`);
+				if (w.pid !== win.pid) throw new Divergence("WindowReused", `window ${target} now belongs to process ${w.pid}, not ${win.pid}`);
+				parent.knownWindow = w;
+				const front = now.find(x => x.focused);
+				if (leaseActive && front && String(front.id) !== target && front.pid !== win.pid)
+					throw new Divergence("UserActivity", `the foreground moved to ${describeWindow(front)} during the sequence; stopping so the user keeps priority`);
+				if (front && front0 && String(front.id) !== String(front0.id) && front.pid !== win.pid)
+					throw new Divergence("UserActivity", `the foreground moved to ${describeWindow(front)} during the sequence; stopping so the user keeps priority`);
+				// A dialogue the app opened changes what later steps would act on.
+				const opened = openedSince(known, now, win.pid);
+				if (opened.length) {
+					if (steps[i - 1]?.expect?.dialog !== true)
+						throw new Divergence("DialogOpened", `${describeOpened(opened)} opened during the sequence; act on that window id in a new call`, { dialogs: opened.map(w => pick(w, ["id", "title", "pid"])) });
+					known = now;
 				}
-				node = got.value.node;
-				r.lookup = { via: got.value.via, ms: +got.value.ms.toFixed(1), waitedMs: +got.ms.toFixed(1) };
-			}
-			if (node) r.element = pick(node, ["ref", "role", "title"]);
-			// Approval boundary: a consequential control needs the user's explicit authority.
-			if ((step.action === "press" || step.action === "click") && node && CONSEQUENTIAL.test(`${node.title ?? ""}`) && step.approved !== true)
-				throw new Divergence("ApprovalRequired", `${JSON.stringify(node.title)} looks consequential; nothing was sent for this step. Ask the user, then rerun the remaining steps with approved: true on this step only if they authorised this exact action`);
-			// Earlier writes must still hold before a step that may change them.
-			if (CONSUMING.has(step.action)) await checkWrites();
-			// Action.
-			const ta = performance.now();
-			let sent;
-			switch (step.action) {
-				case "focus": sent = await innerTool(parent, "element_focus", { ref: node.ref }); break;
-				case "press": sent = await innerTool(parent, "element_press", { ref: node.ref }); break;
-				case "set_value": {
-					const value = valueText(step.value);
-					const typed = async why => {
-						const current = await s.axNode(node.ref);
-						if ((current?.value ?? "") !== "") await innerTool(parent, "element_press_keys", { ref: node.ref, keys: "ctrl+a" });
-						r.route = why;
-						return innerTool(parent, "element_type", { ref: node.ref, text: value });
-					};
-					if (axWriteRefused) {
-						sent = await typed("typed: Windows refused the foreground for an earlier accessibility write in this sequence");
+				// Resolve the element, waiting for it when asked (slow pages).
+				let node;
+				const query = step.find;
+				if (step.ref) node = await s.axNode(step.ref);
+				else if (query) {
+					const waitMs = Math.min(30_000, step.waitMs ?? 0);
+					let last;
+					const got = await waitUntil(ctx, target, async () => {
+						last = await resolveElement(ctx, s, target, query, { nth: step.nth });
+						if (last.ambiguous) return last;
+						return last.node && (step.action === "verify" || step.action === "wait" || last.node.enabled !== false) ? last : undefined;
+					}, waitMs);
+					if (got.cancelled) throw new Error(`Cancelled: run_sequence stopped before ${stepLabel(i, step)}`);
+					if (last?.ambiguous)
+						throw new Divergence("Ambiguous", `${last.count} elements match ${JSON.stringify(query)}; add exact, role, within or nth`, { candidates: last.ambiguous.map(n => pick(n, ["ref", "role", "title", "value"])) });
+					if (!got.ok) {
+						if (step.action === "verify" || step.action === "wait") throw new Divergence("Postcondition", `nothing matching ${JSON.stringify(query)} appeared within ${waitMs} ms`);
+						throw new Divergence(last?.node ? "Disabled" : "NotFound", `${last?.node ? "the element stayed disabled" : `no element matches ${JSON.stringify(query)}`}${waitMs ? ` within ${waitMs} ms` : ""}`);
+					}
+					node = got.value.node;
+					r.lookup = { via: got.value.via, ms: +got.value.ms.toFixed(1), waitedMs: +got.ms.toFixed(1) };
+				}
+				if (node) r.element = pick(node, ["ref", "role", "title"]);
+				// Approval boundary: a consequential control needs the user's explicit authority.
+				if ((step.action === "press" || step.action === "click") && node && CONSEQUENTIAL.test(`${node.title ?? ""}`) && step.approved !== true) {
+					await releaseLease(false);
+					throw new Divergence("ApprovalRequired", `${JSON.stringify(node.title)} looks consequential; nothing was sent for this step. Ask the user, then rerun the remaining steps with approved: true on this step only if they authorised this exact action`);
+				}
+				// Earlier writes must still hold before a step that may change them.
+				if (CONSUMING.has(step.action)) await checkWrites();
+				const wantsTakeover = step.action === "focus" || step.action === "click" || step.action === "type" || step.action === "keys" || (step.action === "set_value" && axWriteRefused);
+				if (wantsTakeover) {
+					await ensureLease(step);
+					if (leaseRefusal) throw leaseRefusal;
+					if (step.action === "focus" && !leaseActive) throw new Error("NativeFeatureUnavailable: guarded focus requires the bundled takeover-lease addon; nothing was sent for this step");
+				}
+				// Action.
+				const ta = performance.now();
+				let sent;
+				switch (step.action) {
+					case "focus": sent = await innerTool(parent, "element_focus", { ref: node.ref }); break;
+					case "press": sent = await innerTool(parent, "element_press", { ref: node.ref }); break;
+					case "set_value": {
+						const value = valueText(step.value);
+						const typed = async why => {
+							await ensureLease(step);
+							if (leaseRefusal) throw leaseRefusal;
+							const current = await s.axNode(node.ref);
+							if ((current?.value ?? "") !== "") await innerTool(parent, "element_press_keys", { ref: node.ref, keys: "ctrl+a" });
+							r.route = why;
+							return innerTool(parent, "element_type", { ref: node.ref, text: value });
+						};
+						if (axWriteRefused) {
+							sent = await typed("typed: Windows refused the foreground for an earlier accessibility write in this sequence");
+							break;
+						}
+						try {
+							sent = await innerTool(parent, "element_set_value", { ref: node.ref, value });
+						} catch (error) {
+							const msg = error?.message ?? String(error);
+							// Only a refusal that sent nothing may change route; uncertain writes are never replayed.
+							if (!/^BackgroundUnavailable: .*(?:No action was sent|nothing was sent|no input was sent)/s.test(msg)) throw error;
+							axWriteRefused = true;
+							sent = await typed("typed after the accessibility write was refused before sending");
+						}
 						break;
 					}
-					try {
-						sent = await innerTool(parent, "element_set_value", { ref: node.ref, value });
-					} catch (error) {
-						const msg = error?.message ?? String(error);
-						// Only a refusal that sent nothing may change route; uncertain writes are never replayed.
-						if (!/^BackgroundUnavailable: .*(?:No action was sent|nothing was sent|no input was sent)/s.test(msg)) throw error;
-						axWriteRefused = true;
-						sent = await typed("typed after the accessibility write was refused before sending");
-					}
-					break;
+					case "type": sent = node
+						? await innerTool(parent, "element_type", { ref: node.ref, text: step.text, ...pick(step, ["takeover"]) })
+						: await innerTool(parent, "type_text", { target, text: step.text, ...pick(step, ["takeover"]) }); break;
+					case "keys": sent = node
+						? await innerTool(parent, "element_press_keys", { ref: node.ref, keys: step.keys, ...pick(step, ["takeover"]) })
+						: await innerTool(parent, "press_keys", { target, keys: step.keys, ...pick(step, ["takeover"]) }); break;
+					case "click": sent = node
+						? await innerTool(parent, "element_click", { ref: node.ref, ...pick(step, ["button", "count", "modifiers", "takeover"]) })
+						: await innerTool(parent, "click", { target, ...pick(step, ["x", "y", "frame", "button", "count", "modifiers", "takeover"]) }); break;
+					case "wait":
+						if (!step.find && !step.gone) await sequenceDelay(ctx, Math.min(10_000, step.ms));
+						break;
+					default: break;
 				}
-				case "type": sent = node
-					? await innerTool(parent, "element_type", { ref: node.ref, text: step.text, ...pick(step, ["takeover"]) })
-					: await innerTool(parent, "type_text", { target, text: step.text, ...pick(step, ["takeover"]) }); break;
-				case "keys": sent = node
-					? await innerTool(parent, "element_press_keys", { ref: node.ref, keys: step.keys, ...pick(step, ["takeover"]) })
-					: await innerTool(parent, "press_keys", { target, keys: step.keys, ...pick(step, ["takeover"]) }); break;
-				case "click": sent = node
-					? await innerTool(parent, "element_click", { ref: node.ref, ...pick(step, ["button", "count", "modifiers", "takeover"]) })
-					: await innerTool(parent, "click", { target, ...pick(step, ["x", "y", "frame", "button", "count", "modifiers", "takeover"]) }); break;
-				case "wait":
-					if (!step.find && !step.gone) await sleep(Math.min(10_000, step.ms));
-					break;
-				default: break;
+				if (sent) {
+					liveHub.noteInput(target);
+					r.actMs = +(performance.now() - ta).toFixed(1);
+					const lines = sent.result.content.filter(c => c.type === "text").map(c => c.text).join("\n");
+					r.reply = lines.split("\n")[0];
+					if (sent.warnings.length) r.warnings = sent.warnings;
+				}
+				// Postconditions.
+				const expect = { ...(step.action === "set_value" ? { value: valueText(step.value) } : {}), ...(step.expect ?? {}) };
+				if (step.gone) expect.gone = step.gone;
+				if (Object.keys(expect).length) {
+					const timeout = Math.min(30_000, step.timeoutMs ?? 3000);
+					let observed;
+					const got = await waitUntil(ctx, target, async () => {
+						observed = {};
+						if (node && (expect.value !== undefined || expect.title !== undefined || expect.focused !== undefined)) {
+							const cur = await s.axNode(node.ref).catch(() => undefined);
+							observed.value = cur?.value;
+							observed.title = cur?.title;
+							observed.focused = cur?.focused;
+							if (expect.value !== undefined && (cur?.value ?? "") !== String(expect.value)) return false;
+							if (expect.title !== undefined && !same(cur?.title, expect.title)) return false;
+							if (expect.focused !== undefined && (cur?.focused === true) !== expect.focused) return false;
+						}
+						if (expect.find) {
+							const hit = await resolveElement(ctx, s, target, expect.find, { nth: 0 });
+							observed.found = hit.count;
+							if (!hit.node) return false;
+						}
+						if (expect.gone) {
+							const hit = await resolveElement(ctx, s, target, expect.gone, { nth: 0 });
+							observed.goneStillPresent = hit.count;
+							if (hit.node) return false;
+						}
+						return true;
+					}, timeout);
+					r.waitMs = +got.ms.toFixed(1);
+					r.observed = observed;
+					if (got.cancelled) throw new Error(`Cancelled: run_sequence stopped while checking ${stepLabel(i, step)}`);
+					if (!got.ok) throw new Divergence("Postcondition", `${stepLabel(i, step)} did not reach ${JSON.stringify(expect)} within ${timeout} ms; observed ${JSON.stringify(observed)}`);
+				}
+				if (step.action === "set_value" && node?.ref) pending.push({ ref: node.ref, value: valueText(step.value), at: sent?.valueWriteAt ?? performance.now(), step: i + 1 });
+				r.status = "ok";
+				r.ms = +(performance.now() - ts).toFixed(1);
+			} catch (error) {
+				await releaseLease(true);
+				r.ms = +(performance.now() - ts).toFixed(1);
+				const message = error?.message ?? String(error);
+				r.status = error instanceof Divergence ? "diverged" : "failed";
+				r.error = message;
+				if (error?.candidates) r.candidates = error.candidates;
+				if (error?.dialogs) r.dialogs = error.dialogs;
+				status = /^UserStopped:/.test(message) ? "user_stopped" : /^Cancelled:/.test(message) ? "cancelled"
+					: error?.code === "ApprovalRequired" ? "approval_required" : "stopped";
+				stop = error;
+				break;
 			}
-			if (sent) {
-				liveHub.noteInput(target);
-				r.actMs = +(performance.now() - ta).toFixed(1);
-				const lines = sent.result.content.filter(c => c.type === "text").map(c => c.text).join("\n");
-				r.reply = lines.split("\n")[0];
-				if (sent.warnings.length) r.warnings = sent.warnings;
-			}
-			// Postconditions.
-			const expect = { ...(step.action === "set_value" ? { value: valueText(step.value) } : {}), ...(step.expect ?? {}) };
-			if (step.gone) expect.gone = step.gone;
-			if (Object.keys(expect).length) {
-				const timeout = Math.min(30_000, step.timeoutMs ?? 3000);
-				let observed;
-				const got = await waitUntil(ctx, target, async () => {
-					observed = {};
-					if (node && (expect.value !== undefined || expect.title !== undefined || expect.focused !== undefined)) {
-						const cur = await s.axNode(node.ref).catch(() => undefined);
-						observed.value = cur?.value;
-						observed.title = cur?.title;
-						observed.focused = cur?.focused;
-						if (expect.value !== undefined && (cur?.value ?? "") !== String(expect.value)) return false;
-						if (expect.title !== undefined && !same(cur?.title, expect.title)) return false;
-						if (expect.focused !== undefined && (cur?.focused === true) !== expect.focused) return false;
-					}
-					if (expect.find) {
-						const hit = await resolveElement(ctx, s, target, expect.find, { nth: 0 });
-						observed.found = hit.count;
-						if (!hit.node) return false;
-					}
-					if (expect.gone) {
-						const hit = await resolveElement(ctx, s, target, expect.gone, { nth: 0 });
-						observed.goneStillPresent = hit.count;
-						if (hit.node) return false;
-					}
-					return true;
-				}, timeout);
-				r.waitMs = +got.ms.toFixed(1);
-				r.observed = observed;
-				if (got.cancelled) throw new Error(`Cancelled: run_sequence stopped while checking ${stepLabel(i, step)}`);
-				if (!got.ok) throw new Divergence("Postcondition", `${stepLabel(i, step)} did not reach ${JSON.stringify(expect)} within ${timeout} ms; observed ${JSON.stringify(observed)}`);
-			}
-			if (step.action === "set_value" && node?.ref) pending.push({ ref: node.ref, value: valueText(step.value), at: performance.now(), step: i + 1 });
-			r.status = "ok";
-			r.ms = +(performance.now() - ts).toFixed(1);
-		} catch (error) {
-			r.ms = +(performance.now() - ts).toFixed(1);
-			const message = error?.message ?? String(error);
-			r.status = error instanceof Divergence ? "diverged" : "failed";
-			r.error = message;
-			if (error?.candidates) r.candidates = error.candidates;
-			if (error?.dialogs) r.dialogs = error.dialogs;
-			status = /^UserStopped:/.test(message) ? "user_stopped" : /^Cancelled:/.test(message) ? "cancelled"
-				: error?.code === "ApprovalRequired" ? "approval_required" : "stopped";
-			stop = error;
-			break;
 		}
+		// Writes no later step consumed must still hold at the end.
+		if (!stop) {
+			try { await checkWrites(); }
+			catch (error) {
+				await releaseLease(true);
+				stop = error;
+				status = "stopped";
+			}
+		}
+	} finally {
+		await releaseLease(status !== "completed");
 	}
-	// Writes no later step consumed must still hold at the end.
-	if (!stop) {
-		try { await checkWrites(); }
-		catch (error) {
-			stop = error;
-			status = "stopped";
-		}
+	if (leaseError && !stop) {
+		status = "stopped";
+		stop = new Divergence("FocusRestore", `input completed but lease cleanup could not be confirmed: ${leaseError.message}; inspect the foreground before continuing`);
 	}
 	for (let i = receipts.length; i < steps.length; i++) receipts.push({ step: i + 1, action: steps[i].action, status: "not_run" });
 	const report = {
 		status, target, steps: receipts, ms: +(performance.now() - t0).toFixed(1),
 		modelTurns: 1, cache: { ...axCache.stats },
+		...(leaseError ? { leaseCleanupError: leaseError.message } : {}),
 		...(stop ? { stoppedAt: receipts.find(r => r.status === "diverged" || r.status === "failed")?.step } : {}),
 	};
 	const lines = [`run_sequence ${status}: ${receipts.filter(r => r.status === "ok").length}/${steps.length} steps ok in ${report.ms} ms`];
@@ -1978,7 +2068,10 @@ async function runSequence(a, ctx) {
 	throw err;
 }
 
-/** Gestures: one MCP call, one takeover at most, each native step sent at most once. */
+/** Optional inter-step delay (ms) for native takeoverBatch (tunable 0 vs 8 ms). */
+const GESTURE_STEP_DELAY_MS = Math.max(0, Math.min(250, Number(process.env.PAOTUI_GESTURE_STEP_DELAY_MS ?? 0) || 0));
+
+/** Gestures: one MCP call, one bounded takeover lease when supported, each native step sent at most once. */
 async function runGesture(a, ctx) {
 	const s = await getSession(ctx);
 	const target = String(a.target);
@@ -1986,6 +2079,7 @@ async function runGesture(a, ctx) {
 	const kind = a.kind;
 	const speed = a.speed;
 	const steps = [];
+	const batchSteps = [];
 	const plan = [];
 	if (kind === "path") {
 		const [start] = a.start ? await framePoints(s, ctx, a, [a.start]) : [undefined];
@@ -1993,6 +2087,7 @@ async function runGesture(a, ctx) {
 		const path = samplePath(start, segs, { speed });
 		plan.push({ drag: path.length, ms: dragMs(path) });
 		steps.push(opts => s.drag(target, path, { ...opts, ...pick(a, ["button", "modifiers", "keys"]) }));
+		batchSteps.push({ kind: "drag", path, ...pick(a, ["button", "modifiers", "keys"]) });
 	} else if (kind === "strokes") {
 		if (!Array.isArray(a.strokes) || !a.strokes.length || a.strokes.length > 100) throw new Error("InvalidArguments: strokes must hold 1 to 100 point lists; nothing was sent");
 		for (const stroke of a.strokes) {
@@ -2000,6 +2095,7 @@ async function runGesture(a, ctx) {
 			const path = sampleStroke(pts, { speed });
 			plan.push({ drag: path.length, ms: dragMs(path) });
 			steps.push(opts => s.drag(target, path, { ...opts, ...pick(a, ["button", "modifiers", "keys"]) }));
+			batchSteps.push({ kind: "drag", path, ...pick(a, ["button", "modifiers", "keys"]) });
 		}
 	} else if (kind === "place") {
 		const raw = placements(a);
@@ -2009,27 +2105,36 @@ async function runGesture(a, ctx) {
 		const click = pick(a, ["button", "count", "modifiers"]);
 		pts.forEach((p, i) => {
 			steps.push(opts => s.click(target, p.x, p.y, { ...opts, ...click }));
+			batchSteps.push({ kind: "click", x: p.x, y: p.y, ...click });
 			const t = texts[i];
 			// typeText presses Enter for "\n" itself, so a label and its Enter are one step.
-			if (typeof t === "string" && t.length) steps.push(opts => s.typeText(target, t, opts));
+			if (typeof t === "string" && t.length) {
+				steps.push(opts => s.typeText(target, t, opts));
+				batchSteps.push({ kind: "type_text", text: t });
+			}
 		});
 		plan.push({ placements: pts.length, steps: steps.length });
 	} else if (kind === "keys") {
 		if (!Array.isArray(a.sequence) || !a.sequence.length || a.sequence.length > 200) throw new Error("InvalidArguments: sequence must hold 1 to 200 items; nothing was sent");
 		for (const item of a.sequence) {
-			if (item.keys !== undefined) steps.push(opts => s.keyChord(target, chord(item.keys), opts));
-			else if (typeof item.text === "string") steps.push(opts => s.typeText(target, item.text, opts));
-			else if (item.waitMs >= 0 && item.waitMs <= 5000) steps.push(async () => { await sleep(item.waitMs); });
-			else throw new Error("InvalidArguments: each sequence item needs keys, text or waitMs 0..5000; nothing was sent");
+			if (item.keys !== undefined) {
+				const k = chord(item.keys);
+				steps.push(opts => s.keyChord(target, k, opts));
+				batchSteps.push({ kind: "key_chord", keys: k });
+			} else if (typeof item.text === "string") {
+				steps.push(opts => s.typeText(target, item.text, opts));
+				batchSteps.push({ kind: "type_text", text: item.text });
+			} else if (item.waitMs >= 0 && item.waitMs <= 5000) {
+				steps.push(async () => { await sleep(item.waitMs); });
+				batchSteps.push({ kind: "wait", waitMs: item.waitMs });
+			} else throw new Error("InvalidArguments: each sequence item needs keys, text or waitMs 0..5000; nothing was sent");
 		}
 		plan.push({ keySteps: steps.length });
 	} else throw new Error('InvalidArguments: kind must be "path", "strokes", "place" or "keys"; nothing was sent');
 	const t0 = performance.now();
 	let tookOver = false;
 	const timings = [];
-	// Each step goes out once, with the native layer's own focus hand-back per step,
-	// so the user's window is back in front between steps and after the last one.
-	const send = stepped(ctx, steps.map(step => async opts => {
+	const fallbackSend = stepped(ctx, steps.map(step => async opts => {
 		checkInputReady(ctx, s);
 		const t = performance.now();
 		const result = await step(opts);
@@ -2038,6 +2143,29 @@ async function runGesture(a, ctx) {
 		liveHub.noteInput(target);
 		return result;
 	}));
+	const batchSupported = batchSteps.length === steps.length && sessionSupports(s, "takeoverBatch");
+	const send = async opts => {
+		if (opts.takeover === true && !batchSupported) throw new Error("NativeFeatureUnavailable: guarded foreground gestures require the bundled batch addon; nothing was sent");
+		if (opts.takeover === true && batchSupported) {
+			if (ctx.inputStepsSent > 0) throw new Error("PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture");
+			checkInputReady(ctx, s);
+			const maxLeaseMs = Math.min(30_000, Math.max(5_000, batchSteps.length * 400));
+			const res = await s.takeoverBatch(target, batchSteps, { maxLeaseMs, stepDelayMs: GESTURE_STEP_DELAY_MS });
+			if (res.completed > 0) {
+				ctx.inputStepsSent = (ctx.inputStepsSent ?? 0) + res.completed;
+				ctx.inputStepsRemaining = Math.max(0, res.total - res.completed);
+				tookOver = true;
+				for (const ms of res.stepMs ?? []) timings.push(ms);
+				liveHub.noteInput(target);
+			}
+			if (res.error) {
+				const prefix = res.errorCode ? `${res.errorCode}: ` : "";
+				throw new Error(res.error.startsWith(prefix) ? res.error : `${prefix}${res.error}`);
+			}
+			return { focusReturn: res.focusReturn, unconfirmed: res.textUnconfirmed };
+		}
+		return fallbackSend(opts);
+	};
 	const reply = await input(ctx, s, "gesture", target, pick(a, ["takeover"]), send);
 	const total = performance.now() - t0;
 	const sorted = [...timings].sort((x, y) => x - y);
@@ -2072,9 +2200,10 @@ async function liveFrameContent(a) {
 	const scale = scaleOf(f);
 	const now = performance.now();
 	const meta = {
-		target, seq: f.seq, epoch: w.epoch, kind: "live",
+		target, seq: f.seq, epoch: w.epoch, kind: "live", backend: f.backend ?? w.backend,
 		capturedAgoMs: Math.round(now - f.capturedAt), confirmedAgoMs: Math.round(now - w.confirmedAt),
-		freshSinceInput: w.confirmedAt > w.lastInputAt,
+		freshSinceInput: w.confirmedInputSeq >= w.inputSeq && w.confirmedAt >= w.lastInputAt,
+		inputSeq: w.inputSeq, confirmedInputSeq: w.confirmedInputSeq,
 		width: f.width, height: f.height, windowScale: scale, window: f.window,
 		changedSincePrevious: f.regions, changedWindowRects: f.regions.map(r => toWindowRect(r, scale)),
 		loading: w.loading(), blank: f.blank, covered: f.covered, screenLocked: f.screenLocked,
@@ -2242,6 +2371,8 @@ const TOOLS = [
 				if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
 				return [json(nodes), hint(`cache: ${hit.via} in ${hit.ms.toFixed(1)} ms`)];
 			}
+			// Do not auto-scope a default query: validating an old ref cannot
+			// exclude a new, higher-ranked match elsewhere in the window.
 			const q = findQuery(a);
 			const query = () => (a.within === undefined ? s.axQuery(a.target, q) : subtreeQuery(s, a.within, q));
 			const t0 = Date.now();
@@ -2252,9 +2383,20 @@ const TOOLS = [
 				await sleep(100);
 				found = await query();
 			}
-			const nodes = rankFound(a, found);
+			const rankedAll = rankFound({ ...a, limit: undefined }, found);
+			const nodes = a.limit === undefined ? rankedAll : rankedAll.slice(0, Math.max(0, a.limit));
 			noteRefs(a.target, nodes.map(n => n.ref));
 			if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
+			const watcher = a.cache !== false && !isScreen(a.target) && a.within === undefined && rankedAll.length === 1
+				? liveHub.get(String(a.target)) : undefined;
+			if (a.cache !== false && !isScreen(a.target) && a.within === undefined && rankedAll.length === 1) {
+				const win = watcher ? watcher.identity : await windowRow(ctx, String(a.target)).catch(() => undefined);
+				if (inWindowBounds(win, rankedAll[0])) {
+					axCache.set(a.target, lookupQuery(a), rankedAll[0], win, watcher?.epoch, {
+						unique: true, wasExact: !!(a.exact || isExactMatch(rankedAll[0], a)),
+					});
+				}
+			}
 			const ms = Date.now() - t0;
 			const others = nodes.length || isScreen(a.target) ? [] : await siblingWindows(ctx, a.target);
 			// The text stays pure JSON (clients parse it); hints are separate, non-text items.
@@ -2775,6 +2917,7 @@ const TOOLS = [
 		async a => {
 			const status = liveHub.status();
 			const stopped = liveHub.stop(a.target);
+			await liveHub.drain();
 			if (!liveHub.status().watching.length && liveStream) {
 				await liveStream.close();
 				liveStream = undefined;
@@ -2969,6 +3112,7 @@ async function execute(entry, name, args, call) {
 		}, budget + Math.min(1000, Math.ceil(base / 10)));
 		call.abort = (why, graceMs = 0) => {
 			call.cancelled = true;
+			call.skipAudit?.();
 			for (const kind of ctx.used) peekSession(kind)?.cancel();
 			const give = () => {
 				const checkWriteStop = !!ctx.valueWriteSession;
@@ -3065,6 +3209,8 @@ async function executeWithAudit(entry, name, rawArgs, call) {
 	await getNative();
 	const target = name === "open_application" ? "desktop" : args.target ?? args.id ?? refTargets.get(args.ref);
 	const audit = new InputAudit(() => openSession("audit", 750), () => dropSession("audit", 0));
+	call.skipAudit = () => audit.skip();
+	if (call.cancelled) audit.skip();
 	await audit.capture("before", target);
 	let result, failure;
 	const liveTarget = target === "desktop" || target === undefined ? undefined : String(target);
@@ -3082,7 +3228,8 @@ async function executeWithAudit(entry, name, rawArgs, call) {
 	const report = failure ? { content: [], structuredContent: failure.structured } : result;
 	report.structuredContent = { ...report.structuredContent, verificationWarnings: warnings };
 	if (warnings.length) report.content.push(text(warnings.map(warning => `Verification warning: ${warning}`).join("\n")));
-	await audit.capture("after", target);
+	if (call.cancelled || /^(?:UserStopped|Cancelled):/.test(failure?.message ?? "")) audit.skip();
+	else await audit.capture("after", target);
 	audit.attach(report);
 	if (!failure) return report;
 	failure.content = report.content;

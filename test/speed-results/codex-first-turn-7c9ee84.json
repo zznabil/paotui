@@ -1,0 +1,598 @@
+{
+ "flow": "fast",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\.native-build\\baseline-7c9ee84",
+ "reps": 5,
+ "when": "2026-12-15T10:28:34.446Z",
+ "node": "v24.16.0",
+ "modelCalls": 0,
+ "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {
+  "queue": {
+   "wall": {
+    "n": 5,
+    "first": 2667.3064,
+    "p50": 1734.0302999999994,
+    "p95": 2667.3064,
+    "min": 1620.0807999999997,
+    "max": 2667.3064,
+    "warm": {
+     "n": 4,
+     "p50": 1703.4012999999995,
+     "p95": 1750.7227000000003
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "draft": {
+   "wall": {
+    "n": 5,
+    "first": 4113.600399999999,
+    "p50": 3933.674500000001,
+    "p95": 4113.600399999999,
+    "min": 3714.6006000000016,
+    "max": 4113.600399999999,
+    "warm": {
+     "n": 4,
+     "p50": 3871.622599999999,
+     "p95": 3966.9211000000014
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "clock": {
+   "wall": {
+    "n": 5,
+    "first": 3836.1175999999978,
+    "p50": 4151.277200000004,
+    "p95": 4455.272499999999,
+    "min": 3836.1175999999978,
+    "max": 4455.272499999999,
+    "warm": {
+     "n": 4,
+     "p50": 4151.277200000004,
+     "p95": 4455.272499999999
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "outline": {
+   "wall": {
+    "n": 5,
+    "first": 2430.744700000003,
+    "p50": 2435.222800000003,
+    "p95": 2595.984400000001,
+    "min": 2430.744700000003,
+    "max": 2595.984400000001,
+    "warm": {
+     "n": 4,
+     "p50": 2435.222800000003,
+     "p95": 2595.984400000001
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 3,
+    "p50": 3,
+    "p95": 3,
+    "min": 3,
+    "max": 3,
+    "warm": {
+     "n": 4,
+     "p50": 3,
+     "p95": 3
+    }
+   }
+  },
+  "diagram": {
+   "wall": {
+    "n": 5,
+    "first": 2430.145900000003,
+    "p50": 2388.4428000000044,
+    "p95": 2430.145900000003,
+    "min": 2224.963699999993,
+    "max": 2430.145900000003,
+    "warm": {
+     "n": 4,
+     "p50": 2247.2025999999896,
+     "p95": 2407.638399999996
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "slow": {
+   "wall": {
+    "n": 5,
+    "first": 2779.5532999999996,
+    "p50": 2758.7017999999953,
+    "p95": 2968.7556999999942,
+    "min": 2714.5733000000037,
+    "max": 2968.7556999999942,
+    "warm": {
+     "n": 4,
+     "p50": 2721.2253000000055,
+     "p95": 2968.7556999999942
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "parallel": {
+   "wall": {
+    "n": 5,
+    "first": 5585.873200000002,
+    "p50": 5585.873200000002,
+    "p95": 5659.724300000002,
+    "min": 5495.1391,
+    "max": 5659.724300000002,
+    "warm": {
+     "n": 4,
+     "p50": 5584.904800000004,
+     "p95": 5659.724300000002
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  }
+ },
+ "tools": {
+  "list_windows": {
+   "n": 8,
+   "first": 675.8775,
+   "p50": 549.9464000000007,
+   "p95": 778.8221999999951,
+   "min": 10.401299999999992,
+   "max": 778.8221999999951,
+   "warm": {
+    "n": 7,
+    "p50": 549.9464000000007,
+    "p95": 778.8221999999951
+   }
+  },
+  "ax_find": {
+   "n": 43,
+   "first": 953.0460000000002,
+   "p50": 359.7024999999994,
+   "p95": 586.9533000000083,
+   "min": 57.02360000000044,
+   "max": 953.0460000000002,
+   "warm": {
+    "n": 42,
+    "p50": 355.9219000000012,
+    "p95": 580.7531000000017
+   }
+  },
+  "live_start": {
+   "n": 1,
+   "first": 5.616999999999734,
+   "p50": 5.616999999999734,
+   "p95": 5.616999999999734,
+   "min": 5.616999999999734,
+   "max": 5.616999999999734,
+   "warm": {
+    "n": 0
+   }
+  },
+  "run_sequence": {
+   "n": 25,
+   "first": 2666.9563,
+   "p50": 2037.1910999999964,
+   "p95": 5501.308900000004,
+   "min": 1619.9490999999998,
+   "max": 5527.407699999996,
+   "warm": {
+    "n": 24,
+    "p50": 2020.8038000000088,
+    "p95": 5501.308900000004
+   }
+  },
+  "gesture": {
+   "n": 15,
+   "first": 3625.8788000000022,
+   "p50": 1436.650800000003,
+   "p95": 3625.8788000000022,
+   "min": 1293.593399999998,
+   "max": 3625.8788000000022,
+   "warm": {
+    "n": 14,
+    "p50": 1435.2932,
+    "p95": 3622.6451000000015
+   }
+  },
+  "click": {
+   "n": 5,
+   "first": 267.60339999999997,
+   "p50": 258.9623999999967,
+   "p95": 267.60339999999997,
+   "min": 251.83959999999934,
+   "max": 267.60339999999997,
+   "warm": {
+    "n": 4,
+    "p50": 256.3266000000003,
+    "p95": 259.3637999999992
+   }
+  },
+  "live_stop": {
+   "n": 1,
+   "first": 0.5220999999874039,
+   "p50": 0.5220999999874039,
+   "p95": 0.5220999999874039,
+   "min": 0.5220999999874039,
+   "max": 0.5220999999874039,
+   "warm": {
+    "n": 0
+   }
+  }
+ },
+ "rows": {
+  "queue": [
+   {
+    "ms": 2667.3064,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:1939.2ms(lookup search 103.6, act 1814, wait 3.3) press:ok:516.5ms(lookup search 60.3, act 112.9, wait -) verify:ok:73.8ms(lookup search 65.5, act -, wait -)"
+   },
+   {
+    "ms": 1734.0302999999994,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:1075.9ms(lookup cache 7.3, act 1063.1, wait 2.1) press:ok:522.2ms(lookup cache 6.3, act 109.8, wait -) verify:ok:88.8ms(lookup search 81.5, act -, wait -)"
+   },
+   {
+    "ms": 1703.4012999999995,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:1037.8ms(lookup cache 6.2, act 1025.5, wait 2.3) press:ok:527.2ms(lookup cache 5.2, act 113.8, wait -) verify:ok:88.4ms(lookup search 81.4, act -, wait -)"
+   },
+   {
+    "ms": 1620.0807999999997,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:969.7ms(lookup cache 7.2, act 952.5, wait 2.1) press:ok:522.1ms(lookup cache 6.1, act 115, wait -) verify:ok:85.3ms(lookup search 78.3, act -, wait -)"
+   },
+   {
+    "ms": 1750.7227000000003,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:1073.1ms(lookup cache 6.3, act 1060.2, wait 2.6) press:ok:522.8ms(lookup cache 6.9, act 111.7, wait -) verify:ok:108ms(lookup search 100.5, act -, wait -)"
+   }
+  ],
+  "draft": [
+   {
+    "ms": 4113.600399999999,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:1040.6ms(lookup search 76.5, act 954.9, wait 2) set_value:ok:1081.6ms(lookup search 70, act 1000.6, wait 2) set_value:ok:1069.4ms(lookup search 70.5, act 987.6, wait 2.6) press:ok:515.8ms(lookup search 96.7, act 110.2, wait -) verify:ok:169ms(lookup search 154.6, act -, wait -)"
+   },
+   {
+    "ms": 3966.9211000000014,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:1154.2ms(lookup cache 15.1, act 1131.4, wait 2.5) set_value:ok:1019.6ms(lookup cache 6.6, act 1006.6, wait 2.3) set_value:ok:1033.5ms(lookup cache 6.4, act 1019.9, wait 2.5) press:ok:511.5ms(lookup cache 5.9, act 100.3, wait -) verify:ok:101.8ms(lookup search 87.8, act -, wait -)"
+   },
+   {
+    "ms": 3871.622599999999,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:1047.3ms(lookup cache 7.2, act 1034.1, wait 2.7) set_value:ok:1046.6ms(lookup cache 6.3, act 1034.1, wait 2.1) set_value:ok:1017.2ms(lookup cache 7.1, act 1003.2, wait 2.2) press:ok:519.7ms(lookup cache 6.4, act 115.7, wait -) verify:ok:102.9ms(lookup search 93.4, act -, wait -)"
+   },
+   {
+    "ms": 3933.674500000001,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:1039.2ms(lookup cache 5.6, act 1027.9, wait 2.1) set_value:ok:1074.2ms(lookup cache 6.5, act 1058.8, wait 2.7) set_value:ok:1035.8ms(lookup cache 6.7, act 1022.1, wait 2.1) press:ok:518.7ms(lookup cache 6.2, act 115.1, wait -) verify:ok:125.7ms(lookup search 115.2, act -, wait -)"
+   },
+   {
+    "ms": 3714.6006000000016,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:993ms(lookup cache 12.1, act 974.9, wait 2) set_value:ok:1031.1ms(lookup cache 7.6, act 1016.2, wait 2.2) set_value:ok:955.6ms(lookup cache 6.8, act 941.2, wait 2.4) press:ok:508.3ms(lookup cache 7.3, act 105.8, wait -) verify:ok:88.3ms(lookup search 80.1, act -, wait -)"
+   }
+  ],
+  "clock": [
+   {
+    "ms": 3836.1175999999978,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 0->12"
+   },
+   {
+    "ms": 3998.4746000000014,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 12->24"
+   },
+   {
+    "ms": 4151.277200000004,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 24->36"
+   },
+   {
+    "ms": 4274.7990999999965,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 36->48"
+   },
+   {
+    "ms": 4455.272499999999,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 48->60"
+   }
+  ],
+  "outline": [
+   {
+    "ms": 2430.744700000003,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":1,\"points\":36,\"labels\":60,\"fills\":1}"
+   },
+   {
+    "ms": 2433.885900000001,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":2,\"points\":72,\"labels\":60,\"fills\":2}"
+   },
+   {
+    "ms": 2435.222800000003,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":3,\"points\":108,\"labels\":60,\"fills\":3}"
+   },
+   {
+    "ms": 2465.9704000000056,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":4,\"points\":144,\"labels\":60,\"fills\":4}"
+   },
+   {
+    "ms": 2595.984400000001,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":5,\"points\":180,\"labels\":60,\"fills\":5}"
+   }
+  ],
+  "diagram": [
+   {
+    "ms": 2430.145900000003,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":10,\"points\":204,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 2224.963699999993,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":15,\"points\":228,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 2388.4428000000044,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":20,\"points\":252,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 2247.2025999999896,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":25,\"points\":276,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 2407.638399999996,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":30,\"points\":300,\"labels\":60,\"fills\":5}"
+   }
+  ],
+  "slow": [
+   {
+    "ms": 2779.5532999999996,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2714.5733000000037,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2968.7556999999942,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2721.2253000000055,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2758.7017999999953,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   }
+  ],
+  "parallel": [
+   {
+    "ms": 5585.873200000002,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:1057.9ms(lookup cache 8.1, act 1043.1, wait 2.1) press:ok:510.6ms(lookup cache 6.7, act 106.6, wait -) verify:ok:111.4ms(lookup search 99.1, act -, wait -) set_value:ok:1048.9ms(lookup cache 6.9, act 1036.4, wait 2) set_value:ok:1014.3ms(lookup cache 6.5, act 998.2, wait 2) set_value:ok:1019.1ms(lookup cache 5.3, act 1007.9, wait 2) press:ok:515.3ms(lookup cache 5.3, act 110.7, wait -) verify:ok:109.9ms(lookup search 98.5, act -, wait -)"
+   },
+   {
+    "ms": 5659.724300000002,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:1055.9ms(lookup cache 7, act 1042.7, wait 2.9) press:ok:512.6ms(lookup cache 7.2, act 105.4, wait -) verify:ok:112ms(lookup search 103.8, act -, wait -) set_value:ok:1044ms(lookup cache 7.7, act 1031.1, wait 1.9) set_value:ok:1012.2ms(lookup cache 6.3, act 997.2, wait 1.9) set_value:ok:1031.7ms(lookup cache 5.6, act 1019.8, wait 2.3) press:ok:506.1ms(lookup cache 6.2, act 99.1, wait -) verify:ok:151.1ms(lookup search 138.1, act -, wait -)"
+   },
+   {
+    "ms": 5495.1391,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:1066.4ms(lookup cache 6.9, act 1053, wait 2.5) press:ok:526.2ms(lookup cache 5.8, act 113.5, wait -) verify:ok:119.6ms(lookup search 111, act -, wait -) set_value:ok:976.4ms(lookup cache 6.6, act 963.8, wait 2) set_value:ok:1029.8ms(lookup cache 7.7, act 1014.8, wait 2) set_value:ok:972.1ms(lookup cache 5.8, act 959.4, wait 2.6) press:ok:507.9ms(lookup cache 8, act 96.4, wait -) verify:ok:101.7ms(lookup search 89.5, act -, wait -)"
+   },
+   {
+    "ms": 5595.434500000003,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:1041.5ms(lookup cache 7.1, act 1026.9, wait 2.3) press:ok:526.2ms(lookup cache 8.4, act 112.6, wait -) verify:ok:115.2ms(lookup search 107.7, act -, wait -) set_value:ok:1011.5ms(lookup cache 6.4, act 999.1, wait 2) set_value:ok:1031.9ms(lookup cache 7.7, act 1015.5, wait 2.7) set_value:ok:1061.8ms(lookup cache 7.5, act 1046.5, wait 2.4) press:ok:526.3ms(lookup cache 6.1, act 115, wait -) verify:ok:89.4ms(lookup search 81.8, act -, wait -)"
+   },
+   {
+    "ms": 5584.904800000004,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:1077.7ms(lookup cache 6.8, act 1063.6, wait 2) press:ok:545.3ms(lookup cache 6.6, act 133.9, wait -) verify:ok:146.8ms(lookup search 131.7, act -, wait -) set_value:ok:1019.6ms(lookup cache 6.2, act 1007.2, wait 1.9) set_value:ok:1028.1ms(lookup cache 6.7, act 1014.5, wait 2.5) set_value:ok:991.7ms(lookup cache 6.2, act 978, wait 2) press:ok:504.9ms(lookup cache 7.2, act 96.1, wait -) verify:ok:86.9ms(lookup search 79.4, act -, wait -)"
+   }
+  ]
+ },
+ "failures": [],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

@@ -1,5 +1,5 @@
 param([string]$Title, [string]$Page, [string]$Profile, [string]$Sdk,
-    [switch]$Composition, [switch]$CompileOnly)
+    [switch]$Composition, [switch]$CompileOnly, [switch]$NoActivate)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $env:Path = (Join-Path $Sdk 'runtimes/win-x64/native') + ';' + $env:Path
@@ -20,7 +20,12 @@ if ($Composition) {
 if ($CompileOnly) { return }
 Add-Type -Path (Join-Path $Sdk 'lib/net462/Microsoft.Web.WebView2.WinForms.dll')
 
-$form = [Windows.Forms.Form]::new()
+if ($NoActivate) {
+    Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition 'public class PaotuiQuietForm : System.Windows.Forms.Form { protected override bool ShowWithoutActivation { get { return true; } } }'
+    $form = [PaotuiQuietForm]::new()
+} else {
+    $form = [Windows.Forms.Form]::new()
+}
 $form.Text = $Title
 $form.StartPosition = 'Manual'
 $form.Location = [Drawing.Point]::new(30, 30)

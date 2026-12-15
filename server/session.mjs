@@ -48,7 +48,7 @@ export function createWorkerSession() {
 	});
 	let nextId = 1;
 	const pending = new Map();
-	const state = { escapeStops: 0, capabilities: {}, screenState: undefined, exited: false, warnings: [] };
+	const state = { escapeStops: 0, capabilities: {}, screenState: undefined, features: {}, exited: false, warnings: [] };
 
 	const failAll = why => {
 		for (const { reject } of pending.values()) reject(new Error(why));
@@ -120,6 +120,9 @@ export function createWorkerSession() {
 		get screenState() {
 			return state.screenState;
 		},
+		get features() {
+			return state.features;
+		},
 		get verificationWarnings() {
 			return state.warnings.splice(0);
 		},
@@ -185,6 +188,18 @@ export async function getSession(kind, runMs) {
 	return s;
 }
 
+
+/** Feature check handling worker Proxy sessions, raw native sessions, and unit-test mocks. */
+export function sessionSupports(session, feature) {
+	if (!session) return false;
+	if (session.features && typeof session.features === "object") {
+		return session.features[feature] === true;
+	}
+	if (feature === "takeoverBatch") return typeof session.takeoverBatch === "function";
+	if (feature === "takeoverLease") return typeof session.beginTakeoverLease === "function" && typeof session.endTakeoverLease === "function";
+	if (feature === "wgc") return typeof session.wgcStart === "function" && typeof session.wgcWaitFrame === "function" && typeof session.wgcStop === "function";
+	return false;
+}
 
 /** The open session of a kind, if any, without creating one. */
 export const peekSession = kind => live[kind];

@@ -1,0 +1,1815 @@
+{
+ "flow": "tools",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\.native-build\\baseline-c2bef51",
+ "reps": 5,
+ "when": "2026-12-15T10:26:34.435Z",
+ "node": "v24.16.0",
+ "modelCalls": 0,
+ "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {
+  "queue": {
+   "wall": {
+    "n": 5,
+    "first": 8086.295700000001,
+    "p50": 2783.7403000000013,
+    "p95": 8086.295700000001,
+    "min": 2765.6114,
+    "max": 8086.295700000001,
+    "warm": {
+     "n": 4,
+     "p50": 2774.350400000001,
+     "p95": 2825.5969000000005
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 7,
+    "p50": 6,
+    "p95": 7,
+    "min": 6,
+    "max": 7,
+    "warm": {
+     "n": 4,
+     "p50": 6,
+     "p95": 6
+    }
+   }
+  },
+  "draft": {
+   "wall": {
+    "n": 5,
+    "first": 7902.356099999997,
+    "p50": 7780.0818,
+    "p95": 7902.356099999997,
+    "min": 7706.775300000001,
+    "max": 7902.356099999997,
+    "warm": {
+     "n": 4,
+     "p50": 7770.551299999999,
+     "p95": 7824.528299999998
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 10,
+    "p50": 10,
+    "p95": 10,
+    "min": 10,
+    "max": 10,
+    "warm": {
+     "n": 4,
+     "p50": 10,
+     "p95": 10
+    }
+   }
+  },
+  "clock": {
+   "wall": {
+    "n": 5,
+    "first": 3470.0292000000045,
+    "p50": 3622.7024999999994,
+    "p95": 3829.7286999999924,
+    "min": 3470.0292000000045,
+    "max": 3829.7286999999924,
+    "warm": {
+     "n": 4,
+     "p50": 3622.7024999999994,
+     "p95": 3829.7286999999924
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 26,
+    "p50": 26,
+    "p95": 26,
+    "min": 26,
+    "max": 26,
+    "warm": {
+     "n": 4,
+     "p50": 26,
+     "p95": 26
+    }
+   }
+  },
+  "outline": {
+   "wall": {
+    "n": 5,
+    "first": 2463,
+    "p50": 2463,
+    "p95": 2501.0945000000065,
+    "min": 2455.7177999999985,
+    "max": 2501.0945000000065,
+    "warm": {
+     "n": 4,
+     "p50": 2457.544200000004,
+     "p95": 2501.0945000000065
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 3,
+    "p50": 3,
+    "p95": 3,
+    "min": 3,
+    "max": 3,
+    "warm": {
+     "n": 4,
+     "p50": 3,
+     "p95": 3
+    }
+   }
+  },
+  "diagram": {
+   "wall": {
+    "n": 5,
+    "first": 1902.5394000000088,
+    "p50": 1913.0368000000017,
+    "p95": 1944.4459999999963,
+    "min": 1893.2100000000064,
+    "max": 1944.4459999999963,
+    "warm": {
+     "n": 4,
+     "p50": 1913.0368000000017,
+     "p95": 1944.4459999999963
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 6,
+    "p50": 6,
+    "p95": 6,
+    "min": 6,
+    "max": 6,
+    "warm": {
+     "n": 4,
+     "p50": 6,
+     "p95": 6
+    }
+   }
+  },
+  "slow": {
+   "wall": {
+    "n": 5,
+    "first": 2946.908899999995,
+    "p50": 2911.1001000000106,
+    "p95": 2985.6745999999985,
+    "min": 2703.4232000000047,
+    "max": 2985.6745999999985,
+    "warm": {
+     "n": 4,
+     "p50": 2710.836500000005,
+     "p95": 2985.6745999999985
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 9,
+    "p50": 9,
+    "p95": 9,
+    "min": 9,
+    "max": 9,
+    "warm": {
+     "n": 4,
+     "p50": 9,
+     "p95": 9
+    }
+   }
+  },
+  "parallel": {
+   "wall": {
+    "n": 5,
+    "first": 10549.73060000001,
+    "p50": 10563.407799999986,
+    "p95": 10883.476500000004,
+    "min": 10521.813699999999,
+    "max": 10883.476500000004,
+    "warm": {
+     "n": 4,
+     "p50": 10563.407799999986,
+     "p95": 10883.476500000004
+    }
+   },
+   "success": 5,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 16,
+    "p50": 16,
+    "p95": 16,
+    "min": 16,
+    "max": 16,
+    "warm": {
+     "n": 4,
+     "p50": 16,
+     "p95": 16
+    }
+   }
+  }
+ },
+ "tools": {
+  "list_windows": {
+   "n": 8,
+   "first": 558.7882,
+   "p50": 456.2308000000048,
+   "p95": 674.0261000000028,
+   "min": 11.379500000000007,
+   "max": 674.0261000000028,
+   "warm": {
+    "n": 7,
+    "p50": 456.2308000000048,
+    "p95": 674.0261000000028
+   }
+  },
+  "ax_find": {
+   "n": 139,
+   "first": 350.07050000000004,
+   "p50": 68.82789999999659,
+   "p95": 310.7816000000021,
+   "min": 34.8975999999966,
+   "max": 459.4737,
+   "warm": {
+    "n": 138,
+    "p50": 68.82029999999213,
+    "p95": 310.4765000000043
+   }
+  },
+  "element_set_value": {
+   "n": 40,
+   "first": 1286.2039000000002,
+   "p50": 2498.5755000000063,
+   "p95": 4868.973699999973,
+   "min": 1286.2039000000002,
+   "max": 5085.718000000008,
+   "warm": {
+    "n": 39,
+    "p50": 2498.592800000002,
+    "p95": 4879.993400000007
+   }
+  },
+  "element_click": {
+   "n": 1,
+   "first": 1471.8132999999998,
+   "p50": 1471.8132999999998,
+   "p95": 1471.8132999999998,
+   "min": 1471.8132999999998,
+   "max": 1471.8132999999998,
+   "warm": {
+    "n": 0
+   }
+  },
+  "type_text": {
+   "n": 61,
+   "first": 4985.0699,
+   "p50": 94.32140000000072,
+   "p95": 97.10979999999836,
+   "min": 89.72789999999804,
+   "max": 4985.0699,
+   "warm": {
+    "n": 60,
+    "p50": 94.20339999999851,
+    "p95": 96.92799999999988
+   }
+  },
+  "element_press": {
+   "n": 25,
+   "first": 153.6316999999999,
+   "p50": 135.43580000000657,
+   "p95": 2566.2575999999826,
+   "min": 115.97949999999946,
+   "max": 2587.025099999999,
+   "warm": {
+    "n": 24,
+    "p50": 133.87889999999607,
+    "p95": 2566.2575999999826
+   }
+  },
+  "ax_element": {
+   "n": 39,
+   "first": 2.664099999999962,
+   "p50": 3.2040999999735504,
+   "p95": 2463.3916000000027,
+   "min": 2.6042000000015832,
+   "max": 2478.498299999992,
+   "warm": {
+    "n": 38,
+    "p50": 3.2040999999735504,
+    "p95": 2463.3916000000027
+   }
+  },
+  "click": {
+   "n": 65,
+   "first": 199.9204000000027,
+   "p50": 179.27660000001197,
+   "p95": 182.30229999999574,
+   "min": 172.0271999999968,
+   "max": 199.9204000000027,
+   "warm": {
+    "n": 64,
+    "p50": 179.2569999999978,
+    "p95": 181.33250000000407
+   }
+  },
+  "drag": {
+   "n": 30,
+   "first": 1687.9201999999932,
+   "p50": 293.47909999999683,
+   "p95": 1674.4698000000062,
+   "min": 199.51440000000002,
+   "max": 1687.9201999999932,
+   "warm": {
+    "n": 29,
+    "p50": 293.47909999999683,
+    "p95": 1671.3408999999956
+   }
+  }
+ },
+ "rows": {
+  "queue": [
+   {
+    "ms": 8086.295700000001,
+    "ok": true,
+    "turns": 7,
+    "calls": 7,
+    "errors": 1
+   },
+   {
+    "ms": 2825.5969000000005,
+    "ok": true,
+    "turns": 6,
+    "calls": 6,
+    "errors": 1
+   },
+   {
+    "ms": 2765.6114,
+    "ok": true,
+    "turns": 6,
+    "calls": 6,
+    "errors": 1
+   },
+   {
+    "ms": 2774.350400000001,
+    "ok": true,
+    "turns": 6,
+    "calls": 6,
+    "errors": 1
+   },
+   {
+    "ms": 2783.7403000000013,
+    "ok": true,
+    "turns": 6,
+    "calls": 6,
+    "errors": 1
+   }
+  ],
+  "draft": [
+   {
+    "ms": 7902.356099999997,
+    "ok": true,
+    "turns": 10,
+    "calls": 11,
+    "errors": 3
+   },
+   {
+    "ms": 7780.0818,
+    "ok": true,
+    "turns": 10,
+    "calls": 11,
+    "errors": 3
+   },
+   {
+    "ms": 7706.775300000001,
+    "ok": true,
+    "turns": 10,
+    "calls": 11,
+    "errors": 3
+   },
+   {
+    "ms": 7824.528299999998,
+    "ok": true,
+    "turns": 10,
+    "calls": 11,
+    "errors": 3
+   },
+   {
+    "ms": 7770.551299999999,
+    "ok": true,
+    "turns": 10,
+    "calls": 11,
+    "errors": 3
+   }
+  ],
+  "clock": [
+   {
+    "ms": 3470.0292000000045,
+    "ok": true,
+    "turns": 26,
+    "calls": 26,
+    "errors": 0,
+    "detail": "labels 0->12"
+   },
+   {
+    "ms": 3518.4098999999987,
+    "ok": true,
+    "turns": 26,
+    "calls": 26,
+    "errors": 0,
+    "detail": "labels 12->24"
+   },
+   {
+    "ms": 3622.7024999999994,
+    "ok": true,
+    "turns": 26,
+    "calls": 26,
+    "errors": 0,
+    "detail": "labels 24->36"
+   },
+   {
+    "ms": 3708.9567000000097,
+    "ok": true,
+    "turns": 26,
+    "calls": 26,
+    "errors": 0,
+    "detail": "labels 36->48"
+   },
+   {
+    "ms": 3829.7286999999924,
+    "ok": true,
+    "turns": 26,
+    "calls": 26,
+    "errors": 0,
+    "detail": "labels 48->60"
+   }
+  ],
+  "outline": [
+   {
+    "ms": 2463,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":1,\"points\":50,\"labels\":60,\"fills\":1}"
+   },
+   {
+    "ms": 2455.7177999999985,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":2,\"points\":100,\"labels\":60,\"fills\":2}"
+   },
+   {
+    "ms": 2501.0945000000065,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":3,\"points\":150,\"labels\":60,\"fills\":3}"
+   },
+   {
+    "ms": 2457.544200000004,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":4,\"points\":200,\"labels\":60,\"fills\":4}"
+   },
+   {
+    "ms": 2485.0092000000004,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":5,\"points\":250,\"labels\":60,\"fills\":5}"
+   }
+  ],
+  "diagram": [
+   {
+    "ms": 1902.5394000000088,
+    "ok": true,
+    "turns": 6,
+    "calls": 7,
+    "errors": 0,
+    "detail": "{\"strokes\":10,\"points\":274,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 1913.0368000000017,
+    "ok": true,
+    "turns": 6,
+    "calls": 7,
+    "errors": 0,
+    "detail": "{\"strokes\":15,\"points\":298,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 1893.2100000000064,
+    "ok": true,
+    "turns": 6,
+    "calls": 7,
+    "errors": 0,
+    "detail": "{\"strokes\":20,\"points\":322,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 1935.2888999999996,
+    "ok": true,
+    "turns": 6,
+    "calls": 7,
+    "errors": 0,
+    "detail": "{\"strokes\":25,\"points\":346,\"labels\":60,\"fills\":5}"
+   },
+   {
+    "ms": 1944.4459999999963,
+    "ok": true,
+    "turns": 6,
+    "calls": 7,
+    "errors": 0,
+    "detail": "{\"strokes\":30,\"points\":370,\"labels\":60,\"fills\":5}"
+   }
+  ],
+  "slow": [
+   {
+    "ms": 2946.908899999995,
+    "ok": true,
+    "turns": 9,
+    "calls": 9,
+    "errors": 0
+   },
+   {
+    "ms": 2985.6745999999985,
+    "ok": true,
+    "turns": 9,
+    "calls": 9,
+    "errors": 0
+   },
+   {
+    "ms": 2710.836500000005,
+    "ok": true,
+    "turns": 9,
+    "calls": 9,
+    "errors": 0
+   },
+   {
+    "ms": 2911.1001000000106,
+    "ok": true,
+    "turns": 9,
+    "calls": 9,
+    "errors": 0
+   },
+   {
+    "ms": 2703.4232000000047,
+    "ok": true,
+    "turns": 9,
+    "calls": 9,
+    "errors": 0
+   }
+  ],
+  "parallel": [
+   {
+    "ms": 10549.73060000001,
+    "ok": true,
+    "turns": 16
+   },
+   {
+    "ms": 10883.476500000004,
+    "ok": true,
+    "turns": 16
+   },
+   {
+    "ms": 10521.813699999999,
+    "ok": true,
+    "turns": 16
+   },
+   {
+    "ms": 10563.407799999986,
+    "ok": true,
+    "turns": 16
+   },
+   {
+    "ms": 10600.4908,
+    "ok": true,
+    "turns": 16
+   }
+  ]
+ },
+ "failures": [
+  {
+   "name": "element_set_value",
+   "ms": 1286.2039000000002,
+   "error": true,
+   "errorText": "BackgroundUnavailable: Window 19007658 (WindowsForms10.Window.8.app.0.df9ea9_r8_ad1) must be in the foreground for this UI Automation action. No action was sent. Foreground is held by an unrelated window (title omitted)\nVerification warning: Windows did not confirm activation of window 19007658; input may reach another window.\nVerification warning: the UI Automation window does not hold confirmed foreground; input may reach another window.\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [
+     "Windows did not confirm activation of window 19007658; input may reach another window.",
+     "the UI Automation window does not hold confirmed foreground; input may reach another window."
+    ],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2492.4331999999995,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2452.817299999999,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2447.4110999999994,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2448.0773999999983,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2541.5076999999983,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2410.390299999999,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2485.8512999999984,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2498.592800000002,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2422.0886999999966,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2457.607299999996,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2415.670100000003,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2473.4939000000013,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2408.5165999999954,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2495.4405999999944,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2456.7981,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2467.428200000002,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2399.971900000004,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2512.121299999999,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2418.358500000002,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2518.6745999999985,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 4851.036599999992,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2510.77380000001,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2563.3526999999885,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2693.236499999999,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 5085.718000000008,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2529.715400000001,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2617.9743000000017,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2505.183699999994,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 4879.993400000007,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2534.049500000023,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2489.906100000022,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2475.4911999999895,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 4868.973699999973,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2534.629399999976,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2546.4119000000064,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2528.2131000000227,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 19007658: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 19007658: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "19007658",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "19007658",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 19007658: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 19007658: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 4864.100399999996,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2498.5755000000063,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  },
+  {
+   "name": "element_set_value",
+   "ms": 2623.179299999989,
+   "error": true,
+   "errorText": "ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt. The write may have landed. Re-read the intended field before retrying.\nelement_set_value ran in takeover because the accessibility action requires the foreground; focus was handed back to the app that was in front before\nVerification warning: before capture of 6425158: capture is covered, locked or empty\nVerification warning: before capture of desktop: CaptureFailed: benchmark permits only owned window captures\nVerification warning: after capture of 6425158: capture is covered, locked or empty\nVerification warning: after capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "6425158",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "6425158",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 6425158: capture is covered, locked or empty",
+      "before capture of desktop: CaptureFailed: benchmark permits only owned window captures",
+      "after capture of 6425158: capture is covered, locked or empty",
+      "after capture of desktop: CaptureFailed: benchmark permits only owned window captures"
+     ]
+    }
+   }
+  }
+ ],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

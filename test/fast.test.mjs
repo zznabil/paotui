@@ -162,6 +162,76 @@ test("an idle window's own small change is not hidden by an old confirmation", a
 	}
 });
 
+test("a one-digit update immediately after a fresh frame survives silence with an explicit capture barrier", async () => {
+	const frames = { current: img(64, 32, 1) };
+	const { io } = fakeIo(frames);
+	const hub = new LiveHub(io);
+	try {
+		hub.start("7", { fastIntervalMs: 1000, idleIntervalMs: 1000, prepare: false });
+		const before = (await hub.freshFrame("7")).frame.seq;
+		const next = img(64, 32, 1);
+		next.rgba[4] ^= 0xff;
+		frames.current = next;
+		const after = await hub.freshFrame("7", { maxAgeMs: 0 });
+		assert.equal(after.frame.seq, before + 1);
+		assert.deepEqual(after.frame.regions, [{ x: 0, y: 0, width: 32, height: 32 }]);
+		const ticks = after.stats.ticks;
+		await hub.freshFrame("7", { maxAgeMs: 0 });
+		assert.ok(after.stats.ticks > ticks, "zero age requests another read even within the same millisecond");
+		assert.equal(after.frame.seq, before + 1, "unchanged ticks retain the digit update");
+	} finally { hub.stop(); }
+});
+
+test("a late WGC callback cannot establish post-action ordering", async () => {
+	const frames = { current: img(64, 32, 1) };
+	const { io } = fakeIo(frames);
+	const s = await io.session();
+	let seq = 0, release;
+	s.wgcStart = async () => {};
+	s.wgcStop = async () => {};
+	s.wgcWaitFrame = async () => {
+		await sleep(10);
+		return { seq: ++seq, png: encodePng(img(64,32,1)), width:64, height:32, coordinateWidth:64, coordinateHeight:32, startedAtMs:Date.now() };
+	};
+	const hub = new LiveHub(io);
+	try {
+		hub.start("7", { prepare:false });
+		await hub.freshFrame("7");
+		s.capture = async () => { await new Promise(resolve => { release = resolve; }); return { data:encodePng(img(64,32,2)), width:64, height:32, coordinateWidth:64, coordinateHeight:32 }; };
+		const pending = hub.freshFrame("7", { maxAgeMs:0, timeoutMs:80 });
+		hub.noteInput("7");
+		await assert.rejects(pending, /StaleFrame/);
+		assert.ok(hub.get("7").confirmedInputSeq < hub.get("7").inputSeq);
+		release();
+		const w = await hub.freshFrame("7");
+		assert.equal(w.confirmedInputSeq, w.inputSeq);
+	} finally { hub.stop(); release?.(); }
+});
+
+test("stopping WGC closes the existing session without opening a replacement capture worker", async () => {
+	const { io } = fakeIo({ current:img(64,32,1) });
+	const s = await io.session();
+	let opens = 0, stops = 0, release;
+	io.session = async () => { opens++; return s; };
+	io.release = () => new Promise(resolve => { release = resolve; });
+	s.wgcStart = async () => {};
+	s.wgcStop = async () => { stops++; };
+	s.wgcWaitFrame = async () => { await sleep(10); return { seq:1, png:encodePng(img(64,32,1)), width:64, height:32, coordinateWidth:64, coordinateHeight:32, startedAtMs:Date.now() }; };
+	const hub = new LiveHub(io);
+	hub.start("7", { prepare:false });
+	await hub.freshFrame("7");
+	const before = opens;
+	hub.stop();
+	let drained = false;
+	const done = hub.drain().then(() => { drained = true; });
+	await sleep(20);
+	assert.equal(opens, before);
+	assert.equal(stops, 1);
+	assert.equal(drained, false, "stop waits for resource release when the caller drains");
+	release();
+	await done;
+});
+
 test("live perception invalidates on moves and stops when the window closes", async () => {
 	const frames = { current: img(64, 32, 1) };
 	const { io, setWindows } = fakeIo(frames);
@@ -201,6 +271,23 @@ test("live perception is bounded to four windows", () => {
 	} finally {
 		hub.stop();
 	}
+});
+
+test("speculative focus never reads the user's unrelated foreground element", async () => {
+	const { io } = fakeIo({current:img(64,32,1)});
+	const s = await io.session();
+	let globalReads = 0;
+	s.axFocused = async () => { globalReads++; throw new Error("unrelated content must not be read"); };
+	s.axQuery = async (_target,q) => q.role === "textfield" ? [{role:"textfield",title:"Owned field",value:"fixture text",focused:true}] : [];
+	const hub = new LiveHub(io);
+	try {
+		const w=hub.start("7",{prepare:false});
+		await hub.freshFrame("7");
+		await w.prepare([{id:"7",pid:3,focused:false}]);
+		assert.equal(globalReads,0);
+		assert.equal(w.prepared.focused.title,"Owned field");
+		assert.equal(w.prepared.focused.value,"fixture text");
+	} finally {hub.stop();}
 });
 
 // ---------- private stream ----------
@@ -262,6 +349,7 @@ class FakeSession {
 		});
 	}
 	capabilities = { backend: "win32", takeover: true };
+	get features() { return impl.features ?? {}; }
 	screenState = {};
 	get escapeStops() { return impl.escapeStops ?? 0; }
 	verificationWarnings = [];
@@ -459,6 +547,17 @@ test("a sequence cancelled between steps sends nothing more", async () => {
 	assert.ok(called("axPerform").length <= 1);
 });
 
+test("cancelling a sequence pause replies before the pause ends and sends no following action", async () => {
+	const id = ++nextId;
+	const running = callTool("run_sequence", {target:"9",steps:[{action:"wait",ms:1000},{action:"press",find:{title:"Add",exact:true}}]}, {requestId:id});
+	await sleep(30);
+	const started = performance.now();
+	cancelRequest(id);
+	await assert.rejects(running,/Cancelled/);
+	assert.ok(performance.now()-started<600,"cancellation must not wait for the one-second pause");
+	assert.equal(called("axPerform").length,0);
+});
+
 test("ax_find cache: true replies exactly as ax_find and reuses only single-element replies", async () => {
 	const plain = async q => JSON.parse((await call("ax_find", { target: "9", ...q })).content[0].text);
 	const cached = async q => {
@@ -473,4 +572,80 @@ test("ax_find cache: true replies exactly as ax_find and reuses only single-elem
 	assert.equal((await cached({ role: "button" })).via, "search", "several matches are never cached");
 	impl.nodes.e2.x = 500; // the control moved: the cached ref is not trusted
 	assert.notEqual((await cached({ title: "Add" })).via, "cache");
+});
+
+test("automatic lookup does not hide a new higher-ranked match or a same-title replacement process", async () => {
+	const q = { target: "9", role: "button", title: "Ad", limit: 1 };
+	assert.equal(JSON.parse((await call("ax_find", q)).content[0].text)[0].ref, "e2");
+	impl.nodes.e5 = { ...impl.nodes.e2, ref: "e5", title: "Ad", x: 220 };
+	assert.equal(JSON.parse((await call("ax_find", q)).content[0].text)[0].ref, "e5", "the new exact match outranks the old substring");
+	impl.listWindows = async () => [{ ...WIN, pid: 99 }];
+	delete impl.nodes.e2;
+	delete impl.nodes.e5;
+	assert.deepEqual(JSON.parse((await call("ax_find", q)).content[0].text), []);
+});
+
+test("native gesture batching sends a partial batch once and never replays its completed prefix", async () => {
+	impl.features = { takeoverBatch: true };
+	impl.capture = async () => ({ data: encodePng(img(400, 300)), width: 400, height: 300, coordinateWidth: 400, coordinateHeight: 300 });
+	impl.takeoverBatch = async (_target, steps) => ({
+		completed: 1, total: steps.length, stepMs: [4], error: "the user intervened", errorCode: "UserIntervened",
+	});
+	await assert.rejects(call("gesture", { target: "9", frame: "window", kind: "place", takeover: true, points: [{ x: 20, y: 30 }, { x: 40, y: 30 }] }), /UserIntervened/);
+	assert.equal(called("takeoverBatch").length, 1);
+	assert.equal(called("click").length, 0);
+});
+
+test("a native batch activation refusal never downgrades a retry to advisory single-step takeover", async () => {
+	impl.features = { takeoverBatch:true };
+	impl.capture = async () => ({data:encodePng(img(400,300)),width:400,height:300,coordinateWidth:400,coordinateHeight:300});
+	impl.takeoverBatch = async () => { throw new Error("InputFailed: Windows refused to activate the exact target window 9; no input was sent"); };
+	await assert.rejects(call("gesture", { target:"9", kind:"place", frame:"window", points:[{x:20,y:30}], takeover:true }), /refused to activate/);
+	assert.equal(called("takeoverBatch").length,3,"only the original and two proven-unsent activation attempts run");
+	assert.equal(called("click").length,0,"the older native takeover path is never used");
+});
+
+test("guarded foreground tools refuse older addons instead of using unguarded native input", async () => {
+	impl.capture = async () => ({data:encodePng(img(400,300)),width:400,height:300,coordinateWidth:400,coordinateHeight:300});
+	await assert.rejects(call("gesture",{target:"9",kind:"place",frame:"window",points:[{x:20,y:30}],takeover:true}),/NativeFeatureUnavailable/);
+	await assert.rejects(call("run_sequence",{target:"9",steps:[{action:"keys",keys:"a",takeover:true}]}),/NativeFeatureUnavailable/);
+	await assert.rejects(call("run_sequence",{target:"9",steps:[{action:"focus",find:{title:"URL",exact:true}}]}),/NativeFeatureUnavailable/);
+	assert.equal(called("click").length,0);
+	assert.equal(called("keyChord").length,0);
+	assert.equal(called("axFocus").length,0);
+});
+
+test("a sequence ends its single lease after divergence and reports a cleanup failure", async () => {
+	impl.features = { takeoverLease: true };
+	impl.beginTakeoverLease = async () => ({});
+	impl.endTakeoverLease = async () => { throw new Error("previous foreground vanished"); };
+	await assert.rejects(call("run_sequence", { target: "9", steps: [
+		{ action: "keys", keys: "a", takeover: true },
+		{ action: "keys", keys: "b", takeover: true },
+	] }), error => /FocusRestore/.test(error.message) && /previous foreground vanished/.test(error.structured.leaseCleanupError));
+	assert.equal(called("beginTakeoverLease").length, 1);
+	assert.equal(called("endTakeoverLease").length, 1);
+	assert.equal(called("keyChord").length, 2);
+});
+
+test("stream reader rejects oversized headers before buffering their body", () => {
+	const read = messageReader(() => assert.fail("oversized message delivered"));
+	const header = Buffer.alloc(4);
+	header.writeUInt32LE(0xffffffff);
+	assert.throws(() => read(header), /header too large/);
+});
+
+test("closing live stream also closes unauthenticated sockets and clears authentication timers", async () => {
+	const stream = new LiveStream();
+	await stream.listen();
+	const socket = net.connect(stream.pipe);
+	socket.on("error", () => {});
+	await new Promise(resolve => socket.once("connect", resolve));
+	try {
+		for (let i = 0; i < 50 && !stream.pending.size; i++) await sleep(5);
+		assert.equal(stream.pending.size, 1);
+	} finally { await stream.close(); socket.destroy(); }
+	assert.equal(stream.pending.size, 0);
+	assert.equal(stream.clients.size, 0);
+	socket.destroy();
 });

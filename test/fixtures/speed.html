@@ -72,11 +72,11 @@ $("send").onclick = () => { $("dstatus").textContent = "SENT"; };
 
 // Canvas: strokes, label placements and fills, summarised in text for accessibility read-back.
 const pad = $("pad"), g = pad.getContext("2d");
-let strokes = [], current = null, labels = [], fills = 0, pendingLabel = null;
+let strokes = [], current = null, labels = [], fills = 0, pendingLabel = null, placements = 0;
 const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
 const summary = () => {
 	const points = strokes.reduce((n, s) => n + s.length, 0);
-	$("cstatus").textContent = `strokes ${strokes.length} points ${points} labels ${labels.length} fills ${fills}`;
+	$("cstatus").textContent = `strokes ${strokes.length} points ${points} labels ${labels.length} fills ${fills} placements ${placements}`;
 };
 const inside = ([x, y], poly) => {
 	let hit = false;
@@ -105,7 +105,7 @@ pad.addEventListener("pointerup", e => {
 		const closed = strokes.filter(s => Math.hypot(s[0][0] - s.at(-1)[0], s[0][1] - s.at(-1)[1]) < 12);
 		const poly = closed.reverse().find(s => inside(p, s));
 		if (poly) { g.fillStyle = "#9cf"; g.beginPath(); g.moveTo(...poly[0]); for (const q of poly) g.lineTo(...q); g.fill(); fills++; }
-	} else pendingLabel = { x: p[0], y: p[1], text: "" };
+	} else { placements++; pendingLabel = { x: p[0], y: p[1], text: "" }; }
 	current = null;
 	summary();
 });

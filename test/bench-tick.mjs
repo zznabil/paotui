@@ -40,12 +40,12 @@ const scratch = mkdtempSync(path.join(tmpdir(), "paotui-tick-"));
 const children = [];
 const fixture = (title, mode) => {
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
-	const c = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk], { stdio: "ignore" });
+	const c = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"), "-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk], { stdio: "ignore", windowsHide: true });
 	children.push(c);
 	return c;
 };
 
-const server = startServer({ PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_DATA_DIR: path.join(scratch, "data") });
+const server = startServer({ PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_AUDIT_WINDOW_ONLY: "1", PAOTUI_DATA_DIR: path.join(scratch, "data") });
 await server.init();
 const call = async (name, a = {}) => {
 	const t0 = performance.now();
@@ -56,7 +56,7 @@ const call = async (name, a = {}) => {
 	if (r.isError) throw new Error(`${name}: ${textOf(r).slice(0, 400)}`);
 	return { r, ms, json, text: textOf(r) };
 };
-const owned = async (child, title) => (await call("list_windows", { title, wait: 10000 })).json.find(w => w.pid === child.pid || w.title === title);
+const owned = async (child, title) => (await call("list_windows", { title, wait: 10000 })).json.find(w => w.pid === child.pid && w.title === title);
 const waitFind = async (target, q) => {
 	for (let i = 0; i < 100; i++) { const r = await call("ax_find", { target, ...q, limit: 1 }); if (r.json?.[0]) return r.json[0]; await sleep(100); }
 	throw new Error(`no ${JSON.stringify(q)}`);
@@ -108,19 +108,32 @@ try {
 	const pressRef = bumpBtn.ref;
 	for (let i = 0; i < (args.only === "app" ? 0 : reps); i++) {
 		await sleep(GAP);
+		const before = await call("live_frame", { target:pid, image:"none", maxAgeMs:0 });
 		const sent = Date.now();
-		const r = await call("element_press", { ref: pressRef });
+		let r;
+		try { r = await call("element_press", { ref: pressRef }); }
+		catch (error) {
+			if (!/refused|must be in the foreground|BackgroundUnavailable/.test(error.message)) throw error;
+			out.pressUnavailable = "Windows refused foreground delivery before input; no retry or foreground-lock workaround was used";
+			break;
+		}
 		const replied = Date.now();
+		const fresh = await call("live_frame", { target:pid, image:"none", maxAgeMs:0 });
 		expected++;
 		let f;
 		for (let k = 0; k < 100 && !(f = frameFor(pid, plabel, sent)); k++) await sleep(10);
 		const v0 = performance.now();
 		const seen = await readCount(pid);
 		const verifyMs = performance.now() - v0;
+		await sleep(300); // No further input or application timer on this fixture.
+		const silent = await call("live_frame", { target:pid, image:"none", maxAgeMs:0 });
+		const afterSilence = await readCount(pid);
 		const log = (await readLog(pid)).get(expected);
 		const unrelated = f ? f.regions.filter(r => !hits(r, f.scale, plabel)).length : undefined;
 		press.push({
-			ok: seen === expected && !!f, count: seen, expected, pressMs: r.ms, replyAfterSendMs: replied - sent,
+			ok: seen === expected && afterSilence === expected && !!f && fresh.json.seq > before.json.seq && silent.json.seq >= fresh.json.seq,
+			count: seen, afterSilence, beforeSeq:before.json.seq, freshSeq:fresh.json.seq, silentSeq:silent.json.seq, freshReadMs:fresh.ms,
+			expected, pressMs: r.ms, replyAfterSendMs: replied - sent,
 			dispatch: log?.received - sent, app: log ? log.painted - log.received : undefined,
 			observe: f && log ? f.startedAt - log.painted : undefined, capture: f ? f.at - f.startedAt : undefined,
 			transport: f ? f.received - f.at : undefined, sendToClient: f ? f.received - sent : undefined,
@@ -184,7 +197,7 @@ try {
 	try { liveSocket?.destroy(); } catch {}
 	try { await call("live_stop", {}); } catch {}
 	server.close();
-	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore" }); } catch {}
+	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 	await sleep(500);
 	try { rmSync(scratch, { recursive: true, force: true }); } catch {}
 }

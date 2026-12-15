@@ -12,7 +12,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import net from "node:net";
 
-export const STREAM_LIMITS = Object.freeze({ maxClients: 2, authMs: 2000, maxPayload: 16 * 1024 * 1024 });
+export const STREAM_LIMITS = Object.freeze({ maxClients: 2, authMs: 2000, maxHeader: 64 * 1024, maxPayload: 16 * 1024 * 1024 });
 
 export function encodeMessage(header, payload = Buffer.alloc(0)) {
 	const head = Buffer.from(JSON.stringify(header), "utf8");
@@ -32,6 +32,7 @@ export function messageReader(onMessage) {
 		for (;;) {
 			if (buf.length < 4) return;
 			const h = buf.readUInt32LE(0);
+			if (h > STREAM_LIMITS.maxHeader) throw new Error("stream header too large");
 			if (buf.length < 8 + h) return;
 			const p = buf.readUInt32LE(4 + h);
 			if (p > STREAM_LIMITS.maxPayload) throw new Error("stream payload too large");
@@ -49,6 +50,7 @@ export class LiveStream {
 		this.token = randomBytes(32).toString("hex");
 		this.pipe = `\\\\.\\pipe\\paotui-live-${process.pid}-${randomBytes(12).toString("hex")}`;
 		this.clients = new Set();
+		this.pending = new Set();
 		this.stats = { sent: 0, superseded: 0, rejected: 0 };
 		this.server = net.createServer(socket => this.accept(socket));
 		this.server.maxConnections = STREAM_LIMITS.maxClients + 1;
@@ -65,22 +67,26 @@ export class LiveStream {
 	}
 
 	accept(socket) {
-		const client = { socket, authed: false, pending: undefined, busy: false };
+		const client = { socket, authed: false, pending: undefined, busy: false, timer: undefined };
 		let line = "";
-		const timer = setTimeout(() => this.reject(client, "no token"), STREAM_LIMITS.authMs);
+		this.pending.add(client);
+		client.timer = setTimeout(() => this.reject(client, "no token"), STREAM_LIMITS.authMs);
 		socket.on("error", () => this.drop(client));
 		socket.on("close", () => this.drop(client));
 		socket.on("data", chunk => {
 			if (client.authed) return; // clients only read after the handshake
+			if (line.length + chunk.length > 256) return this.reject(client, "token too long");
 			line += chunk.toString("utf8");
 			if (line.length > 256) return this.reject(client, "token too long");
 			const nl = line.indexOf("\n");
 			if (nl < 0) return;
-			clearTimeout(timer);
+			clearTimeout(client.timer);
+			client.timer = undefined;
 			const given = Buffer.from(line.slice(0, nl).trim());
 			const want = Buffer.from(this.token);
 			if (given.length !== want.length || !timingSafeEqual(given, want)) return this.reject(client, "bad token");
 			if ([...this.clients].filter(c => c.authed).length >= STREAM_LIMITS.maxClients) return this.reject(client, "too many clients");
+			this.pending.delete(client);
 			client.authed = true;
 			this.clients.add(client);
 			this.write(client, encodeMessage({ type: "hello", at: Date.now() }));
@@ -88,11 +94,17 @@ export class LiveStream {
 	}
 
 	reject(client, why) {
+		clearTimeout(client.timer);
+		client.timer = undefined;
+		this.pending.delete(client);
 		this.stats.rejected++;
 		try { client.socket.destroy(new Error(why)); } catch {}
 	}
 
 	drop(client) {
+		clearTimeout(client.timer);
+		client.timer = undefined;
+		this.pending.delete(client);
 		this.clients.delete(client);
 		client.pending = undefined;
 	}
@@ -120,7 +132,13 @@ export class LiveStream {
 	}
 
 	close() {
-		for (const c of this.clients) try { c.socket.destroy(); } catch {}
+		for (const c of [...this.pending, ...this.clients]) {
+			clearTimeout(c.timer);
+			c.timer = undefined;
+			c.pending = undefined;
+			try { c.socket.destroy(); } catch {}
+		}
+		this.pending.clear();
 		this.clients.clear();
 		return new Promise(resolve => this.server.close(() => resolve()));
 	}

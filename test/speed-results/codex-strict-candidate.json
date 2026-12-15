@@ -1,0 +1,2766 @@
+{
+ "flow": "fast",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions",
+ "reps": 5,
+ "when": "2026-12-15T10:42:38.069Z",
+ "node": "v24.16.0",
+ "modelCalls": 0,
+ "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {
+  "queue": {
+   "wall": {
+    "n": 5,
+    "first": 1798.6841999999997,
+    "p50": 1158.3279000000002,
+    "p95": 1798.6841999999997,
+    "min": 1137.3423000000003,
+    "max": 1798.6841999999997,
+    "warm": {
+     "n": 4,
+     "p50": 1141.9048000000003,
+     "p95": 1174.0885999999996
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "draft": {
+   "wall": {
+    "n": 5,
+    "first": 1829.6695999999993,
+    "p50": 1229.3906000000006,
+    "p95": 1829.6695999999993,
+    "min": 1204.2612000000008,
+    "max": 1829.6695999999993,
+    "warm": {
+     "n": 4,
+     "p50": 1221.9766999999993,
+     "p95": 1231.0126
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "clock": {
+   "wall": {
+    "n": 5,
+    "first": 887.8347000000012,
+    "p50": 875.1169000000009,
+    "p95": 887.8347000000012,
+    "min": 870.836800000001,
+    "max": 887.8347000000012,
+    "warm": {
+     "n": 4,
+     "p50": 870.8463000000011,
+     "p95": 887.2931000000008
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "outline": {
+   "wall": {
+    "n": 5,
+    "first": 2599.9294999999984,
+    "p50": 2610.876900000003,
+    "p95": 2618.4925999999978,
+    "min": 2599.9294999999984,
+    "max": 2618.4925999999978,
+    "warm": {
+     "n": 4,
+     "p50": 2610.876900000003,
+     "p95": 2618.4925999999978
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "diagram": {
+   "wall": {
+    "n": 5,
+    "first": 2603.8002999999953,
+    "p50": 2604.661500000002,
+    "p95": 2614.2203999999983,
+    "min": 2603.8002999999953,
+    "max": 2614.2203999999983,
+    "warm": {
+     "n": 4,
+     "p50": 2604.661500000002,
+     "p95": 2614.2203999999983
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1,
+    "warm": {
+     "n": 4,
+     "p50": 1,
+     "p95": 1
+    }
+   }
+  },
+  "slow": {
+   "wall": {
+    "n": 5,
+    "first": 3745.7655000000013,
+    "p50": 3558.017399999997,
+    "p95": 3745.7655000000013,
+    "min": 3495.9507000000012,
+    "max": 3745.7655000000013,
+    "warm": {
+     "n": 4,
+     "p50": 3554.990899999997,
+     "p95": 3637.0396000000037
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  },
+  "parallel": {
+   "wall": {
+    "n": 5,
+    "first": 2403.2058999999936,
+    "p50": 2365.4054000000033,
+    "p95": 2403.2058999999936,
+    "min": 2338.1189999999915,
+    "max": 2403.2058999999936,
+    "warm": {
+     "n": 4,
+     "p50": 2355.4505000000063,
+     "p95": 2369.0475000000006
+    }
+   },
+   "success": 0,
+   "reps": 5,
+   "turns": {
+    "n": 5,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2,
+    "warm": {
+     "n": 4,
+     "p50": 2,
+     "p95": 2
+    }
+   }
+  }
+ },
+ "tools": {
+  "list_windows": {
+   "n": 8,
+   "first": 791.1899999999999,
+   "p50": 543.9757000000027,
+   "p95": 791.1899999999999,
+   "min": 4.048000000000002,
+   "max": 791.1899999999999,
+   "warm": {
+    "n": 7,
+    "p50": 543.9757000000027,
+    "p95": 667.8683999999994
+   }
+  },
+  "ax_find": {
+   "n": 29,
+   "first": 566.8358000000001,
+   "p50": 60.25140000000101,
+   "p95": 278.0694000000001,
+   "min": 44.03240000000005,
+   "max": 566.8358000000001,
+   "warm": {
+    "n": 28,
+    "p50": 60.20380000000114,
+    "p95": 149.32529999999997
+   }
+  },
+  "live_start": {
+   "n": 1,
+   "first": 1.883100000000013,
+   "p50": 1.883100000000013,
+   "p95": 1.883100000000013,
+   "min": 1.883100000000013,
+   "max": 1.883100000000013,
+   "warm": {
+    "n": 0
+   }
+  },
+  "run_sequence": {
+   "n": 25,
+   "first": 1798.4767000000002,
+   "p50": 1186.3201999999947,
+   "p95": 2880.5458999999973,
+   "min": 1131.338499999998,
+   "max": 3034.2722000000067,
+   "warm": {
+    "n": 24,
+    "p50": 1174.0354000000002,
+    "p95": 2880.5458999999973
+   }
+  },
+  "gesture": {
+   "n": 15,
+   "first": 839.6388000000006,
+   "p50": 2554.9298999999955,
+   "p95": 2571.190200000001,
+   "min": 823.3234000000011,
+   "max": 2571.190200000001,
+   "warm": {
+    "n": 14,
+    "p50": 2554.9298999999955,
+    "p95": 2571.190200000001
+   }
+  },
+  "live_stop": {
+   "n": 1,
+   "first": 3.6022999999986496,
+   "p50": 3.6022999999986496,
+   "p95": 3.6022999999986496,
+   "min": 3.6022999999986496,
+   "max": 3.6022999999986496,
+   "warm": {
+    "n": 0
+   }
+  }
+ },
+ "rows": {
+  "queue": [
+   {
+    "ms": 1798.6841999999997,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1665.3 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1174.0885999999996,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1155.7 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1141.9048000000003,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1126.6 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1137.3423000000003,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1120.9 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt"
+   },
+   {
+    "ms": 1158.3279000000002,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1139.8 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt"
+   }
+  ],
+  "draft": [
+   {
+    "ms": 1829.6695999999993,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1739.8 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 1229.3906000000006,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1145.8 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 1231.0126,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1147.3 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 1204.2612000000008,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1124.2 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 1221.9766999999993,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/5 steps ok in 1141.6 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   }
+  ],
+  "clock": [
+   {
+    "ms": 887.8347000000012,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or"
+   },
+   {
+    "ms": 887.2931000000008,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or"
+   },
+   {
+    "ms": 870.836800000001,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or"
+   },
+   {
+    "ms": 875.1169000000009,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or"
+   },
+   {
+    "ms": 870.8463000000011,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or"
+   }
+  ],
+  "outline": [
+   {
+    "ms": 2599.9294999999984,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2618.4925999999978,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2610.876900000003,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2604.6977000000006,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2616.6180999999997,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   }
+  ],
+  "diagram": [
+   {
+    "ms": 2603.8002999999953,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2604.5339999999997,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2612.2574000000022,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2604.661500000002,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   },
+   {
+    "ms": 2614.2203999999983,
+    "ok": false,
+    "turns": 1,
+    "calls": 2,
+    "errors": 1,
+    "detail": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)"
+   }
+  ],
+  "slow": [
+   {
+    "ms": 3745.7655000000013,
+    "ok": false,
+    "turns": 2,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/1 steps ok in 2862.2 ms\nInputFailed: Windows refused to raise window 4917752 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4917752. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 3554.990899999997,
+    "ok": false,
+    "turns": 2,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/1 steps ok in 2836.1 ms\nInputFailed: Windows refused to raise window 4459414 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4459414. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 3637.0396000000037,
+    "ok": false,
+    "turns": 2,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/1 steps ok in 3014.8 ms\nInputFailed: Windows refused to raise window 5245338 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 5245338. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 3495.9507000000012,
+    "ok": false,
+    "turns": 2,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/1 steps ok in 2780.5 ms\nInputFailed: Windows refused to raise window 5114360 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 5114360. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 3558.017399999997,
+    "ok": false,
+    "turns": 2,
+    "calls": 2,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/1 steps ok in 2809.7 ms\nInputFailed: Windows refused to raise window 5573430 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 5573430. Audit pixels do not replace the input coordinat"
+   }
+  ],
+  "parallel": [
+   {
+    "ms": 2403.2058999999936,
+    "ok": false,
+    "turns": 2,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1166.9 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt run_sequence stopped: 0/5 steps ok in 1138.3 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 2369.0475000000006,
+    "ok": false,
+    "turns": 2,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1132.2 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt run_sequence stopped: 0/5 steps ok in 1138.1 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 2338.1189999999915,
+    "ok": false,
+    "turns": 2,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1116 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\n run_sequence stopped: 0/5 steps ok in 1129.8 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 2365.4054000000033,
+    "ok": false,
+    "turns": 2,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1133.9 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt run_sequence stopped: 0/5 steps ok in 1130.4 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   },
+   {
+    "ms": 2355.4505000000063,
+    "ok": false,
+    "turns": 2,
+    "detail": "run_sequence stopped: 0/3 steps ok in 1125.8 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empt run_sequence stopped: 0/5 steps ok in 1138.6 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinat"
+   }
+  ]
+ },
+ "failures": [
+  {
+   "name": "run_sequence",
+   "ms": 1798.4767000000002,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1665.3 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "search",
+       "ms": 102.6,
+       "waitedMs": 103.5
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1665.2,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1665.3,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 0,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1174.0354000000002,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1155.7 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.8,
+       "waitedMs": 2.8
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1155.7,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1155.7,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 1,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1141.8652000000002,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1126.6 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.6,
+       "waitedMs": 2.6
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1126.6,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1126.6,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 2,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1137.3032000000003,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1120.9 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.6,
+       "waitedMs": 2.6
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1120.9,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1120.9,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 3,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1158.2843000000012,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1139.8 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.7,
+       "waitedMs": 3.7
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1139.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1139.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 4,
+     "misses": 1,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 1,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1758.3868000000002,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1739.8 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "search",
+       "ms": 72.1,
+       "waitedMs": 72.5
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1739.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1739.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 4,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1162.1568000000007,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1145.8 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.6,
+       "waitedMs": 2.7
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1145.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1145.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 5,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1170.6888,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1147.3 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.9,
+       "waitedMs": 3.9
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1147.3,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1147.3,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 6,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1143.589,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1124.2 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.5,
+       "waitedMs": 2.5
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1124.2,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1124.2,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 7,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1160.1545999999998,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1141.6 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.5,
+       "waitedMs": 2.5
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1141.6,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1141.6,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 2,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 2,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 839.6388000000006,
+   "error": true,
+   "errorText": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 826.9667000000009,
+   "error": true,
+   "errorText": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 823.3234000000011,
+   "error": true,
+   "errorText": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 825.6316999999981,
+   "error": true,
+   "errorText": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 826.7369999999974,
+   "error": true,
+   "errorText": "PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture\nPartial delivery: 1 input step(s) completed. Inspect the target before retrying; do not repeat completed steps.\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2555.7114,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2571.190200000001,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2543.783599999999,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2553.044900000001,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2566.0855999999985,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2554.9298999999955,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2559.7693999999974,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2557.7689000000028,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2559.703699999998,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "gesture",
+   "ms": 2568.3157000000065,
+   "error": true,
+   "errorText": "InputFailed: Windows refused to activate the exact target window 4328426; no input was sent (Windows' foreground lock refused it 3 times in a row). The background route was also unavailable. Foreground is held by an unrelated window (title omitted)\nVerification warning: before capture of 4328426: capture is covered, locked or empty\nVerification warning: after capture of 4328426: capture is covered, locked or empty",
+   "structured": {
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4328426",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "4328426",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 4328426: capture is covered, locked or empty",
+      "after capture of 4328426: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2880.5458999999973,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/1 steps ok in 2862.2 ms\nInputFailed: Windows refused to raise window 4917752 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4917752. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4917752. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4917752",
+    "steps": [
+     {
+      "step": 1,
+      "action": "press",
+      "lookup": {
+       "via": "search",
+       "ms": 48.9,
+       "waitedMs": 1833.5
+      },
+      "element": {
+       "ref": "e32",
+       "role": "button",
+       "title": "Continue"
+      },
+      "ms": 2862.2,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4917752 (foreground lock)"
+     }
+    ],
+    "ms": 2862.2,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 16,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 16,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4917752",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4917752",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2860.735799999995,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/1 steps ok in 2836.1 ms\nInputFailed: Windows refused to raise window 4459414 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4459414. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4459414. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4459414",
+    "steps": [
+     {
+      "step": 1,
+      "action": "press",
+      "lookup": {
+       "via": "search",
+       "ms": 45.5,
+       "waitedMs": 1819.9
+      },
+      "element": {
+       "ref": "e33",
+       "role": "button",
+       "title": "Continue"
+      },
+      "ms": 2836.1,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4459414 (foreground lock)"
+     }
+    ],
+    "ms": 2836.1,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 29,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 29,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4459414",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4459414",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 3034.2722000000067,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/1 steps ok in 3014.8 ms\nInputFailed: Windows refused to raise window 5245338 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 5245338. Audit pixels do not replace the input coordinate frame.\nInput verification after: 5245338. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "5245338",
+    "steps": [
+     {
+      "step": 1,
+      "action": "press",
+      "lookup": {
+       "via": "search",
+       "ms": 41.8,
+       "waitedMs": 1976
+      },
+      "element": {
+       "ref": "e34",
+       "role": "button",
+       "title": "Continue"
+      },
+      "ms": 3014.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 5245338 (foreground lock)"
+     }
+    ],
+    "ms": 3014.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 44,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 44,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "5245338",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "5245338",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2800.020399999994,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/1 steps ok in 2780.5 ms\nInputFailed: Windows refused to raise window 5114360 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 5114360. Audit pixels do not replace the input coordinate frame.\nInput verification after: 5114360. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "5114360",
+    "steps": [
+     {
+      "step": 1,
+      "action": "press",
+      "lookup": {
+       "via": "search",
+       "ms": 42.8,
+       "waitedMs": 1766.7
+      },
+      "element": {
+       "ref": "e35",
+       "role": "button",
+       "title": "Continue"
+      },
+      "ms": 2780.5,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 5114360 (foreground lock)"
+     }
+    ],
+    "ms": 2780.5,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 57,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 57,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "5114360",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "5114360",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2829.0838000000003,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/1 steps ok in 2809.7 ms\nInputFailed: Windows refused to raise window 5573430 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 5573430. Audit pixels do not replace the input coordinate frame.\nInput verification after: 5573430. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "5573430",
+    "steps": [
+     {
+      "step": 1,
+      "action": "press",
+      "lookup": {
+       "via": "search",
+       "ms": 45.2,
+       "waitedMs": 1790.4
+      },
+      "element": {
+       "ref": "e36",
+       "role": "button",
+       "title": "Continue"
+      },
+      "ms": 2809.7,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 5573430 (foreground lock)"
+     }
+    ],
+    "ms": 2809.7,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 8,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "5573430",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "5573430",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1186.3201999999947,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1166.9 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 5.9,
+       "waitedMs": 5.9
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1166.9,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1166.9,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 9,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2342.016300000003,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1138.3 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.8,
+       "waitedMs": 2.8
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1138.3,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1138.3,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 10,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1149.7139999999927,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1132.2 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.4,
+       "waitedMs": 3.4
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1132.2,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1132.2,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 11,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2304.4630999999936,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1138.1 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.8,
+       "waitedMs": 2.8
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1138.1,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1138.1,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 12,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1131.338499999998,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1116 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.2,
+       "waitedMs": 3.2
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1116,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1116,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 13,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2277.2639999999956,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1129.8 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.5,
+       "waitedMs": 2.5
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1129.7,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1129.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 14,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1151.6145000000106,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1133.9 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.8,
+       "waitedMs": 2.8
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1133.9,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1133.9,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 15,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2302.3062999999966,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1130.4 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.6,
+       "waitedMs": 2.6
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1130.4,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1130.4,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 16,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 1140.9146000000037,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/3 steps ok in 1125.8 ms\nInputFailed: Windows refused to raise window 8064972 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture of 8064972: capture is covered, locked or empty\nVerification warning: after capture of 8064972: capture is covered, locked or empty",
+   "structured": {
+    "status": "stopped",
+    "target": "8064972",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 3.5,
+       "waitedMs": 3.5
+      },
+      "element": {
+       "ref": "e4",
+       "role": "textfield",
+       "title": "URL"
+      },
+      "ms": 1125.8,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 8064972 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1125.8,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 17,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "8064972",
+       "captured": false
+      },
+      {
+       "phase": "after",
+       "target": "8064972",
+       "captured": false
+      }
+     ],
+     "warnings": [
+      "before capture of 8064972: capture is covered, locked or empty",
+      "after capture of 8064972: capture is covered, locked or empty"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run_sequence",
+   "ms": 2294.2630999999965,
+   "error": true,
+   "errorText": "run_sequence stopped: 0/5 steps ok in 1138.6 ms\nInputFailed: Windows refused to raise window 4263896 (foreground lock)\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 4263896. Audit pixels do not replace the input coordinate frame.\nInput verification after: 4263896. Audit pixels do not replace the input coordinate frame.",
+   "structured": {
+    "status": "stopped",
+    "target": "4263896",
+    "steps": [
+     {
+      "step": 1,
+      "action": "set_value",
+      "lookup": {
+       "via": "cache",
+       "ms": 2.4,
+       "waitedMs": 2.4
+      },
+      "element": {
+       "ref": "e17",
+       "role": "textfield",
+       "title": "To"
+      },
+      "ms": 1138.6,
+      "status": "failed",
+      "error": "InputFailed: Windows refused to raise window 4263896 (foreground lock)"
+     },
+     {
+      "step": 2,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 3,
+      "action": "set_value",
+      "status": "not_run"
+     },
+     {
+      "step": 4,
+      "action": "press",
+      "status": "not_run"
+     },
+     {
+      "step": 5,
+      "action": "verify",
+      "status": "not_run"
+     }
+    ],
+    "ms": 1138.6,
+    "modelTurns": 1,
+    "cache": {
+     "hits": 18,
+     "misses": 70,
+     "stale": 0,
+     "reacquired": 0,
+     "full": 70,
+     "invalidated": 0
+    },
+    "stoppedAt": 1,
+    "verificationWarnings": [],
+    "inputVerification": {
+     "blocking": false,
+     "captures": [
+      {
+       "phase": "before",
+       "target": "4263896",
+       "captured": true
+      },
+      {
+       "phase": "after",
+       "target": "4263896",
+       "captured": true
+      }
+     ],
+     "warnings": []
+    }
+   }
+  }
+ ],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

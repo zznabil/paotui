@@ -9,18 +9,26 @@ export class InputAudit {
 		this.content = [];
 		this.captures = [];
 		this.warnings = [];
+		this.skipped = false;
+	}
+
+	skip() {
+		this.skipped = true;
+		this.cancelCapture?.();
 	}
 
 	async capture(phase, target) {
+		if (this.skipped) return;
 		let timer, expired = false;
 		const requested = target ?? "desktop";
 		const read = async () => {
 			const session = await this.open();
-			for (const candidate of new Set([requested, "desktop"])) {
-				if (expired) return;
+			const targets = process.env.PAOTUI_AUDIT_WINDOW_ONLY === "1" ? [requested] : [requested, "desktop"];
+			for (const candidate of new Set(targets)) {
+				if (expired || this.skipped) return;
 				try {
 					const frame = await session.capture(candidate, CAPS);
-					if (expired) return;
+					if (expired || this.skipped) return;
 					if (frame.covered || frame.screenLocked || !frame.data?.length)
 						throw new Error("capture is covered, locked or empty");
 					const image = { type: "image", mimeType: "image/png", data: Buffer.from(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength).toString("base64") };
@@ -28,13 +36,13 @@ export class InputAudit {
 					this.content.push({ type: "text", text: `Input verification ${phase}: ${candidate}${candidate !== requested ? " (display fallback)" : ""}. Audit pixels do not replace the input coordinate frame.` }, image);
 					return;
 				} catch (error) {
-					if (expired) return;
+					if (expired || this.skipped) return;
 					this.warnings.push(`${phase} capture of ${candidate}: ${error?.message ?? error}`);
 				}
 			}
 		};
 		try {
-			await Promise.race([read(), new Promise(resolve => {
+			await Promise.race([read(), new Promise(resolve => { this.cancelCapture = resolve; }), new Promise(resolve => {
 				timer = setTimeout(() => {
 					expired = true;
 					this.warnings.push(`${phase} capture exceeded ${CAPTURE_MS} ms; capture and display fallback remain unconfirmed.`);
@@ -44,8 +52,8 @@ export class InputAudit {
 			})]);
 		} catch (error) {
 			this.warnings.push(`${phase} capture: ${error?.message ?? error}`);
-		} finally { clearTimeout(timer); }
-		if (!this.captures.some(capture => capture.phase === phase))
+		} finally { clearTimeout(timer); this.cancelCapture = undefined; }
+		if (!this.skipped && !this.captures.some(capture => capture.phase === phase))
 			this.captures.push({ phase, target: requested, captured: false });
 	}
 

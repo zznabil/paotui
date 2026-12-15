@@ -12,10 +12,16 @@ const { native } = testAddon
 	: await loadNative(msg => process.send?.({ type: "log", message: msg }));
 const session = new native.DesktopSession({ escapeStopKey, advisoryVerification: SETTINGS.takeover !== "refuse" });
 
+const features = {
+	takeoverBatch: typeof session.takeoverBatch === "function",
+	takeoverLease: typeof session.beginTakeoverLease === "function" && typeof session.endTakeoverLease === "function",
+	wgc: typeof session.wgcStart === "function" && typeof session.wgcWaitFrame === "function" && typeof session.wgcStop === "function",
+};
 const meta = () => ({
 	escapeStops: session.escapeStops,
 	capabilities: session.capabilities,
 	screenState: session.screenState,
+	features,
 });
 const warnings = () => session.verificationWarnings ?? [];
 

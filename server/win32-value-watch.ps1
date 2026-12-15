@@ -24,6 +24,9 @@ using Microsoft.Win32.SafeHandles;
 sealed class RendererProbe : IDisposable
 {
     const uint ThreadQueryLimitedInformation = 0x0800;
+    const uint ProcessQueryLimitedInformation = 0x1000;
+    const uint Th32csSnapProcess = 0x00000002;
+    const int ProcessCommandLineInformation = 60;
     const uint RootAncestor = 2;
     const int ProbeMs = 160;
     const int SampleMs = 8;
@@ -32,6 +35,30 @@ sealed class RendererProbe : IDisposable
     struct Point
     {
         public int X, Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct ProcessEntry32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public IntPtr th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szExeFile;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct UnicodeString
+    {
+        public ushort Length;
+        public ushort MaximumLength;
+        public IntPtr Buffer;
     }
 
     [DllImport("user32.dll")]
@@ -46,6 +73,18 @@ sealed class RendererProbe : IDisposable
     static extern bool GetThreadTimes(SafeWaitHandle thread, out long created, out long exited, out long kernel, out long user);
     [DllImport("kernel32.dll")]
     static extern bool QueryThreadCycleTime(SafeWaitHandle thread, out ulong cycles);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry32W entry);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry32W entry);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern SafeWaitHandle OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("ntdll.dll")]
+    static extern int NtQueryInformationProcess(SafeWaitHandle process, int infoClass, IntPtr buffer, uint length, out uint returnLength);
 
     readonly Process process;
     readonly int threadId;
@@ -142,8 +181,9 @@ sealed class RendererProbe : IDisposable
         return null;
     }
 
-    static int Challenge(IList<RendererProbe> renderers, long hwnd, AutomationElement field)
+    static int Challenge(IList<RendererProbe> renderers, long hwnd, AutomationElement field, out AutomationElement hitField)
     {
+        hitField = null;
         var clock = Stopwatch.StartNew();
         var before = QuietCycles(renderers, clock, null);
         if (before == null) return -1;
@@ -165,7 +205,14 @@ sealed class RendererProbe : IDisposable
             if (responded >= 0 || after[i] < before[i]) return -1;
             responded = i;
         }
+        if (responded >= 0) hitField = hit;
         return responded;
+    }
+
+    static int Challenge(IList<RendererProbe> renderers, long hwnd, AutomationElement field)
+    {
+        AutomationElement unused;
+        return Challenge(renderers, hwnd, field, out unused);
     }
 
     static bool IsInTopLevelDocument(AutomationElement field, long hwnd)
@@ -185,6 +232,109 @@ sealed class RendererProbe : IDisposable
         return false;
     }
 
+    static bool TryReadCommandLine(int pid, out string commandLine, out bool unreadable, out bool fallbackWmi)
+    {
+        commandLine = null;
+        unreadable = false;
+        fallbackWmi = false;
+        using (var proc = OpenProcess(ProcessQueryLimitedInformation, false, pid))
+        {
+            if (proc.IsInvalid)
+            {
+                try
+                {
+                    using (var p = Process.GetProcessById(pid)) { if (!p.HasExited) unreadable = true; }
+                }
+                catch (ArgumentException) { }
+                return false;
+            }
+            int size = 4096;
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
+            {
+                uint needed = 0;
+                int status = NtQueryInformationProcess(proc, ProcessCommandLineInformation, buf, (uint)size, out needed);
+                if ((status == unchecked((int)0xC0000004) || status == unchecked((int)0x80000005)) && needed > 0 && needed <= 1048576)
+                {
+                    Marshal.FreeHGlobal(buf);
+                    buf = IntPtr.Zero;
+                    size = (int)needed;
+                    buf = Marshal.AllocHGlobal(size);
+                    status = NtQueryInformationProcess(proc, ProcessCommandLineInformation, buf, (uint)size, out needed);
+                }
+                if (status == 0)
+                {
+                    var us = Marshal.PtrToStructure<UnicodeString>(buf);
+                    commandLine = us.Buffer != IntPtr.Zero && us.Length > 0
+                        ? Marshal.PtrToStringUni(us.Buffer, us.Length / 2)
+                        : string.Empty;
+                    return true;
+                }
+                if (status == unchecked((int)0xC0000022)) { unreadable = true; return false; }
+                if (status == unchecked((int)0xC000010A)) return false;
+                try
+                {
+                    using (var p = Process.GetProcessById(pid)) { if (!p.HasExited) fallbackWmi = true; }
+                }
+                catch (ArgumentException) { }
+                return false;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
+        }
+    }
+
+    static bool TryFindCandidatesFast(int browserPid, string candidateName, List<RendererProbe> candidates, out bool fallbackWmi)
+    {
+        fallbackWmi = false;
+        IntPtr snapshot = CreateToolhelp32Snapshot(Th32csSnapProcess, 0);
+        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+        {
+            fallbackWmi = true;
+            return false;
+        }
+        try
+        {
+            var entry = new ProcessEntry32W { dwSize = (uint)Marshal.SizeOf<ProcessEntry32W>() };
+            if (!Process32FirstW(snapshot, ref entry))
+            {
+                fallbackWmi = true;
+                return false;
+            }
+            do
+            {
+                if (entry.th32ParentProcessID != (uint)browserPid) continue;
+                if (!string.Equals(entry.szExeFile, candidateName, StringComparison.OrdinalIgnoreCase)) continue;
+                string command;
+                bool unreadable;
+                bool needWmi;
+                if (!TryReadCommandLine((int)entry.th32ProcessID, out command, out unreadable, out needWmi))
+                {
+                    if (needWmi) { fallbackWmi = true; return false; }
+                    if (unreadable) return false;
+                    continue;
+                }
+                if (!Regex.IsMatch(command, @"(?:^|\s)--type=renderer(?:\s|$)")) continue;
+                var renderer = Open((int)entry.th32ProcessID);
+                if (renderer == null) return false;
+                candidates.Add(renderer);
+            }
+            while (Process32NextW(snapshot, ref entry));
+            if (Marshal.GetLastWin32Error() != 18) // ERROR_NO_MORE_FILES
+            {
+                fallbackWmi = true;
+                return false;
+            }
+            return true;
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+    }
+
     public static RendererProbe Identify(long hwnd, AutomationElement field)
     {
         var candidates = new List<RendererProbe>();
@@ -192,40 +342,49 @@ sealed class RendererProbe : IDisposable
         {
             if (!IsInTopLevelDocument(field, hwnd)) return null;
             using (var browser = Process.GetProcessById(field.Current.ProcessId))
-            using (var query = new ManagementObjectSearcher(
-                "SELECT ProcessId, Name, CommandLine FROM Win32_Process WHERE ParentProcessId = " + browser.Id))
-            using (var rows = query.Get())
             {
                 var candidateName = browser.ProcessName + ".exe";
-                foreach (ManagementObject row in rows)
+                bool fallbackWmi;
+                if (!TryFindCandidatesFast(browser.Id, candidateName, candidates, out fallbackWmi))
                 {
-                    using (row)
+                    if (!fallbackWmi) return null;
+                    foreach (var stale in candidates) stale.Dispose();
+                    candidates.Clear();
+                    using (var query = new ManagementObjectSearcher(
+                        "SELECT ProcessId, Name, CommandLine FROM Win32_Process WHERE ParentProcessId = " + browser.Id))
+                    using (var rows = query.Get())
                     {
-                        if (!string.Equals(row["Name"] as string, candidateName, StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        var command = row["CommandLine"] as string;
-                        if (command == null)
+                        foreach (ManagementObject row in rows)
                         {
-                            // A child can exit between WMI's snapshot and the command-line read.
-                            // An unreadable live child could still be the target renderer.
-                            try { row.Get(); }
-                            catch (ManagementException error)
+                            using (row)
                             {
-                                if (error.ErrorCode == ManagementStatus.NotFound) continue;
-                                throw;
+                                if (!string.Equals(row["Name"] as string, candidateName, StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                                var command = row["CommandLine"] as string;
+                                if (command == null)
+                                {
+                                    // A child can exit between WMI's snapshot and the command-line read.
+                                    // An unreadable live child could still be the target renderer.
+                                    try { row.Get(); }
+                                    catch (ManagementException error)
+                                    {
+                                        if (error.ErrorCode == ManagementStatus.NotFound) continue;
+                                        throw;
+                                    }
+                                    var parentId = row["ParentProcessId"] as uint?;
+                                    var name = row["Name"] as string;
+                                    if (parentId == null || name == null) return null;
+                                    if (parentId != (uint)browser.Id || !string.Equals(name, candidateName, StringComparison.OrdinalIgnoreCase))
+                                        continue;
+                                    command = row["CommandLine"] as string;
+                                    if (command == null) return null;
+                                }
+                                if (!Regex.IsMatch(command, @"(?:^|\s)--type=renderer(?:\s|$)")) continue;
+                                var renderer = Open(Convert.ToInt32(row["ProcessId"]));
+                                if (renderer == null) return null;
+                                candidates.Add(renderer);
                             }
-                            var parentId = row["ParentProcessId"] as uint?;
-                            var name = row["Name"] as string;
-                            if (parentId == null || name == null) return null;
-                            if (parentId != (uint)browser.Id || !string.Equals(name, candidateName, StringComparison.OrdinalIgnoreCase))
-                                continue;
-                            command = row["CommandLine"] as string;
-                            if (command == null) return null;
                         }
-                        if (!Regex.IsMatch(command, @"(?:^|\s)--type=renderer(?:\s|$)")) continue;
-                        var renderer = Open(Convert.ToInt32(row["ProcessId"]));
-                        if (renderer == null) return null;
-                        candidates.Add(renderer);
                     }
                 }
             }
@@ -246,9 +405,10 @@ sealed class RendererProbe : IDisposable
         }
     }
 
-    public bool Responds(long hwnd, AutomationElement field)
+    public bool Responds(long hwnd, AutomationElement field, out AutomationElement hitField)
     {
-        try { return Challenge(new[] { this }, hwnd, field) == 0; }
+        hitField = null;
+        try { return Challenge(new[] { this }, hwnd, field, out hitField) == 0; }
         catch (Exception) { return false; }
     }
 
@@ -348,10 +508,13 @@ public sealed class ValueWatch
                 if (reverted) return "reverted";
             }
         }
-        if (!renderer.Responds(hwnd, field)) return "unconfirmed";
+        AutomationElement hitField;
+        if (!renderer.Responds(hwnd, field, out hitField)) return "unconfirmed";
 
         var clock = Stopwatch.StartNew();
-        var currentField = FindField(hwnd, pid, id);
+        var currentField = (hitField != null && hitField.GetRuntimeId().SequenceEqual(id) &&
+            object.Equals(hitField.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty, true), false))
+            ? hitField : FindField(hwnd, pid, id);
         var finalValue = currentField == null ? null : ReadValue(currentField);
         Observe(finalValue);
         lock (gate)

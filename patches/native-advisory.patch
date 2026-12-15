@@ -1,5 +1,552 @@
+diff --git a/crates/natives/Cargo.toml b/crates/natives/Cargo.toml
+index 881cadd012..d52f609c3f 100644
+--- a/crates/natives/Cargo.toml
++++ b/crates/natives/Cargo.toml
+@@ -101,8 +101,8 @@ libc.workspace = true
+ 
+ [target.'cfg(windows)'.dependencies]
+ xcap = { version = "=0.9.10", default-features = false }
+-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem"] }
+-windows-sys = { workspace = true, features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_Packaging_Appx", "Win32_System_RemoteDesktop", "Win32_System_StationsAndDesktops", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
++windows = { version = "=0.62.2", features = ["Foundation", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Storage_EnhancedStorage", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_WinRT", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging"] }
++windows-sys = { workspace = true, features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_Packaging_Appx", "Win32_Storage_Xps", "Win32_System_RemoteDesktop", "Win32_System_StationsAndDesktops", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+ clipboard-win.workspace = true
+ uiautomation = "=0.25.3"
+ winreg.workspace = true
+diff --git a/crates/natives/src/desktop/ax.rs b/crates/natives/src/desktop/ax.rs
+index 46e181291a..40de3259dd 100644
+--- a/crates/natives/src/desktop/ax.rs
++++ b/crates/natives/src/desktop/ax.rs
+@@ -120,8 +120,9 @@ pub struct AxProps {
+ 	/// label's fingerprint. None uses the displayed fingerprint.
+ 	#[cfg(any(target_os = "macos", test))]
+ 	pub read_as_fingerprint: Option<u64>,
+-	/// Whether a row, cell, button or file icon reports itself selected.
+-	pub selected:            bool,
++	/// Whether the provider reports the element selected, when it answers.
++	pub selected:            Option<bool>,
++	pub checked:             Option<CheckState>,
+ 	/// A name the platform derives when the element has neither title nor
+ 	/// description, such as a window's close button.
+ 	pub role_name:           Option<String>,
+@@ -130,6 +131,23 @@ pub struct AxProps {
+ 	pub unread_children:     u32,
+ }
+ 
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum CheckState {
++	Off,
++	On,
++	Mixed,
++}
++
++impl CheckState {
++	const fn as_str(self) -> &'static str {
++		match self {
++			Self::Off => "false",
++			Self::On => "true",
++			Self::Mixed => "mixed",
++		}
++	}
++}
++
+ /// An unread child count that could not be determined; dominates saturating
+ /// sums.
+ pub(crate) const UNKNOWN_UNREAD_CHILDREN: u32 = u32::MAX;
+@@ -710,7 +728,6 @@ enum Writable {
+ 	ReadOnly,
+ }
+ 
+-#[derive(Clone)]
+ struct WalkNode {
+ 	handle:   AxHandle,
+ 	props:    AxProps,
+@@ -719,6 +736,8 @@ struct WalkNode {
+ }
+ 
+ struct WalkState {
++	/// Identified elements can be exposed through several provider paths.
++	seen:        HashSet<AxHandle>,
+ 	visited:     u32,
+ 	skipped:     u32,
+ 	/// The skipped nodes the app destroyed before the walk read them, as
+@@ -739,8 +758,9 @@ struct WalkState {
+ }
+ 
+ impl WalkState {
+-	const fn new(max_nodes: u32, max_depth: u32, bounds: WalkBounds) -> Self {
++	fn new(max_nodes: u32, max_depth: u32, bounds: WalkBounds) -> Self {
+ 		Self {
++			seen: HashSet::new(),
+ 			visited: 0,
+ 			skipped: 0,
+ 			vanished: 0,
+@@ -783,6 +803,43 @@ impl WalkState {
+ 	}
+ }
+ 
++/// Retain the first visitable children in provider order, not the first raw
++/// edges. Identities already seen or retained here do not use a slot.
++#[cfg(any(target_os = "windows", test))]
++pub(super) struct WalkChildren<'a> {
++	seen:     &'a HashSet<AxHandle>,
++	limit:    usize,
++	siblings: HashSet<AxHandle>,
++	handles:  Vec<AxHandle>,
++}
++
++#[cfg(any(target_os = "windows", test))]
++impl<'a> WalkChildren<'a> {
++	pub(super) fn new(limit: u32, seen: &'a HashSet<AxHandle>) -> Self {
++		Self { seen, limit: limit as usize, siblings: HashSet::new(), handles: Vec::new() }
++	}
++
++	/// False means the provider reached a new child beyond the budget.
++	pub(super) fn push(&mut self, child: AxHandle) -> bool {
++		let identified = child.identified();
++		if identified && (self.seen.contains(&child) || self.siblings.contains(&child)) {
++			return true;
++		}
++		if self.handles.len() == self.limit {
++			return false;
++		}
++		if identified {
++			self.siblings.insert(child.clone());
++		}
++		self.handles.push(child);
++		true
++	}
++
++	pub(super) fn into_handles(self) -> Vec<AxHandle> {
++		self.handles
++	}
++}
++
+ fn walk_raw(
+ 	backend: &mut dyn AxBackend,
+ 	handle: AxHandle,
+@@ -791,12 +848,15 @@ fn walk_raw(
+ 	state: &mut WalkState,
+ ) -> CoreResult<Option<WalkNode>> {
+ 	if depth > state.max_depth || state.visited >= state.max_nodes {
+-		state.truncated = true;
++		state.truncated |= !handle.identified() || !state.seen.contains(&handle);
+ 		return Ok(None);
+ 	}
+ 	if state.cancellable {
+ 		control::check()?;
+ 	}
++	if handle.identified() && !state.seen.insert(handle.clone()) {
++		return Ok(None);
++	}
+ 	state.visited += 1;
+ 	// Children past the depth limit are never visited, so none is read.
+ 	let max_children = if depth < state.max_depth {
+@@ -804,21 +864,22 @@ fn walk_raw(
+ 	} else {
+ 		0
+ 	};
+-	let (props, child_handles) = match backend.walk_node(&handle, state.bounds, max_children) {
+-		Ok(node) => node,
+-		// An app that stops answering would make every node left wait it out,
+-		// and every read after a cancel fails the same way.
+-		Err(error)
+-			if depth > 0 && !matches!(error.code, ErrorCode::Timeout | ErrorCode::Cancelled) =>
+-		{
+-			state.skipped = state.skipped.saturating_add(1);
+-			if error.code == ErrorCode::StaleRef {
+-				state.vanished = state.vanished.saturating_add(1);
+-			}
+-			return Ok(None);
+-		},
+-		Err(error) => return Err(error),
+-	};
++	let (props, child_handles) =
++		match backend.walk_node(&handle, state.bounds, max_children, &state.seen) {
++			Ok(node) => node,
++			// An app that stops answering would make every node left wait it out,
++			// and every read after a cancel fails the same way.
++			Err(error)
++				if depth > 0 && !matches!(error.code, ErrorCode::Timeout | ErrorCode::Cancelled) =>
++			{
++				state.skipped = state.skipped.saturating_add(1);
++				if error.code == ErrorCode::StaleRef {
++					state.vanished = state.vanished.saturating_add(1);
++				}
++				return Ok(None);
++			},
++			Err(error) => return Err(error),
++		};
+ 	state.partial |= props.partial;
+ 	if props.unread_children > 0 {
+ 		state.truncated = true;
+@@ -1206,6 +1267,8 @@ pub fn node_to_napi(reference: String, props: AxProps) -> AxNode {
+ 		description: props.description,
+ 		enabled: props.enabled,
+ 		focused: props.focused,
++		selected: props.selected,
++		checked: props.checked.map(|state| state.as_str().to_owned()),
+ 		x,
+ 		y,
+ 		width,
+@@ -1330,7 +1393,7 @@ fn write_line(
+ 		Writable::Settable => text.push_str(" (settable)"),
+ 		Writable::ReadOnly => text.push_str(" (readonly)"),
+ 	}
+-	if props.selected {
++	if props.selected == Some(true) {
+ 		text.push_str(" (selected)");
+ 	}
+ 	if focused {
+@@ -1426,23 +1489,22 @@ const FIND_MAX_NODES: u32 = 5_000;
+ /// recursion, deep enough for the levels Electron nests its content in.
+ const FIND_MAX_DEPTH: u32 = 64;
+ 
+-/// Accepts printed substrings, compact printed substrings, exact compact native
+-/// roles and aliases. Empty compact queries cannot add matches: separator-only
+-/// queries must stay empty.
+-fn matches_role(props: &AxProps, query: &str, compact: &str) -> bool {
+-	let printed = props.role.to_lowercase();
+-	printed.contains(query)
+-		|| (!compact.is_empty()
+-			&& ((compact.len() != query.len() && printed.contains(compact))
+-				|| props
+-					.native_role
+-					.chars()
+-					.filter(|c| !matches!(c, ' ' | '_' | '-'))
+-					.flat_map(char::to_lowercase)
+-					.eq(compact.chars())
+-				|| ROLE_ALIASES
+-					.iter()
+-					.any(|&(alias, role)| compact == alias && printed == role)))
++fn role_chars(role: &str) -> impl Iterator<Item = char> + '_ {
++	role
++		.chars()
++		.filter(|c| !matches!(c, ' ' | '_' | '-'))
++		.flat_map(char::to_lowercase)
++}
++
++fn matches_role(props: &AxProps, query: &str) -> bool {
++	let matches = |role: &str| {
++		role_chars(role).eq(query.chars())
++			|| (query == "radio" && role_chars(role).eq("radiobutton".chars()))
++	};
++	!query.is_empty()
++		&& (matches(&props.role)
++			// Win32 Tab is the container; the normalised query is for items.
++			|| (!(query == "tab" && props.role == "tabgroup") && matches(&props.native_role)))
+ }
+ 
+ pub(super) fn query(
+@@ -1451,6 +1513,10 @@ pub(super) fn query(
+ 	window: &WindowRoot,
+ 	query: &AxQuery,
+ ) -> CoreResult<Vec<AxNode>> {
++	let limit = query.limit.unwrap_or(100).min(5_000) as usize;
++	if limit == 0 {
++		return Ok(Vec::new());
++	}
+ 	let target = &window.id;
+ 	let generation = registry.begin_read(window, false);
+ 	let root = &window.element;
+@@ -1460,25 +1526,33 @@ pub(super) fn query(
+ 	};
+ 	registry.finish_visible_read(window);
+ 	let identities = ReadIdentities::new(root, Some(&tree), &state);
+-	let role = query.role.as_deref().map(str::to_lowercase);
+-	let compact_role = role
++	let role = query
++		.role
+ 		.as_deref()
+-		.map(|role| role.replace([' ', '_', '-'], ""));
++		.filter(|role| !role.is_empty())
++		.map(|role| {
++			let compact: String = role_chars(role).collect();
++			if compact == "radiobutton" {
++				"radio".into()
++			} else {
++				compact
++			}
++		});
+ 	let title = query.title.as_deref().map(str::to_lowercase);
+ 	let value = query.value.as_deref().map(str::to_lowercase);
+-	let limit = query.limit.unwrap_or(100).min(5_000) as usize;
+ 	let mut result = Vec::new();
+ 	let mut focus = AppFocus::default();
+ 	let mut stack = vec![tree];
+ 	while let Some(node) = stack.pop() {
+-		stack.extend(node.children.iter().rev().cloned());
++		stack.extend(node.children.into_iter().rev());
+ 		let contains = |actual: Option<&str>, expected: Option<&String>| {
+ 			expected
+ 				.is_none_or(|needle| actual.is_some_and(|text| text.to_lowercase().contains(needle)))
+ 		};
+-		if role.as_deref().is_none_or(|role| {
+-			matches_role(&node.props, role, compact_role.as_deref().unwrap_or(role))
+-		}) && contains(label(&node.props), title.as_ref())
++		if role
++			.as_deref()
++			.is_none_or(|role| matches_role(&node.props, role))
++			&& contains(label(&node.props), title.as_ref())
+ 			&& contains(node.props.value.as_deref(), value.as_ref())
+ 		{
+ 			let mut props = node.props;
+@@ -2033,10 +2107,6 @@ pub(crate) fn bounded_number<T: std::fmt::Display + std::fmt::LowerExp>(value: T
+ 	}
+ }
+ 
+-/// Query aliases extend the vocabulary without changing printed roles or their
+-/// substring matches.
+-const ROLE_ALIASES: &[(&str, &str)] = &[("radiobutton", "radio")];
+-
+ /// Maps a raw `AX*` macOS accessibility role onto the cross-platform role
+ /// vocabulary. Compiled only where it has a caller (macOS backend + tests).
+ #[cfg(any(target_os = "macos", test))]
+@@ -2143,11 +2213,12 @@ fn connection_screen(
+ 		.rev()
+ 		.map(|h| (h, 1, None))
+ 		.collect();
++	let seen = HashSet::new();
+ 	while nodes.len() < 64 {
+ 		let Some((handle, depth, parent)) = pending.pop() else {
+ 			break;
+ 		};
+-		let (props, children) = backend.walk_node(&handle, WalkBounds::Skip, 64)?;
++		let (props, children) = backend.walk_node(&handle, WalkBounds::Skip, 64, &seen)?;
+ 		let label = props
+ 			.value
+ 			.or(props.title)
+@@ -2256,8 +2327,8 @@ mod tests {
+ 		settable:       HashMap<u64, bool>,
+ 		/// Settability questions asked.
+ 		settable_reads: u32,
+-		/// Nodes with more children than a walk reads whole: their child
+-		/// count, of which a walk gets only the first `max_children` listed.
++		/// Nodes whose provider can bound child reads: the total raw count
++		/// can exceed the handles in the fixture.
+ 		long:           HashMap<u64, u32>,
+ 	}
+ 	impl Mock {
+@@ -2318,6 +2389,7 @@ mod tests {
+ 			h: &AxHandle,
+ 			bounds: WalkBounds,
+ 			max_children: u32,
++			seen: &HashSet<AxHandle>,
+ 		) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 			let mut props = self.props(h)?;
+ 			match bounds {
+@@ -2326,8 +2398,16 @@ mod tests {
+ 			}
+ 			let mut children = self.children(h)?;
+ 			if let Some(&count) = self.long.get(&node(h)) {
+-				children.truncate(max_children as usize);
+-				props.unread_children = count - children.len() as u32;
++				let mut kept = WalkChildren::new(max_children, seen);
++				let mut count_read = 0;
++				for child in children {
++					if !kept.push(child) {
++						break;
++					}
++					count_read += 1;
++				}
++				props.unread_children = count - count_read;
++				children = kept.into_handles();
+ 			}
+ 			Ok((props, children))
+ 		}
+@@ -2400,7 +2480,8 @@ mod tests {
+ 			identity:            Some(test_identity((role, title))),
+ 			partial:             false,
+ 			label_complete:      true,
+-			selected:            false,
++			selected:            None,
++			checked:             None,
+ 			role_name:           None,
+ 			unread_children:     0,
+ 		}
+@@ -3091,31 +3172,106 @@ mod tests {
+ 	}
+ 
+ 	#[test]
+-	fn query_accepts_role_aliases_without_widening_printed_substrings() {
+-		let mut radio = p(&normalize_role_macos("AXRadioButton"), Some("Choice"));
+-		radio.native_role = "AXRadioButton".into();
+-		let mut field = p(&normalize_role_macos("AXTextField"), Some("Name"));
+-		field.native_role = "AXTextField".into();
++	fn query_matches_whole_roles_and_native_aliases() {
++		let native = |role: &str, label: &str| AxProps {
++			native_role: role.into(),
++			..p(&normalize_role_uia(role), Some(label))
++		};
+ 		let mut m = Mock {
+-			props: [(1, p("window", None)), (2, radio), (3, field), (4, p("tabgroup", Some("Tabs")))]
+-				.into(),
+-			children: [(1, vec![2, 3, 4])].into(),
++			props: [
++				(1, p("window", None)),
++				(2, native("DataGrid", "Results")),
++				(3, native("Tab", "Tabs")),
++				(4, native("TabItem", "Summary")),
++				(5, native("TabItem", "Details")),
++				(6, native("Edit", "Name")),
++				(7, native("RadioButton", "Choice")),
++			]
++			.into(),
++			children: [(1, vec![2, 3, 4, 5, 6, 7])].into(),
+ 			..Default::default()
+ 		};
+-		for role in ["radiobutton", "AXRadioButton", "AX_radio-button"] {
+-			let nodes = find(&mut m, Some(role), None);
++		for (role, label) in [
++			("tab", "Summary"),
++			("TabItem", "Summary"),
++			("tabgroup", "Tabs"),
++			("table", "Results"),
++			("Data_Grid", "Results"),
++			("text field", "Name"),
++			("Edit", "Name"),
++			("radio", "Choice"),
++			("Radio-Button", "Choice"),
++		] {
++			let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
++				role: Some(role.into()),
++				limit: Some(1),
++				..AxQuery::default()
++			})
++			.unwrap();
+ 			assert_eq!(nodes.len(), 1, "{role}");
+-			assert_eq!(nodes[0].role, "radio");
++			assert_eq!(nodes[0].title.as_deref(), Some(label), "{role}");
+ 		}
+-		assert!(find(&mut m, Some("button"), None).is_empty());
+-		let nodes = find(&mut m, Some("text field"), None);
+-		assert_eq!(nodes.len(), 1);
+-		assert_eq!(nodes[0].role, "textfield");
+-		assert!(find(&mut m, Some("unknown-role"), None).is_empty());
+-		assert!(find(&mut m, Some("-"), None).is_empty());
+-		let nodes = find(&mut m, Some("tab"), None);
+-		assert_eq!(nodes.len(), 1);
+-		assert_eq!(nodes[0].role, "tabgroup");
++		for role in ["ta", "button", "unknown-role", "-"] {
++			assert!(find(&mut m, Some(role), None).is_empty(), "{role}");
++		}
++		let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
++			role: Some("tab".into()),
++			limit: Some(0),
++			..AxQuery::default()
++		})
++		.unwrap();
++		assert!(nodes.is_empty());
++	}
++
++	#[test]
++	fn a_shared_subtree_and_a_cycle_do_not_consume_matches_or_repeat_refs() {
++		let props = |role, title| AxProps {
++			bounds: Some(AxBounds { x: 0.0, y: 0.0, width: 5.0, height: 5.0 }),
++			..p(role, title)
++		};
++		let mut m = Mock {
++			props: [
++				(1, props("window", None)),
++				(2, props("group", Some("Left"))),
++				(3, props("group", Some("Right"))),
++				(4, props("button", Some("Open"))),
++				(5, props("button", Some("Open"))),
++			]
++			.into(),
++			children: [(1, vec![2, 3]), (2, vec![4, 1]), (3, vec![4, 5, 5])].into(),
++			long: [(1, 2), (2, 2), (3, 3)].into(),
++			..Mock::default()
++		};
++		let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
++			role: Some("button".into()),
++			limit: Some(2),
++			..AxQuery::default()
++		})
++		.unwrap();
++		assert_eq!(nodes.len(), 2);
++		assert_ne!(nodes[0].ref_, nodes[1].ref_);
++		assert!(
++			nodes
++				.iter()
++				.all(|node| node.title.as_deref() == Some("Open"))
++		);
++		assert_eq!(m.bounds_reads, 5);
++		let complete = snapshot(&mut m, &mut AxRegistry::default(), &window(), &AxSnapshotOptions {
++			all: Some(true),
++			max_nodes: Some(5),
++			..AxSnapshotOptions::default()
++		})
++		.unwrap();
++		assert_eq!((complete.node_count, complete.truncated), (5, false));
++		assert_eq!(complete.text.matches("button \"Open\"").count(), 2);
++		let limited = snapshot(&mut m, &mut AxRegistry::default(), &window(), &AxSnapshotOptions {
++			all: Some(true),
++			max_nodes: Some(4),
++			..AxSnapshotOptions::default()
++		})
++		.unwrap();
++		assert_eq!((limited.node_count, limited.truncated), (4, true));
++		assert_eq!(limited.text.matches("button \"Open\"").count(), 1);
+ 	}
+ 
+ 	fn tree(m: &mut Mock) -> String {
+@@ -3310,9 +3466,9 @@ mod tests {
+ 	#[test]
+ 	fn selected_rows_and_items_are_marked() {
+ 		let mut inbox = p("row", Some("Inbox"));
+-		inbox.selected = true;
++		inbox.selected = Some(true);
+ 		let mut b_pdf = p("image", Some("b.pdf"));
+-		b_pdf.selected = true;
++		b_pdf.selected = Some(true);
+ 		let mut m = Mock {
+ 			props: [
+ 				(1, p("window", Some("Title"))),
+diff --git a/crates/natives/src/desktop/backend.rs b/crates/natives/src/desktop/backend.rs
+index 13bab8c490..aac7c1a234 100644
+--- a/crates/natives/src/desktop/backend.rs
++++ b/crates/natives/src/desktop/backend.rs
+@@ -1,4 +1,4 @@
+-use std::time::Duration;
++use std::{collections::HashSet, time::Duration};
+ 
+ use image::RgbaImage;
+ 
+@@ -258,6 +258,11 @@ pub trait Backend: Send {
+ 	fn capabilities(&mut self) -> DesktopCapabilities;
+ 	fn displays(&mut self) -> CoreResult<Vec<DesktopDisplay>>;
+ 	fn windows(&mut self) -> CoreResult<Vec<DesktopWindow>>;
++	/// Looks up a single top-level window without enumerating unrelated
++	/// windows when the backend supports direct handle inspection.
++	fn window(&mut self, id: &str) -> CoreResult<Option<DesktopWindow>> {
++		Ok(self.windows()?.into_iter().find(|window| window.id == id))
++	}
+ 	/// A minimized window's exact accessibility root, for inspection only.
+ 	/// This never adds a window to the roster used for input or menu dispatch.
+ 	fn minimized_root(
+@@ -482,14 +487,16 @@ pub trait AxBackend {
+ 	fn props(&mut self, h: &AxHandle) -> CoreResult<AxProps>;
+ 	fn children(&mut self, h: &AxHandle) -> CoreResult<Vec<AxHandle>>;
+ 	/// Reads an element and its children for a tree walk, letting a backend
+-	/// share one children read and skip bounds the walk does not need. A
+-	/// backend may read only the first `max_children` children of an element
+-	/// that has very many, counting the rest in [`AxProps::unread_children`].
++	/// share one children read and skip bounds the walk does not need.
++	/// A backend may retain up to `max_children`, excluding elements already
++	/// `seen` when the provider can expose repeated children. Report any
++	/// genuinely unread children in [`AxProps::unread_children`].
+ 	fn walk_node(
+ 		&mut self,
+ 		h: &AxHandle,
+ 		_bounds: WalkBounds,
+ 		_max_children: u32,
++		_seen: &HashSet<AxHandle>,
+ 	) -> CoreResult<(AxProps, Vec<AxHandle>)> {
+ 		Ok((self.props(h)?, self.children(h)?))
+ 	}
 diff --git a/crates/natives/src/desktop/control.rs b/crates/natives/src/desktop/control.rs
-index 883c9c5..f8618a2 100644
+index 883c9c5028..4aebe0c33b 100644
 --- a/crates/natives/src/desktop/control.rs
 +++ b/crates/natives/src/desktop/control.rs
 @@ -59,22 +59,26 @@ pub(crate) fn still_active_refusal(idle: Duration) -> DesktopError {
@@ -85,7 +632,179 @@ index 883c9c5..f8618a2 100644
  /// Whether the operation running on this thread holds the input lease, which
  /// keeps every other session's input out: nothing it does then may wait.
  #[cfg(target_os = "macos")]
-@@ -2145,3 +2184,33 @@ mod tests {
+@@ -987,12 +1026,26 @@ impl InputLease {
+ 		token: &OperationToken,
+ 		admit: impl FnMut(Admit) -> CoreResult<bool>,
+ 	) -> CoreResult<Self> {
++		let owner = Self::admit_owner(token, admit)?;
++		let lease = Self { _scope: token.enter(), owner, _thread: PhantomData };
++		INPUT_HELD.set(true);
++		if release_helper_running() {
++			return Err(busy());
++		}
++		token.check()?;
++		Ok(lease)
++	}
++
++	fn admit_owner(
++		token: &OperationToken,
++		admit: impl FnMut(Admit) -> CoreResult<bool>,
++	) -> CoreResult<Arc<ControlLease>> {
+ 		Self::admit_within(
+ 			token,
+ 			admit,
+ 			|| ControlLease::escape_monitor(&token.source),
+ 			|armed| {
+-				Self::acquire_within(
++				Self::acquire_owner(
+ 					token,
+ 					true,
+ 					Instant::now,
+@@ -1010,8 +1063,8 @@ impl InputLease {
+ 		token: &OperationToken,
+ 		mut admit: impl FnMut(Admit) -> CoreResult<bool>,
+ 		mut arm: impl FnMut() -> CoreResult<Option<EscapeMonitor>>,
+-		mut acquire: impl FnMut(WaitingStop) -> CoreResult<Self>,
+-	) -> CoreResult<Self> {
++		mut acquire: impl FnMut(WaitingStop) -> CoreResult<Arc<ControlLease>>,
++	) -> CoreResult<Arc<ControlLease>> {
+ 		loop {
+ 			// Held control armed its stop when it was granted.
+ 			let stop = if token.source.control_active() {
+@@ -1020,25 +1073,46 @@ impl InputLease {
+ 				WaitingStop::armed(arm()?)
+ 			};
+ 			admit(Admit::Wait)?;
+-			let lease = acquire(stop)?;
++			let owner = acquire(stop)?;
+ 			if admit(Admit::Recheck)? {
+-				return Ok(lease);
++				return Ok(owner);
+ 			}
++			owner.running.store(false, Ordering::Release);
+ 		}
+ 	}
+ 
+ 	/// [`Self::acquire`] on the clock `now`, sleeping through `wait`; a takeover
+ 	/// operation transfers the stop armed while waiting, or the one `armed`
+ 	/// before it asked, into its acquired lease.
+-	#[expect(clippy::used_underscore_binding, reason = "transfer the RAII monitor into the lease")]
+ 	fn acquire_within(
++		token: &OperationToken,
++		takeover: bool,
++		now: impl Fn() -> Instant,
++		wait: impl FnMut(Duration) -> CoreResult<()>,
++		arm: impl FnMut() -> CoreResult<Option<EscapeMonitor>>,
++		armed: WaitingStop,
++	) -> CoreResult<Self> {
++		let owner = Self::acquire_owner(token, takeover, now, wait, arm, armed)?;
++		let lease = Self { _scope: token.enter(), owner, _thread: PhantomData };
++		INPUT_HELD.set(true);
++		// Held control keeps ownership between operations, so the kernel lock
++		// a lingering helper shares does not keep the next one out.
++		if release_helper_running() {
++			return Err(busy());
++		}
++		token.check()?;
++		Ok(lease)
++	}
++
++	#[expect(clippy::used_underscore_binding, reason = "transfer the RAII monitor into the lease")]
++	fn acquire_owner(
+ 		token: &OperationToken,
+ 		takeover: bool,
+ 		now: impl Fn() -> Instant,
+ 		mut wait: impl FnMut(Duration) -> CoreResult<()>,
+ 		mut arm: impl FnMut() -> CoreResult<Option<EscapeMonitor>>,
+ 		armed: WaitingStop,
+-	) -> CoreResult<Self> {
++	) -> CoreResult<Arc<ControlLease>> {
+ 		token.check()?;
+ 		let limit = now() + LEASE_WAIT;
+ 		let limit = token.deadline().map_or(limit, |deadline| {
+@@ -1093,15 +1167,59 @@ impl InputLease {
+ 			.running
+ 			.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+ 			.map_err(|_| busy())?;
+-		let lease = Self { _scope: token.enter(), owner, _thread: PhantomData };
+-		INPUT_HELD.set(true);
+-		// Held control keeps ownership between operations, so the kernel lock
+-		// a lingering helper shares does not keep the next one out.
+ 		if release_helper_running() {
++			owner.running.store(false, Ordering::Release);
+ 			return Err(busy());
+ 		}
+-		token.check()?;
+-		Ok(lease)
++		if let Err(error) = token.check() {
++			owner.running.store(false, Ordering::Release);
++			return Err(error);
++		}
++		Ok(owner)
++	}
++}
++
++/// Bounded worker-level takeover ownership without holding a cross-request
++/// `OperationScope` across separate worker turns.
++#[cfg(target_os = "windows")]
++pub(crate) struct ControlHold {
++	owner:   Arc<ControlLease>,
++	_thread: PhantomData<Rc<()>>,
++}
++
++#[cfg(target_os = "windows")]
++impl ControlHold {
++	pub(crate) fn acquire_admitted(
++		token: &OperationToken,
++		admit: impl FnMut(Admit) -> CoreResult<bool>,
++	) -> CoreResult<Self> {
++		let owner = InputLease::admit_owner(token, admit)?;
++		if let Err(error) = token.check() {
++			owner.running.store(false, Ordering::Release);
++			return Err(error);
++		}
++		Ok(Self { owner, _thread: PhantomData })
++	}
++
++	pub(crate) fn enter_held() -> HeldScope {
++		HeldScope(INPUT_HELD.replace(true))
++	}
++}
++
++#[cfg(target_os = "windows")]
++impl Drop for ControlHold {
++	fn drop(&mut self) {
++		self.owner.running.store(false, Ordering::Release);
++	}
++}
++
++#[cfg(target_os = "windows")]
++pub(crate) struct HeldScope(bool);
++
++#[cfg(target_os = "windows")]
++impl Drop for HeldScope {
++	fn drop(&mut self) {
++		INPUT_HELD.set(self.0);
+ 	}
+ }
+ 
+@@ -1792,7 +1910,14 @@ mod tests {
+ 			},
+ 			|armed| {
+ 				assert!(!matches!(armed, WaitingStop::Unarmed), "the waiting stop goes into the lease");
+-				InputLease::acquire(&token, false)
++				InputLease::acquire_owner(
++					&token,
++					false,
++					Instant::now,
++					|duration| token.wait(duration),
++					|| Ok(None),
++					armed,
++				)
+ 			},
+ 		)
+ 		.expect("admitted on the second try");
+@@ -2145,3 +2270,33 @@ mod tests {
  		remove_test_lock();
  	}
  }
@@ -119,674 +838,8 @@ index 883c9c5..f8618a2 100644
 +		assert!(source.take_verification_warnings().is_empty());
 +	}
 +}
-diff --git a/crates/natives/src/desktop/mod.rs b/crates/natives/src/desktop/mod.rs
-index 915f56e..6607602 100644
---- a/crates/natives/src/desktop/mod.rs
-+++ b/crates/natives/src/desktop/mod.rs
-@@ -1981,7 +1981,10 @@ impl Worker {
- 			},
- 			Request::AxFocus { reference, .. } => {
- 				let h = self.registry.resolve(reference)?;
--				self.ax()?.focus(&h)?;
-+				control::verification_check(
-+					self.ax()?.focus(&h),
-+					"Element focus could not be confirmed; later keys may reach another control.",
-+				)?;
- 				Ok(Response::Unit)
- 			},
- 			Request::AxClick { reference, options, .. } => {
-@@ -2366,9 +2369,11 @@ impl DesktopSession {
- 		let options = options.unwrap_or_default();
- 		let escape_stops = control::escape_stop_counter(options.escape_stop_key.as_deref());
- 		let agent = options.agent_id.map(Arc::from);
--		Ok(Self {
--			core: SessionCore::new(DisplaySelector::parse(options.display), escape_stops, agent),
--		})
-+		let core = SessionCore::new(DisplaySelector::parse(options.display), escape_stops, agent);
-+		core
-+			.cancellation
-+			.set_advisory_verification(options.advisory_verification.unwrap_or(false));
-+		Ok(Self { core })
- 	}
- 
- 	/// Asks the worker when it is idle, so permissions are read live. While
-@@ -2428,6 +2433,12 @@ impl DesktopSession {
- 		self.core.cancellation.escape_stops()
- 	}
- 
-+	/// Drains advisory verification warnings without waiting behind native work.
-+	#[napi(getter)]
-+	pub fn verification_warnings(&self) -> Vec<String> {
-+		self.core.cancellation.take_verification_warnings()
-+	}
-+
- 	#[napi]
- 	pub fn list_displays(&self) -> Result<task::Promise<Vec<DesktopDisplay>>> {
- 		let c = Arc::clone(&self.core);
-@@ -3337,7 +3348,8 @@ mod capture_tests {
- 				}),
- 				actions: Vec::new(),
- 				child_count: 0,
--				selected: false,
-+				selected: None,
-+				checked: None,
- 				role_name: None,
- 				unread_children: 0,
- 			})
-diff --git a/crates/natives/src/desktop/types.rs b/crates/natives/src/desktop/types.rs
-index 305d924..0bdb655 100644
---- a/crates/natives/src/desktop/types.rs
-+++ b/crates/natives/src/desktop/types.rs
-@@ -168,13 +168,17 @@ impl ScreenState {
- #[napi(object)]
- #[derive(Debug, Clone, Default)]
- pub struct DesktopSessionOptions {
--	pub display:         Option<String>,
-+	pub display:               Option<String>,
- 	/// Sessions created with the same key share one physical-Escape stop
- 	/// count, which `desktopEscapeStops` reads after they close.
--	pub escape_stop_key: Option<String>,
-+	pub escape_stop_key:       Option<String>,
- 	/// The registry id of the agent this session acts for, named to other
- 	/// sessions that wait for its input/focus control.
--	pub agent_id:        Option<String>,
-+	pub agent_id:              Option<String>,
-+	/// Report pointer/focus verification failures without preventing delivery.
-+	/// Physical Escape, cancellation, permissions and invalid targets still stop
-+	/// input.
-+	pub advisory_verification: Option<bool>,
- }
- 
- #[napi(object)]
-@@ -344,6 +348,8 @@ pub struct AxNode {
- 	pub description: Option<String>,
- 	pub enabled:     bool,
- 	pub focused:     bool,
-+	pub selected:    Option<bool>,
-+	pub checked:     Option<String>,
- 	pub x:           Option<f64>,
- 	pub y:           Option<f64>,
- 	pub width:       Option<f64>,
-diff --git a/crates/natives/src/desktop/win32/input.rs b/crates/natives/src/desktop/win32/input.rs
-index 5f6f588..b69e655 100644
---- a/crates/natives/src/desktop/win32/input.rs
-+++ b/crates/natives/src/desktop/win32/input.rs
-@@ -1040,18 +1040,29 @@ mod foreground {
- 			// SAFETY: GetForegroundWindow has no preconditions.
- 			let previous = unsafe { GetForegroundWindow() };
- 			if previous.is_null() {
--				return Err(DesktopError::input_failed(
--					"cannot save the current foreground window; no input was sent",
--				));
-+				control::verification_check(
-+					Err(DesktopError::input_failed(
-+						"cannot save the current foreground window; no input was sent",
-+					)),
-+					"The previous foreground window is unavailable; focus return cannot be verified.",
-+				)?;
- 			}
- 			let mut guard = Self { previous, target, settle, armed: true };
- 			let activation = activity::activated(|| {
- 				if previous != target {
--					let _ = window::activate(target)?;
-+					control::verification_check(
-+						window::activate(target).map(|_| ()),
-+						"Windows could not activate the intended target; input may reach another window.",
-+					)?;
- 					if !window::wait_for_foreground(target, ACTIVATION_TIMEOUT)? {
--						return Err(DesktopError::input_failed(format!(
--							"Windows refused to activate the exact target window {id}; no input was sent"
--						)));
-+						control::verification_check(
-+							Err(DesktopError::input_failed(format!(
-+								"Windows refused to activate the exact target window {id}; no input was \
-+								 sent"
-+							))),
-+							"Windows did not confirm target activation; input may reach the current \
-+							 foreground window.",
-+						)?;
- 					}
- 					control::wait(Duration::from_millis(20))?;
- 				}
-@@ -1072,7 +1083,13 @@ mod foreground {
- 			control::settle(self.settle);
- 			let restored = self.restore();
- 			self.report(restored.is_ok());
--			super::completed(result, restored)
-+			super::completed(
-+				result,
-+				control::verification_check(
-+					restored,
-+					"Focus return could not be confirmed after delivery; input was not replayed.",
-+				),
-+			)
- 		}
- 
- 		/// Records for the host where the takeover left the foreground, read
-@@ -1190,9 +1207,12 @@ mod foreground {
- 	fn ensure_foreground(target: HWND) -> CoreResult<()> {
- 		// SAFETY: GetForegroundWindow has no preconditions.
- 		if unsafe { GetForegroundWindow() } != target {
--			return Err(DesktopError::input_failed(
--				"the exact target lost foreground; stopped sending takeover input",
--			));
-+			control::verification_check(
-+				Err(DesktopError::input_failed(
-+					"the exact target lost foreground; stopped sending takeover input",
-+				)),
-+				"The intended target does not hold foreground; input may reach another window.",
-+			)?;
- 		}
- 		Ok(())
- 	}
-@@ -1417,10 +1437,14 @@ mod foreground {
- 		let (x, y) = (x.round() as i32, y.round() as i32);
- 		// SAFETY: WindowFromPoint takes a scalar physical screen point.
- 		if window::root(unsafe { WindowFromPoint(POINT { x, y }) }) != target {
--			return Err(DesktopError::input_failed(
--				"the pointer location is occluded or outside the exact target; no pointer input was \
--				 sent",
--			));
-+			control::verification_check(
-+				Err(DesktopError::input_failed(
-+					"the pointer location is occluded or outside the exact target; no pointer input \
-+					 was sent",
-+				)),
-+				"The pointer point does not hit the intended window; input may reach the covering \
-+				 window.",
-+			)?;
- 		}
- 		match event {
- 			PointerEvent::Click { x, y, button, count, modifiers } => {
-diff --git a/crates/natives/src/desktop/win32/mod.rs b/crates/natives/src/desktop/win32/mod.rs
-index a62ca41..ca77646 100644
---- a/crates/natives/src/desktop/win32/mod.rs
-+++ b/crates/natives/src/desktop/win32/mod.rs
-@@ -34,7 +34,7 @@ use super::backend::{
- 	AxBackend, Backend, DeliveryMode, ElementDelivery, ElementInput, PointerEvent,
- };
- #[cfg(target_os = "windows")]
--use super::control::OperationToken;
-+use super::control::{self, OperationToken};
- #[cfg(target_os = "windows")]
- use super::error::{CoreResult, DesktopError};
- #[cfg(target_os = "windows")]
-@@ -197,7 +197,12 @@ impl Backend for Win32Backend {
- 				input::element_background(&id, own, input)?;
- 			},
- 			DeliveryMode::Foreground | DeliveryMode::ForegroundReturnFocus => {
--				input::element_foreground(&id, input, || self.ax.focus(element))?;
-+				input::element_foreground(&id, input, || {
-+					control::verification_check(
-+						self.ax.focus(element),
-+						"Element focus could not be confirmed; keys may reach another control.",
-+					)
-+				})?;
- 			},
- 		}
- 		Ok(ElementDelivery::Delivered)
-diff --git a/crates/natives/src/desktop/ax.rs b/crates/natives/src/desktop/ax.rs
-index 46e1812..a03e64d 100644
---- a/crates/natives/src/desktop/ax.rs
-+++ b/crates/natives/src/desktop/ax.rs
-@@ -120,8 +120,9 @@ pub struct AxProps {
- 	/// label's fingerprint. None uses the displayed fingerprint.
- 	#[cfg(any(target_os = "macos", test))]
- 	pub read_as_fingerprint: Option<u64>,
--	/// Whether a row, cell, button or file icon reports itself selected.
--	pub selected:            bool,
-+	/// Whether the provider reports the element selected, when it answers.
-+	pub selected:            Option<bool>,
-+	pub checked:             Option<CheckState>,
- 	/// A name the platform derives when the element has neither title nor
- 	/// description, such as a window's close button.
- 	pub role_name:           Option<String>,
-@@ -130,6 +131,23 @@ pub struct AxProps {
- 	pub unread_children:     u32,
- }
- 
-+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-+pub enum CheckState {
-+	Off,
-+	On,
-+	Mixed,
-+}
-+
-+impl CheckState {
-+	const fn as_str(self) -> &'static str {
-+		match self {
-+			Self::Off => "false",
-+			Self::On => "true",
-+			Self::Mixed => "mixed",
-+		}
-+	}
-+}
-+
- /// An unread child count that could not be determined; dominates saturating
- /// sums.
- pub(crate) const UNKNOWN_UNREAD_CHILDREN: u32 = u32::MAX;
-@@ -710,7 +728,6 @@ enum Writable {
- 	ReadOnly,
- }
- 
--#[derive(Clone)]
- struct WalkNode {
- 	handle:   AxHandle,
- 	props:    AxProps,
-@@ -719,6 +736,8 @@ struct WalkNode {
- }
- 
- struct WalkState {
-+	/// Identified elements can be exposed through several provider paths.
-+	seen:        HashSet<AxHandle>,
- 	visited:     u32,
- 	skipped:     u32,
- 	/// The skipped nodes the app destroyed before the walk read them, as
-@@ -739,8 +758,9 @@ struct WalkState {
- }
- 
- impl WalkState {
--	const fn new(max_nodes: u32, max_depth: u32, bounds: WalkBounds) -> Self {
-+	fn new(max_nodes: u32, max_depth: u32, bounds: WalkBounds) -> Self {
- 		Self {
-+			seen: HashSet::new(),
- 			visited: 0,
- 			skipped: 0,
- 			vanished: 0,
-@@ -783,6 +803,43 @@ impl WalkState {
- 	}
- }
- 
-+/// Retain the first visitable children in provider order, not the first raw
-+/// edges. Identities already seen or retained here do not use a slot.
-+#[cfg(any(target_os = "windows", test))]
-+pub(super) struct WalkChildren<'a> {
-+	seen: &'a HashSet<AxHandle>,
-+	limit: usize,
-+	siblings: HashSet<AxHandle>,
-+	handles: Vec<AxHandle>,
-+}
-+
-+#[cfg(any(target_os = "windows", test))]
-+impl<'a> WalkChildren<'a> {
-+	pub(super) fn new(limit: u32, seen: &'a HashSet<AxHandle>) -> Self {
-+		Self { seen, limit: limit as usize, siblings: HashSet::new(), handles: Vec::new() }
-+	}
-+
-+	/// False means the provider reached a new child beyond the budget.
-+	pub(super) fn push(&mut self, child: AxHandle) -> bool {
-+		let identified = child.identified();
-+		if identified && (self.seen.contains(&child) || self.siblings.contains(&child)) {
-+			return true;
-+		}
-+		if self.handles.len() == self.limit {
-+			return false;
-+		}
-+		if identified {
-+			self.siblings.insert(child.clone());
-+		}
-+		self.handles.push(child);
-+		true
-+	}
-+
-+	pub(super) fn into_handles(self) -> Vec<AxHandle> {
-+		self.handles
-+	}
-+}
-+
- fn walk_raw(
- 	backend: &mut dyn AxBackend,
- 	handle: AxHandle,
-@@ -791,12 +848,15 @@ fn walk_raw(
- 	state: &mut WalkState,
- ) -> CoreResult<Option<WalkNode>> {
- 	if depth > state.max_depth || state.visited >= state.max_nodes {
--		state.truncated = true;
-+		state.truncated |= !handle.identified() || !state.seen.contains(&handle);
- 		return Ok(None);
- 	}
- 	if state.cancellable {
- 		control::check()?;
- 	}
-+	if handle.identified() && !state.seen.insert(handle.clone()) {
-+		return Ok(None);
-+	}
- 	state.visited += 1;
- 	// Children past the depth limit are never visited, so none is read.
- 	let max_children = if depth < state.max_depth {
-@@ -804,7 +864,7 @@ fn walk_raw(
- 	} else {
- 		0
- 	};
--	let (props, child_handles) = match backend.walk_node(&handle, state.bounds, max_children) {
-+	let (props, child_handles) = match backend.walk_node(&handle, state.bounds, max_children, &state.seen) {
- 		Ok(node) => node,
- 		// An app that stops answering would make every node left wait it out,
- 		// and every read after a cancel fails the same way.
-@@ -1206,6 +1266,8 @@ pub fn node_to_napi(reference: String, props: AxProps) -> AxNode {
- 		description: props.description,
- 		enabled: props.enabled,
- 		focused: props.focused,
-+		selected: props.selected,
-+		checked: props.checked.map(|state| state.as_str().to_owned()),
- 		x,
- 		y,
- 		width,
-@@ -1330,7 +1392,7 @@ fn write_line(
- 		Writable::Settable => text.push_str(" (settable)"),
- 		Writable::ReadOnly => text.push_str(" (readonly)"),
- 	}
--	if props.selected {
-+	if props.selected == Some(true) {
- 		text.push_str(" (selected)");
- 	}
- 	if focused {
-@@ -1426,23 +1488,21 @@ const FIND_MAX_NODES: u32 = 5_000;
- /// recursion, deep enough for the levels Electron nests its content in.
- const FIND_MAX_DEPTH: u32 = 64;
- 
--/// Accepts printed substrings, compact printed substrings, exact compact native
--/// roles and aliases. Empty compact queries cannot add matches: separator-only
--/// queries must stay empty.
--fn matches_role(props: &AxProps, query: &str, compact: &str) -> bool {
--	let printed = props.role.to_lowercase();
--	printed.contains(query)
--		|| (!compact.is_empty()
--			&& ((compact.len() != query.len() && printed.contains(compact))
--				|| props
--					.native_role
--					.chars()
--					.filter(|c| !matches!(c, ' ' | '_' | '-'))
--					.flat_map(char::to_lowercase)
--					.eq(compact.chars())
--				|| ROLE_ALIASES
--					.iter()
--					.any(|&(alias, role)| compact == alias && printed == role)))
-+fn role_chars(role: &str) -> impl Iterator<Item = char> + '_ {
-+	role.chars()
-+		.filter(|c| !matches!(c, ' ' | '_' | '-'))
-+		.flat_map(char::to_lowercase)
-+}
-+
-+fn matches_role(props: &AxProps, query: &str) -> bool {
-+	let matches = |role: &str| {
-+		role_chars(role).eq(query.chars())
-+			|| (query == "radio" && role_chars(role).eq("radiobutton".chars()))
-+	};
-+	!query.is_empty()
-+		&& (matches(&props.role)
-+			// Win32 Tab is the container; the normalised query is for items.
-+			|| (!(query == "tab" && props.role == "tabgroup") && matches(&props.native_role)))
- }
- 
- pub(super) fn query(
-@@ -1451,6 +1511,10 @@ pub(super) fn query(
- 	window: &WindowRoot,
- 	query: &AxQuery,
- ) -> CoreResult<Vec<AxNode>> {
-+	let limit = query.limit.unwrap_or(100).min(5_000) as usize;
-+	if limit == 0 {
-+		return Ok(Vec::new());
-+	}
- 	let target = &window.id;
- 	let generation = registry.begin_read(window, false);
- 	let root = &window.element;
-@@ -1460,25 +1524,23 @@ pub(super) fn query(
- 	};
- 	registry.finish_visible_read(window);
- 	let identities = ReadIdentities::new(root, Some(&tree), &state);
--	let role = query.role.as_deref().map(str::to_lowercase);
--	let compact_role = role
--		.as_deref()
--		.map(|role| role.replace([' ', '_', '-'], ""));
-+	let role = query.role.as_deref().filter(|role| !role.is_empty()).map(|role| {
-+		let compact: String = role_chars(role).collect();
-+		if compact == "radiobutton" { "radio".into() } else { compact }
-+	});
- 	let title = query.title.as_deref().map(str::to_lowercase);
- 	let value = query.value.as_deref().map(str::to_lowercase);
--	let limit = query.limit.unwrap_or(100).min(5_000) as usize;
- 	let mut result = Vec::new();
- 	let mut focus = AppFocus::default();
- 	let mut stack = vec![tree];
- 	while let Some(node) = stack.pop() {
--		stack.extend(node.children.iter().rev().cloned());
-+		stack.extend(node.children.into_iter().rev());
- 		let contains = |actual: Option<&str>, expected: Option<&String>| {
- 			expected
- 				.is_none_or(|needle| actual.is_some_and(|text| text.to_lowercase().contains(needle)))
- 		};
--		if role.as_deref().is_none_or(|role| {
--			matches_role(&node.props, role, compact_role.as_deref().unwrap_or(role))
--		}) && contains(label(&node.props), title.as_ref())
-+		if role.as_deref().is_none_or(|role| matches_role(&node.props, role))
-+			&& contains(label(&node.props), title.as_ref())
- 			&& contains(node.props.value.as_deref(), value.as_ref())
- 		{
- 			let mut props = node.props;
-@@ -2033,10 +2095,6 @@ pub(crate) fn bounded_number<T: std::fmt::Display + std::fmt::LowerExp>(value: T
- 	}
- }
- 
--/// Query aliases extend the vocabulary without changing printed roles or their
--/// substring matches.
--const ROLE_ALIASES: &[(&str, &str)] = &[("radiobutton", "radio")];
--
- /// Maps a raw `AX*` macOS accessibility role onto the cross-platform role
- /// vocabulary. Compiled only where it has a caller (macOS backend + tests).
- #[cfg(any(target_os = "macos", test))]
-@@ -2143,11 +2201,12 @@ fn connection_screen(
- 		.rev()
- 		.map(|h| (h, 1, None))
- 		.collect();
-+	let seen = HashSet::new();
- 	while nodes.len() < 64 {
- 		let Some((handle, depth, parent)) = pending.pop() else {
- 			break;
- 		};
--		let (props, children) = backend.walk_node(&handle, WalkBounds::Skip, 64)?;
-+		let (props, children) = backend.walk_node(&handle, WalkBounds::Skip, 64, &seen)?;
- 		let label = props
- 			.value
- 			.or(props.title)
-@@ -2256,8 +2315,8 @@ mod tests {
- 		settable:       HashMap<u64, bool>,
- 		/// Settability questions asked.
- 		settable_reads: u32,
--		/// Nodes with more children than a walk reads whole: their child
--		/// count, of which a walk gets only the first `max_children` listed.
-+		/// Nodes whose provider can bound child reads: the total raw count
-+		/// can exceed the handles in the fixture.
- 		long:           HashMap<u64, u32>,
- 	}
- 	impl Mock {
-@@ -2318,6 +2377,7 @@ mod tests {
- 			h: &AxHandle,
- 			bounds: WalkBounds,
- 			max_children: u32,
-+			seen: &HashSet<AxHandle>,
- 		) -> CoreResult<(AxProps, Vec<AxHandle>)> {
- 			let mut props = self.props(h)?;
- 			match bounds {
-@@ -2326,8 +2386,16 @@ mod tests {
- 			}
- 			let mut children = self.children(h)?;
- 			if let Some(&count) = self.long.get(&node(h)) {
--				children.truncate(max_children as usize);
--				props.unread_children = count - children.len() as u32;
-+				let mut kept = WalkChildren::new(max_children, seen);
-+				let mut count_read = 0;
-+				for child in children {
-+					if !kept.push(child) {
-+						break;
-+					}
-+					count_read += 1;
-+				}
-+				props.unread_children = count - count_read;
-+				children = kept.into_handles();
- 			}
- 			Ok((props, children))
- 		}
-@@ -2400,7 +2468,8 @@ mod tests {
- 			identity:            Some(test_identity((role, title))),
- 			partial:             false,
- 			label_complete:      true,
--			selected:            false,
-+			selected:            None,
-+			checked:             None,
- 			role_name:           None,
- 			unread_children:     0,
- 		}
-@@ -3091,31 +3160,85 @@ mod tests {
- 	}
- 
- 	#[test]
--	fn query_accepts_role_aliases_without_widening_printed_substrings() {
--		let mut radio = p(&normalize_role_macos("AXRadioButton"), Some("Choice"));
--		radio.native_role = "AXRadioButton".into();
--		let mut field = p(&normalize_role_macos("AXTextField"), Some("Name"));
--		field.native_role = "AXTextField".into();
-+	fn query_matches_whole_roles_and_native_aliases() {
-+		let native = |role: &str, label: &str| AxProps {
-+			native_role: role.into(),
-+			..p(&normalize_role_uia(role), Some(label))
-+		};
- 		let mut m = Mock {
--			props: [(1, p("window", None)), (2, radio), (3, field), (4, p("tabgroup", Some("Tabs")))]
--				.into(),
--			children: [(1, vec![2, 3, 4])].into(),
-+			props: [
-+				(1, p("window", None)),
-+				(2, native("DataGrid", "Results")),
-+				(3, native("Tab", "Tabs")),
-+				(4, native("TabItem", "Summary")),
-+				(5, native("TabItem", "Details")),
-+				(6, native("Edit", "Name")),
-+				(7, native("RadioButton", "Choice")),
-+			].into(),
-+			children: [(1, vec![2, 3, 4, 5, 6, 7])].into(),
- 			..Default::default()
- 		};
--		for role in ["radiobutton", "AXRadioButton", "AX_radio-button"] {
--			let nodes = find(&mut m, Some(role), None);
-+		for (role, label) in [
-+			("tab", "Summary"), ("TabItem", "Summary"), ("tabgroup", "Tabs"),
-+			("table", "Results"), ("Data_Grid", "Results"), ("text field", "Name"),
-+			("Edit", "Name"), ("radio", "Choice"), ("Radio-Button", "Choice"),
-+		] {
-+			let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
-+				role: Some(role.into()),
-+				limit: Some(1),
-+				..AxQuery::default()
-+			}).unwrap();
- 			assert_eq!(nodes.len(), 1, "{role}");
--			assert_eq!(nodes[0].role, "radio");
-+			assert_eq!(nodes[0].title.as_deref(), Some(label), "{role}");
- 		}
--		assert!(find(&mut m, Some("button"), None).is_empty());
--		let nodes = find(&mut m, Some("text field"), None);
--		assert_eq!(nodes.len(), 1);
--		assert_eq!(nodes[0].role, "textfield");
--		assert!(find(&mut m, Some("unknown-role"), None).is_empty());
--		assert!(find(&mut m, Some("-"), None).is_empty());
--		let nodes = find(&mut m, Some("tab"), None);
--		assert_eq!(nodes.len(), 1);
--		assert_eq!(nodes[0].role, "tabgroup");
-+		for role in ["ta", "button", "unknown-role", "-"] {
-+			assert!(find(&mut m, Some(role), None).is_empty(), "{role}");
-+		}
-+		let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
-+			role: Some("tab".into()),
-+			limit: Some(0),
-+			..AxQuery::default()
-+		}).unwrap();
-+		assert!(nodes.is_empty());
-+	}
-+
-+	#[test]
-+	fn a_shared_subtree_and_a_cycle_do_not_consume_matches_or_repeat_refs() {
-+		let props = |role, title| AxProps {
-+			bounds: Some(AxBounds { x: 0.0, y: 0.0, width: 5.0, height: 5.0 }),
-+			..p(role, title)
-+		};
-+		let mut m = Mock {
-+			props: [
-+				(1, props("window", None)),
-+				(2, props("group", Some("Left"))),
-+				(3, props("group", Some("Right"))),
-+				(4, props("button", Some("Open"))),
-+				(5, props("button", Some("Open"))),
-+			].into(),
-+			children: [(1, vec![2, 3]), (2, vec![4, 1]), (3, vec![4, 5, 5])].into(),
-+			long: [(1, 2), (2, 2), (3, 3)].into(),
-+			..Mock::default()
-+		};
-+		let nodes = query(&mut m, &mut AxRegistry::default(), &window(), &AxQuery {
-+			role: Some("button".into()),
-+			limit: Some(2),
-+			..AxQuery::default()
-+		}).unwrap();
-+		assert_eq!(nodes.len(), 2);
-+		assert_ne!(nodes[0].ref_, nodes[1].ref_);
-+		assert!(nodes.iter().all(|node| node.title.as_deref() == Some("Open")));
-+		assert_eq!(m.bounds_reads, 5);
-+		let complete = snapshot(&mut m, &mut AxRegistry::default(), &window(), &AxSnapshotOptions {
-+			all: Some(true), max_nodes: Some(5), ..AxSnapshotOptions::default()
-+		}).unwrap();
-+		assert_eq!((complete.node_count, complete.truncated), (5, false));
-+		assert_eq!(complete.text.matches("button \"Open\"").count(), 2);
-+		let limited = snapshot(&mut m, &mut AxRegistry::default(), &window(), &AxSnapshotOptions {
-+			all: Some(true), max_nodes: Some(4), ..AxSnapshotOptions::default()
-+		}).unwrap();
-+		assert_eq!((limited.node_count, limited.truncated), (4, true));
-+		assert_eq!(limited.text.matches("button \"Open\"").count(), 1);
- 	}
- 
- 	fn tree(m: &mut Mock) -> String {
-@@ -3310,9 +3433,9 @@ mod tests {
- 	#[test]
- 	fn selected_rows_and_items_are_marked() {
- 		let mut inbox = p("row", Some("Inbox"));
--		inbox.selected = true;
-+		inbox.selected = Some(true);
- 		let mut b_pdf = p("image", Some("b.pdf"));
--		b_pdf.selected = true;
-+		b_pdf.selected = Some(true);
- 		let mut m = Mock {
- 			props: [
- 				(1, p("window", Some("Title"))),
-diff --git a/crates/natives/src/desktop/backend.rs b/crates/natives/src/desktop/backend.rs
-index 13bab8c..e28b241 100644
---- a/crates/natives/src/desktop/backend.rs
-+++ b/crates/natives/src/desktop/backend.rs
-@@ -1,4 +1,4 @@
--use std::time::Duration;
-+use std::{collections::HashSet, time::Duration};
- 
- use image::RgbaImage;
- 
-@@ -482,14 +482,16 @@ pub trait AxBackend {
- 	fn props(&mut self, h: &AxHandle) -> CoreResult<AxProps>;
- 	fn children(&mut self, h: &AxHandle) -> CoreResult<Vec<AxHandle>>;
- 	/// Reads an element and its children for a tree walk, letting a backend
--	/// share one children read and skip bounds the walk does not need. A
--	/// backend may read only the first `max_children` children of an element
--	/// that has very many, counting the rest in [`AxProps::unread_children`].
-+	/// share one children read and skip bounds the walk does not need.
-+	/// A backend may retain up to `max_children`, excluding elements already
-+	/// `seen` when the provider can expose repeated children. Report any
-+	/// genuinely unread children in [`AxProps::unread_children`].
- 	fn walk_node(
- 		&mut self,
- 		h: &AxHandle,
- 		_bounds: WalkBounds,
- 		_max_children: u32,
-+		_seen: &HashSet<AxHandle>,
- 	) -> CoreResult<(AxProps, Vec<AxHandle>)> {
- 		Ok((self.props(h)?, self.children(h)?))
- 	}
 diff --git a/crates/natives/src/desktop/linux/ax.rs b/crates/natives/src/desktop/linux/ax.rs
-index d4f057d..49ab0ab 100644
+index d4f057d786..49ab0abb07 100644
 --- a/crates/natives/src/desktop/linux/ax.rs
 +++ b/crates/natives/src/desktop/linux/ax.rs
 @@ -918,7 +918,9 @@ impl AtSpiAx {
@@ -828,7 +881,7 @@ index d4f057d..49ab0ab 100644
  		assert_eq!(batches.into_inner().unwrap(), expected);
  	}
 diff --git a/crates/natives/src/desktop/macos/ax.rs b/crates/natives/src/desktop/macos/ax.rs
-index 256d417..6457fab 100644
+index 256d417df3..6457fabffc 100644
 --- a/crates/natives/src/desktop/macos/ax.rs
 +++ b/crates/natives/src/desktop/macos/ax.rs
 @@ -1188,6 +1188,7 @@ impl AxBackend for MacAx {
@@ -886,8 +939,1033 @@ index 256d417..6457fab 100644
  	}
  
  	#[test]
+diff --git a/crates/natives/src/desktop/mod.rs b/crates/natives/src/desktop/mod.rs
+index 915f56e282..72f62f6390 100644
+--- a/crates/natives/src/desktop/mod.rs
++++ b/crates/natives/src/desktop/mod.rs
+@@ -181,6 +181,9 @@ enum Response {
+ 	Node(Option<AxNode>),
+ 	Attributes(Vec<(String, String)>),
+ 	TextSelection(AxTextSelection),
++	TakeoverLease(TakeoverLeaseResult),
++	FocusReturn(Option<DesktopFocusReturn>),
++	TakeoverBatch(TakeoverBatchResult),
+ }
+ 
+ /// The result of the typing call that just ran on this thread.
+@@ -377,6 +380,22 @@ enum Request {
+ 		takeover:  Takeover,
+ 		reply:     Reply,
+ 	},
++	BeginTakeoverLease {
++		target:  Target,
++		options: TakeoverLeaseOptions,
++		reply:   Reply,
++	},
++	EndTakeoverLease {
++		cancelled: bool,
++		settle_ms: Option<u32>,
++		reply:     Reply,
++	},
++	TakeoverBatch {
++		target:  Target,
++		steps:   Vec<TakeoverBatchStep>,
++		options: TakeoverBatchOptions,
++		reply:   Reply,
++	},
+ 	Close {
+ 		reply: Reply,
+ 	},
+@@ -419,6 +438,9 @@ impl Request {
+ 			| Self::AxFocus { reply, .. }
+ 			| Self::AxClick { reply, .. }
+ 			| Self::AxInput { reply, .. }
++			| Self::BeginTakeoverLease { reply, .. }
++			| Self::EndTakeoverLease { reply, .. }
++			| Self::TakeoverBatch { reply, .. }
+ 			| Self::Close { reply } => reply,
+ 		};
+ 		reply.send(result).is_ok()
+@@ -454,6 +476,8 @@ impl Request {
+ 				| Self::BringToCurrentSpace { .. }
+ 				| Self::HoldKeys { .. }
+ 				| Self::HoldMouse { .. }
++				| Self::BeginTakeoverLease { .. }
++				| Self::TakeoverBatch { .. }
+ 		)
+ 	}
+ 
+@@ -472,6 +496,7 @@ impl Request {
+ 				| Self::AxClick { .. }
+ 				| Self::HoldKeys { .. }
+ 				| Self::HoldMouse { .. }
++				| Self::TakeoverBatch { .. }
+ 		)
+ 	}
+ 
+@@ -495,7 +520,9 @@ impl Request {
+ 			},
+ 			Self::AxClick { options, .. } => (None, options.takeover),
+ 			Self::AxInput { takeover, .. } => (None, *takeover),
+-			Self::RaiseWindow { .. } => return true,
++			Self::RaiseWindow { .. }
++			| Self::BeginTakeoverLease { .. }
++			| Self::TakeoverBatch { .. } => return true,
+ 			Self::OpenApplication { options, .. } => {
+ 				return options.activate.unwrap_or(false) || options.reveal.unwrap_or(false);
+ 			},
+@@ -505,6 +532,7 @@ impl Request {
+ 			Self::MenuItems { .. }
+ 			| Self::MenuSelect { .. }
+ 			| Self::BringToCurrentSpace { .. }
++			| Self::EndTakeoverLease { .. }
+ 			| Self::AxSetValue { .. }
+ 			| Self::AxSelectText { .. }
+ 			| Self::AxFocus { .. }
+@@ -566,6 +594,8 @@ impl Request {
+ 			| Self::Scroll { target, .. }
+ 			| Self::TypeText { target, .. }
+ 			| Self::KeyChord { target, .. }
++			| Self::BeginTakeoverLease { target, .. }
++			| Self::TakeoverBatch { target, .. }
+ 			| Self::AxSnapshot { target, .. }
+ 			| Self::AxQuery { target, .. }
+ 			| Self::AxElementAt { target, .. } => Some(target),
+@@ -630,7 +660,9 @@ impl Request {
+ 			| Self::Drag { target, .. }
+ 			| Self::Scroll { target, .. }
+ 			| Self::TypeText { target, .. }
+-			| Self::KeyChord { target, .. } => window(target).map(AppAccess::Input),
++			| Self::KeyChord { target, .. }
++			| Self::BeginTakeoverLease { target, .. }
++			| Self::TakeoverBatch { target, .. } => window(target).map(AppAccess::Input),
+ 			Self::RaiseWindow { id, .. } | Self::BringToCurrentSpace { id, .. } => {
+ 				Some(AppAccess::Input(id))
+ 			},
+@@ -647,6 +679,7 @@ impl Request {
+ 			| Self::ListWindows { .. }
+ 			| Self::ListApplications { .. }
+ 			| Self::OpenApplication { .. }
++			| Self::EndTakeoverLease { .. }
+ 			| Self::AxFocused { .. }
+ 			| Self::AxNode { .. }
+ 			| Self::AxAttributes { .. }
+@@ -785,6 +818,14 @@ fn hold_duration(seconds: f64) -> CoreResult<Duration> {
+ 	Ok(Duration::from_secs_f64(seconds))
+ }
+ 
++#[cfg(target_os = "windows")]
++struct ActiveTakeoverLease {
++	target_id:  String,
++	foreground: win32::input::ForegroundLease,
++	_hold:      control::ControlHold,
++	token:      OperationToken,
++}
++
+ struct Worker {
+ 	backend:       CoreResult<Box<dyn Backend>>,
+ 	registry:      AxRegistry,
+@@ -797,6 +838,10 @@ struct Worker {
+ 	/// getter can answer while an operation holds the worker.
+ 	capabilities:  Arc<Mutex<Option<DesktopCapabilities>>>,
+ 	display_awake: Arc<DisplayAwake>,
++	#[cfg(target_os = "windows")]
++	active_lease:  Option<ActiveTakeoverLease>,
++	#[cfg(target_os = "windows")]
++	lease_failure: Option<DesktopError>,
+ 	/// The user's own input into the apps this session reads and acts on.
+ 	#[cfg(target_os = "macos")]
+ 	listener:      control::intervention::Listener,
+@@ -824,6 +869,10 @@ impl Worker {
+ 			frames: HashMap::new(),
+ 			capabilities,
+ 			display_awake,
++			#[cfg(target_os = "windows")]
++			active_lease: None,
++			#[cfg(target_os = "windows")]
++			lease_failure: None,
+ 			#[cfg(target_os = "macos")]
+ 			listener: control::intervention::Listener::default(),
+ 			#[cfg(target_os = "macos")]
+@@ -859,24 +908,36 @@ impl Worker {
+ 		self.backend.as_mut().map_err(|error| error.clone())
+ 	}
+ 
++	#[cfg(target_os = "windows")]
++	fn release_active_lease(
++		&mut self,
++		cancelled: bool,
++		settle_override: Option<Duration>,
++	) -> CoreResult<Option<DesktopFocusReturn>> {
++		let Some(mut active) = self.active_lease.take() else {
++			return Ok(None);
++		};
++		let result = win32::input::end_lease(&mut active.foreground, cancelled, settle_override);
++		drop(active._hold);
++		result
++	}
++
+ 	fn window(&mut self, target: &Target) -> CoreResult<DesktopWindow> {
+ 		let backend = self.backend()?;
++		if let Target::Window(id) = target {
++			if let Some(found) = backend.window(id)? {
++				return Ok(found);
++			}
++			return Err(backend.missing_window(target).unwrap_or_else(|| {
++				DesktopError::window_not_found(format!("window '{id}' was not found"))
++			}));
++		}
+ 		let windows = backend.windows()?;
+-		let found = match target {
+-			Target::Window(id) => windows.into_iter().find(|window| window.id == *id),
+-			Target::Desktop | Target::Display(_) => windows.into_iter().find(|window| window.focused),
+-		};
++		let found = windows.into_iter().find(|window| window.focused);
+ 		found.ok_or_else(|| {
+ 			backend
+ 				.missing_window(target)
+-				.unwrap_or_else(|| match target {
+-					Target::Window(id) => {
+-						DesktopError::window_not_found(format!("window '{id}' was not found"))
+-					},
+-					Target::Desktop | Target::Display(_) => {
+-						DesktopError::window_not_found("no focused window was found")
+-					},
+-				})
++				.unwrap_or_else(|| DesktopError::window_not_found("no focused window was found"))
+ 		})
+ 	}
+ 
+@@ -1210,15 +1271,42 @@ impl Worker {
+ 	fn serve(mut self, rx: &flume::Receiver<QueuedRequest>, grace: Duration) {
+ 		let mut awake_until: Option<Instant> = None;
+ 		loop {
+-			let next = match awake_until {
++			#[cfg(target_os = "windows")]
++			let lease_deadline = self.active_lease.as_ref().map(|active| {
++				(Instant::now() + Duration::from_millis(25)).min(active.foreground.deadline)
++			});
++			#[cfg(not(target_os = "windows"))]
++			let lease_deadline: Option<Instant> = None;
++
++			let deadline = match (awake_until, lease_deadline) {
++				(Some(a), Some(b)) => Some(a.min(b)),
++				(Some(a), None) | (None, Some(a)) => Some(a),
++				(None, None) => None,
++			};
++			let next = match deadline {
+ 				Some(deadline) => rx.recv_deadline(deadline),
+ 				None => rx.recv().map_err(|_| flume::RecvTimeoutError::Disconnected),
+ 			};
+ 			let QueuedRequest { request, token } = match next {
+ 				Ok(queued) => queued,
+ 				Err(flume::RecvTimeoutError::Timeout) => {
+-					self.display_awake.expire();
+-					awake_until = None;
++					if let Some(limit) = awake_until
++						&& Instant::now() >= limit
++					{
++						self.display_awake.expire();
++						awake_until = None;
++					}
++					#[cfg(target_os = "windows")]
++					if self.active_lease.as_ref().is_some_and(|active| {
++						active.token.check().is_err()
++							|| !win32::input::lease_still_valid(&active.foreground)
++					}) {
++						let _ = self.release_active_lease(true, None);
++						self.lease_failure = Some(DesktopError::input_failed(
++							"bounded takeover lease ended after interruption, focus change or expiry; \
++							 end the lease before further input",
++						));
++					}
+ 					continue;
+ 				},
+ 				Err(flume::RecvTimeoutError::Disconnected) => break,
+@@ -1233,18 +1321,46 @@ impl Worker {
+ 				awake_until = Some(Instant::now() + grace);
+ 			}
+ 		}
++		#[cfg(target_os = "windows")]
++		let _ = self.release_active_lease(true, None);
+ 		self.display_awake.release();
+ 	}
+ 
+ 	fn execute(&mut self, request: &Request, token: &OperationToken) -> CoreResult<Response> {
+ 		if request.is_close() {
++			#[cfg(target_os = "windows")]
++			let _ = self.release_active_lease(true, None);
+ 			// A backend that never started changed nothing.
+ 			return match &mut self.backend {
+ 				Ok(backend) => backend.close().map(|()| Response::Unit),
+ 				Err(_) => Ok(Response::Unit),
+ 			};
+ 		}
++		if let Request::EndTakeoverLease { cancelled, settle_ms, .. } = request {
++			#[cfg(target_os = "windows")]
++			{
++				self.lease_failure = None;
++			}
++			let _scope = token.enter();
++			#[cfg(target_os = "windows")]
++			{
++				let settle = settle_ms.map(|ms| Duration::from_millis(u64::from(ms)));
++				return Ok(Response::FocusReturn(self.release_active_lease(*cancelled, settle)?));
++			}
++			#[cfg(not(target_os = "windows"))]
++			{
++				let _ = (cancelled, settle_ms);
++				return Ok(Response::FocusReturn(None));
++			}
++		}
+ 		token.check()?;
++		#[cfg(target_os = "windows")]
++		if request.is_mutation()
++			&& !matches!(request, Request::BeginTakeoverLease { .. })
++			&& let Some(error) = &self.lease_failure
++		{
++			return Err(error.clone());
++		}
+ 		// Pointer and keyboard input on a desktop with no input route is refused
+ 		// before it waits for the input lease or resolves its target or frame. A
+ 		// backend that could not be built leaves the call to fail where it did.
+@@ -1300,6 +1416,113 @@ impl Worker {
+ 		{
+ 			ax.settle(&handle)?;
+ 		}
++		if let Request::BeginTakeoverLease { target, options, .. } = request {
++			#[cfg(target_os = "windows")]
++			{
++				self.lease_failure = None;
++			}
++			#[cfg(target_os = "windows")]
++			{
++				let _ = self.release_active_lease(false, None);
++				let Target::Window(id) = target else {
++					return Err(DesktopError::invalid_target(
++						"takeover lease requires an explicit window id target",
++					));
++				};
++				let id = id.clone();
++				let hold = control::ControlHold::acquire_admitted(token, |step| {
++					let backend = self.backend()?;
++					match step {
++						Admit::Wait => backend.admit_takeover().map(|()| true),
++						Admit::Recheck => backend.takeover_admitted(),
++					}
++				})?;
++				let max_lease_ms = options.max_lease_ms.unwrap_or(5_000);
++				let with_cursor = options.with_cursor.unwrap_or(true);
++				let foreground = win32::input::begin_lease(&id, max_lease_ms, with_cursor)?;
++				let result = TakeoverLeaseResult {
++					target:       id.clone(),
++					previous_pid: foreground.previous_pid(),
++					activated:    foreground.activated(),
++				};
++				self.active_lease = Some(ActiveTakeoverLease {
++					target_id: id,
++					foreground,
++					_hold: hold,
++					token: token.clone(),
++				});
++				return Ok(Response::TakeoverLease(result));
++			}
++			#[cfg(not(target_os = "windows"))]
++			{
++				let _ = (target, options);
++				return Err(DesktopError::unsupported(
++					"bounded takeover lease is only supported on Win32",
++				));
++			}
++		}
++
++		#[cfg(target_os = "windows")]
++		let (lease, leased_held, leased_step) = if !request.is_mutation() {
++			(None, None, None)
++		} else if !matches!(request, Request::TakeoverBatch { .. })
++			&& let Some(active) = self.active_lease.as_ref()
++			&& {
++				let target_matches = match request.target() {
++					Some(Target::Window(id)) => id == &active.target_id,
++					Some(_) => false,
++					None => request.reference().is_some_and(|reference| {
++						self
++							.registry
++							.target(reference)
++							.ok()
++							.is_some_and(|win_id| win_id == active.target_id)
++					}),
++				};
++				target_matches
++					&& !matches!(
++						request,
++						Request::OpenApplication { .. }
++							| Request::MenuItems { .. }
++							| Request::MenuSelect { .. }
++							| Request::RaiseWindow { .. }
++							| Request::BringToCurrentSpace { .. }
++					)
++			} {
++			if let Err(err) = win32::input::lease_step_check(&active.foreground) {
++				let _ = self.release_active_lease(true, None);
++				self.lease_failure = Some(err.clone());
++				return Err(err);
++			}
++			let held = control::ControlHold::enter_held();
++			let step = win32::input::enter_leased_step(&active.foreground);
++			(None, Some(held), Some(step))
++		} else {
++			if self.active_lease.is_some() {
++				let error = DesktopError::input_failed(
++					"request does not belong to the bounded takeover target; end the lease before \
++					 targeting another window",
++				);
++				let _ = self.release_active_lease(true, None);
++				self.lease_failure = Some(error.clone());
++				return Err(error);
++			}
++			let _ = self.release_active_lease(false, None);
++			let lease = if request.takes_over_a_window() {
++				Some(InputLease::acquire_admitted(token, |step| {
++					let backend = self.backend()?;
++					match step {
++						Admit::Wait => backend.admit_takeover().map(|()| true),
++						Admit::Recheck => backend.takeover_admitted(),
++					}
++				})?)
++			} else {
++				Some(InputLease::acquire(token, request.takes_over())?)
++			};
++			(lease, None, None)
++		};
++
++		#[cfg(not(target_os = "windows"))]
+ 		let lease = if !request.is_mutation() {
+ 			None
+ 		} else if request.takes_over_a_window() {
+@@ -1340,6 +1563,26 @@ impl Worker {
+ 			}
+ 			Ok(response)
+ 		});
++		#[cfg(target_os = "windows")]
++		{
++			if let (Some(active), Some(step)) = (self.active_lease.as_mut(), leased_step) {
++				win32::input::sync_leased_step(&mut active.foreground, step);
++			}
++			drop(leased_held);
++			if let Err(ref error) = result
++				&& self.active_lease.is_some()
++				&& matches!(
++					error.code,
++					ErrorCode::Cancelled
++						| ErrorCode::UserIntervened
++						| ErrorCode::Timeout
++						| ErrorCode::InputFailed
++						| ErrorCode::WindowNotFound
++				) {
++				self.lease_failure = Some(error.clone());
++				let _ = self.release_active_lease(true, None);
++			}
++		}
+ 		if result.is_err()
+ 			&& let Some(target) = request.frame_target()
+ 		{
+@@ -1981,7 +2224,10 @@ impl Worker {
+ 			},
+ 			Request::AxFocus { reference, .. } => {
+ 				let h = self.registry.resolve(reference)?;
+-				self.ax()?.focus(&h)?;
++				control::verification_check(
++					self.ax()?.focus(&h),
++					"Element focus could not be confirmed; later keys may reach another control.",
++				)?;
+ 				Ok(Response::Unit)
+ 			},
+ 			Request::AxClick { reference, options, .. } => {
+@@ -2013,6 +2259,160 @@ impl Worker {
+ 					},
+ 				}
+ 			},
++			Request::TakeoverBatch { target, steps, options, .. } => {
++				#[cfg(target_os = "windows")]
++				{
++					let Target::Window(id) = target else {
++						return Err(DesktopError::invalid_target(
++							"takeoverBatch requires an explicit window id target",
++						));
++					};
++					let needs_frame = steps
++						.iter()
++						.any(|s| matches!(s.kind.as_str(), "click" | "move" | "scroll" | "drag"));
++					let frame_and_current = if needs_frame {
++						Some(self.validated_frame(target)?)
++					} else {
++						None
++					};
++					let mut mapped_steps = Vec::with_capacity(steps.len());
++					for step in steps {
++						let mapped = match step.kind.as_str() {
++							"click" => {
++								let (frame, current) = frame_and_current
++									.as_ref()
++									.expect("needs_frame checked above");
++								let (raw_x, raw_y) = (
++									step
++										.x
++										.ok_or_else(|| DesktopError::input_failed("batch click missing x"))?,
++									step
++										.y
++										.ok_or_else(|| DesktopError::input_failed("batch click missing y"))?,
++								);
++								let (x, y) = frame.map_point(raw_x, raw_y, current.as_ref())?;
++								let button = MouseButton::parse(step.button.as_deref())?;
++								let count = step.count.unwrap_or(1).max(1);
++								let modifiers =
++									parse_modifiers(step.modifiers.as_deref().unwrap_or_default())?;
++								win32::input::BatchStep::Pointer(PointerEvent::Click {
++									x,
++									y,
++									button,
++									count,
++									modifiers,
++								})
++							},
++							"move" => {
++								let (frame, current) = frame_and_current
++									.as_ref()
++									.expect("needs_frame checked above");
++								let (raw_x, raw_y) = (
++									step
++										.x
++										.ok_or_else(|| DesktopError::input_failed("batch move missing x"))?,
++									step
++										.y
++										.ok_or_else(|| DesktopError::input_failed("batch move missing y"))?,
++								);
++								let (x, y) = frame.map_point(raw_x, raw_y, current.as_ref())?;
++								win32::input::BatchStep::Pointer(PointerEvent::Move { x, y })
++							},
++							"scroll" => {
++								let (frame, current) = frame_and_current
++									.as_ref()
++									.expect("needs_frame checked above");
++								let (raw_x, raw_y) = (
++									step.x.ok_or_else(|| {
++										DesktopError::input_failed("batch scroll missing x")
++									})?,
++									step.y.ok_or_else(|| {
++										DesktopError::input_failed("batch scroll missing y")
++									})?,
++								);
++								let dx = step.dx.unwrap_or(0.0);
++								let dy = step.dy.unwrap_or(0.0);
++								if !dx.is_finite() || !dy.is_finite() {
++									return Err(DesktopError::input_failed("scroll deltas must be finite"));
++								}
++								let (x, y) = frame.map_point(raw_x, raw_y, current.as_ref())?;
++								win32::input::BatchStep::Pointer(PointerEvent::Scroll { x, y, dx, dy })
++							},
++							"drag" => {
++								let (frame, current) = frame_and_current
++									.as_ref()
++									.expect("needs_frame checked above");
++								let raw_path = step
++									.path
++									.as_ref()
++									.filter(|p| !p.is_empty())
++									.ok_or_else(|| DesktopError::input_failed("batch drag path is empty"))?;
++								let path = raw_path
++									.iter()
++									.map(|pt| frame.map_point(pt.x, pt.y, current.as_ref()))
++									.collect::<CoreResult<Vec<_>>>()?;
++								let button = MouseButton::parse(step.button.as_deref())?;
++								let modifiers =
++									parse_modifiers(step.modifiers.as_deref().unwrap_or_default())?;
++								let keys = parse_keys(step.keys.as_deref().unwrap_or_default())?;
++								win32::input::BatchStep::Pointer(PointerEvent::Drag {
++									path,
++									button,
++									modifiers,
++									keys,
++								})
++							},
++							"type_text" => {
++								let text = step
++									.text
++									.as_ref()
++									.ok_or_else(|| {
++										DesktopError::input_failed("batch type_text missing text")
++									})?
++									.clone();
++								win32::input::BatchStep::TypeText(text)
++							},
++							"key_chord" => {
++								let keys = parse_keys(step.keys.as_deref().unwrap_or_default())?;
++								if keys.is_empty() {
++									return Err(DesktopError::invalid_key(
++										"batch key_chord requires at least one key",
++									));
++								}
++								win32::input::BatchStep::KeyChord(keys)
++							},
++							"wait" => {
++								let wait_ms = step.wait_ms.unwrap_or(0).min(5_000);
++								win32::input::BatchStep::Wait(Duration::from_millis(u64::from(wait_ms)))
++							},
++							other => {
++								return Err(DesktopError::invalid_target(format!(
++									"unsupported takeoverBatch step kind '{other}'"
++								)));
++							},
++						};
++						mapped_steps.push(mapped);
++					}
++					let max_lease_ms = options.max_lease_ms.unwrap_or(10_000);
++					let step_delay_ms = options.step_delay_ms.unwrap_or(0);
++					let res = win32::input::takeover_batch(
++						id,
++						&mapped_steps,
++						max_lease_ms,
++						step_delay_ms,
++						options.settle_ms,
++					)?;
++					Ok(Response::TakeoverBatch(res))
++				}
++				#[cfg(not(target_os = "windows"))]
++				{
++					let _ = (target, steps, options);
++					Err(DesktopError::unsupported("takeoverBatch is only supported on Win32"))
++				}
++			},
++			Request::BeginTakeoverLease { .. } | Request::EndTakeoverLease { .. } => {
++				Err(DesktopError::internal("takeover lease request reached process unexpectedly"))
++			},
+ 			Request::Close { .. } => Ok(Response::Unit),
+ 		}
+ 	}
+@@ -2144,6 +2544,8 @@ struct SessionCore {
+ 	lifecycle:         Mutex<Lifecycle>,
+ 	capabilities:      Arc<Mutex<Option<DesktopCapabilities>>>,
+ 	display_awake:     Arc<DisplayAwake>,
++	#[cfg(target_os = "windows")]
++	wgc:               Arc<win32::wgc::WgcManager>,
+ 	/// `call`s sent to the worker that have not returned yet.
+ 	in_flight:         AtomicUsize,
+ 	cancellation:      CancellationSource,
+@@ -2175,6 +2577,8 @@ impl SessionCore {
+ 			}),
+ 			capabilities: Arc::default(),
+ 			display_awake: Arc::default(),
++			#[cfg(target_os = "windows")]
++			wgc: Arc::new(win32::wgc::WgcManager::new()),
+ 			in_flight: AtomicUsize::new(0),
+ 			cancellation: CancellationSource::counting_escapes(escape_stops, agent),
+ 			operation_timeout,
+@@ -2272,6 +2676,8 @@ impl SessionCore {
+ 	}
+ 
+ 	fn close(&self) -> CoreResult<()> {
++		#[cfg(target_os = "windows")]
++		self.wgc.stop_all();
+ 		// Closed before cancelling, so no request gets a token from after the
+ 		// cancel and starts behind it, holding the display past this release.
+ 		let mut lifecycle = self.lifecycle.lock();
+@@ -2304,6 +2710,8 @@ impl SessionCore {
+ }
+ impl Drop for SessionCore {
+ 	fn drop(&mut self) {
++		#[cfg(target_os = "windows")]
++		self.wgc.stop_all();
+ 		self.display_awake.cancel_and_release(&self.cancellation);
+ 		let lifecycle = self.lifecycle.get_mut();
+ 		if let Some(tx) = lifecycle.tx.take() {
+@@ -2356,6 +2764,8 @@ impl Drop for DesktopSession {
+ 	fn drop(&mut self) {
+ 		// A running async task can retain SessionCore after its JS wrapper dies.
+ 		// Cancel that work now rather than waiting for the last Arc to disappear.
++		#[cfg(target_os = "windows")]
++		self.core.wgc.stop_all();
+ 		self.core.cancellation.cancel();
+ 	}
+ }
+@@ -2366,9 +2776,11 @@ impl DesktopSession {
+ 		let options = options.unwrap_or_default();
+ 		let escape_stops = control::escape_stop_counter(options.escape_stop_key.as_deref());
+ 		let agent = options.agent_id.map(Arc::from);
+-		Ok(Self {
+-			core: SessionCore::new(DisplaySelector::parse(options.display), escape_stops, agent),
+-		})
++		let core = SessionCore::new(DisplaySelector::parse(options.display), escape_stops, agent);
++		core
++			.cancellation
++			.set_advisory_verification(options.advisory_verification.unwrap_or(false));
++		Ok(Self { core })
+ 	}
+ 
+ 	/// Asks the worker when it is idle, so permissions are read live. While
+@@ -2428,6 +2840,12 @@ impl DesktopSession {
+ 		self.core.cancellation.escape_stops()
+ 	}
+ 
++	/// Drains advisory verification warnings without waiting behind native work.
++	#[napi(getter)]
++	pub fn verification_warnings(&self) -> Vec<String> {
++		self.core.cancellation.take_verification_warnings()
++	}
++
+ 	#[napi]
+ 	pub fn list_displays(&self) -> Result<task::Promise<Vec<DesktopDisplay>>> {
+ 		let c = Arc::clone(&self.core);
+@@ -3047,6 +3465,128 @@ impl DesktopSession {
+ 		}))
+ 	}
+ 
++	#[napi]
++	pub fn begin_takeover_lease(
++		&self,
++		target: String,
++		options: Option<TakeoverLeaseOptions>,
++	) -> Result<task::Promise<TakeoverLeaseResult>> {
++		let c = Arc::clone(&self.core);
++		let token = c.cancellation.token();
++		Ok(task::blocking("desktop.beginTakeoverLease", (), move |_| {
++			match c.call(token, |reply| Request::BeginTakeoverLease {
++				target: Target::parse(&target),
++				options: options.unwrap_or_default(),
++				reply,
++			})? {
++				Response::TakeoverLease(result) => Ok(result),
++				_ => Err(DesktopError::internal("unexpected response")),
++			}
++			.map_err(Into::into)
++		}))
++	}
++
++	#[napi]
++	pub fn end_takeover_lease(
++		&self,
++		cancelled: Option<bool>,
++		settle_ms: Option<u32>,
++	) -> Result<task::Promise<Option<DesktopFocusReturn>>> {
++		let c = Arc::clone(&self.core);
++		let token = c.cancellation.token();
++		Ok(task::blocking("desktop.endTakeoverLease", (), move |_| {
++			match c.call(token, |reply| Request::EndTakeoverLease {
++				cancelled: cancelled.unwrap_or(false),
++				settle_ms,
++				reply,
++			})? {
++				Response::FocusReturn(result) => Ok(result),
++				_ => Err(DesktopError::internal("unexpected response")),
++			}
++			.map_err(Into::into)
++		}))
++	}
++
++	#[napi]
++	pub fn takeover_batch(
++		&self,
++		target: String,
++		steps: Vec<TakeoverBatchStep>,
++		options: Option<TakeoverBatchOptions>,
++	) -> Result<task::Promise<TakeoverBatchResult>> {
++		let c = Arc::clone(&self.core);
++		let token = c.cancellation.token();
++		Ok(task::blocking("desktop.takeoverBatch", (), move |_| {
++			match c.call(token, |reply| Request::TakeoverBatch {
++				target: Target::parse(&target),
++				steps,
++				options: options.unwrap_or_default(),
++				reply,
++			})? {
++				Response::TakeoverBatch(result) => Ok(result),
++				_ => Err(DesktopError::internal("unexpected response")),
++			}
++			.map_err(Into::into)
++		}))
++	}
++
++	#[napi]
++	pub fn wgc_start(&self, target: String, caps: Option<CaptureCaps>) -> Result<task::Promise<()>> {
++		let c = Arc::clone(&self.core);
++		Ok(task::blocking("desktop.wgcStart", (), move |_| {
++			#[cfg(target_os = "windows")]
++			{
++				c.wgc
++					.start(&target, caps.unwrap_or_default())
++					.map_err(Into::into)
++			}
++			#[cfg(not(target_os = "windows"))]
++			{
++				let _ = (c, target, caps);
++				Err(DesktopError::unsupported("WGC is only supported on Win32").into())
++			}
++		}))
++	}
++
++	#[napi]
++	pub fn wgc_wait_frame(
++		&self,
++		target: String,
++		since_seq: u32,
++		timeout_ms: u32,
++	) -> Result<task::Promise<Option<DesktopWgcFrame>>> {
++		let c = Arc::clone(&self.core);
++		Ok(task::blocking("desktop.wgcWaitFrame", (), move |_| {
++			#[cfg(target_os = "windows")]
++			{
++				c.wgc
++					.wait_frame(&target, since_seq, timeout_ms)
++					.map_err(Into::into)
++			}
++			#[cfg(not(target_os = "windows"))]
++			{
++				let _ = (c, target, since_seq, timeout_ms);
++				Err(DesktopError::unsupported("WGC is only supported on Win32").into())
++			}
++		}))
++	}
++
++	#[napi]
++	pub fn wgc_stop(&self, target: String) -> Result<task::Promise<bool>> {
++		let c = Arc::clone(&self.core);
++		Ok(task::blocking("desktop.wgcStop", (), move |_| {
++			#[cfg(target_os = "windows")]
++			{
++				Ok(c.wgc.stop(&target))
++			}
++			#[cfg(not(target_os = "windows"))]
++			{
++				let _ = (c, target);
++				Ok(false)
++			}
++		}))
++	}
++
+ 	/// Immediately cancel operations submitted before this call. Later
+ 	/// operations may proceed.
+ 	#[napi]
+@@ -3337,7 +3877,8 @@ mod capture_tests {
+ 				}),
+ 				actions: Vec::new(),
+ 				child_count: 0,
+-				selected: false,
++				selected: None,
++				checked: None,
+ 				role_name: None,
+ 				unread_children: 0,
+ 			})
+@@ -3922,6 +4463,10 @@ mod capture_tests {
+ 	/// so they must not wait for the ownership tests.
+ 	fn unlocked_worker(backend: impl Backend + 'static) -> Worker {
+ 		Worker {
++			#[cfg(target_os = "windows")]
++			active_lease: None,
++			#[cfg(target_os = "windows")]
++			lease_failure: None,
+ 			backend: Ok(Box::new(backend)),
+ 			registry: AxRegistry::default(),
+ 			row_read: None,
+@@ -3937,6 +4482,31 @@ mod capture_tests {
+ 		}
+ 	}
+ 
++	#[cfg(target_os = "windows")]
++	#[test]
++	fn ended_takeover_lease_cannot_silently_fall_back_to_an_ordinary_mutation() {
++		let mut worker = unlocked_worker(FakeWaylandBackend::new());
++		worker.lease_failure = Some(DesktopError::input_failed("lease expired"));
++		let (reply, _rx) = flume::bounded(1);
++		let request = Request::TypeText {
++			target: Target::Window("different-process-window".into()),
++			text: "must not be sent".into(),
++			takeover: Takeover::default(),
++			reply,
++		};
++		let token = CancellationSource::default().token();
++		let error = worker
++			.execute(&request, &token)
++			.err()
++			.expect("expired lease refuses input");
++		assert_eq!(error.message, "lease expired");
++		let (reply, _rx) = flume::bounded(1);
++		worker
++			.execute(&Request::EndTakeoverLease { cancelled: true, settle_ms: None, reply }, &token)
++			.unwrap();
++		assert!(worker.lease_failure.is_none());
++	}
++
+ 	fn overlapping_backend() -> FakeWaylandBackend {
+ 		let mut backend = FakeWaylandBackend::new();
+ 		backend.overlap =
+diff --git a/crates/natives/src/desktop/types.rs b/crates/natives/src/desktop/types.rs
+index 305d924919..6276733ae5 100644
+--- a/crates/natives/src/desktop/types.rs
++++ b/crates/natives/src/desktop/types.rs
+@@ -168,13 +168,17 @@ impl ScreenState {
+ #[napi(object)]
+ #[derive(Debug, Clone, Default)]
+ pub struct DesktopSessionOptions {
+-	pub display:         Option<String>,
++	pub display:               Option<String>,
+ 	/// Sessions created with the same key share one physical-Escape stop
+ 	/// count, which `desktopEscapeStops` reads after they close.
+-	pub escape_stop_key: Option<String>,
++	pub escape_stop_key:       Option<String>,
+ 	/// The registry id of the agent this session acts for, named to other
+ 	/// sessions that wait for its input/focus control.
+-	pub agent_id:        Option<String>,
++	pub agent_id:              Option<String>,
++	/// Report pointer/focus verification failures without preventing delivery.
++	/// Physical Escape, cancellation, permissions and invalid targets still stop
++	/// input.
++	pub advisory_verification: Option<bool>,
+ }
+ 
+ #[napi(object)]
+@@ -332,6 +336,88 @@ pub struct DesktopPoint {
+ 	pub y: f64,
+ }
+ 
++#[napi(object)]
++#[derive(Debug, Clone, Default)]
++pub struct TakeoverBatchStep {
++	pub kind:      String,
++	pub x:         Option<f64>,
++	pub y:         Option<f64>,
++	pub dx:        Option<f64>,
++	pub dy:        Option<f64>,
++	pub path:      Option<Vec<DesktopPoint>>,
++	pub button:    Option<String>,
++	pub count:     Option<u32>,
++	pub modifiers: Option<Vec<String>>,
++	pub keys:      Option<Vec<String>>,
++	pub text:      Option<String>,
++	pub wait_ms:   Option<u32>,
++}
++
++#[napi(object)]
++#[derive(Debug, Clone, Default)]
++pub struct TakeoverBatchOptions {
++	pub max_lease_ms:  Option<u32>,
++	pub step_delay_ms: Option<u32>,
++	pub settle_ms:     Option<u32>,
++}
++
++#[napi(object)]
++#[derive(Debug, Clone, Default)]
++pub struct TakeoverBatchResult {
++	pub completed:        u32,
++	pub total:            u32,
++	pub step_ms:          Vec<f64>,
++	pub focus_return:     Option<DesktopFocusReturn>,
++	pub text_unconfirmed: Option<String>,
++	pub error:            Option<String>,
++	pub error_code:       Option<String>,
++}
++
++#[napi(object)]
++#[derive(Debug, Clone, Default)]
++pub struct TakeoverLeaseOptions {
++	pub max_lease_ms: Option<u32>,
++	pub with_cursor:  Option<bool>,
++}
++
++#[napi(object)]
++#[derive(Debug, Clone)]
++pub struct TakeoverLeaseResult {
++	pub target:       String,
++	pub previous_pid: Option<u32>,
++	pub activated:    bool,
++}
++
++#[napi(object)]
++#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
++pub struct DesktopPixelRect {
++	pub x:      u32,
++	pub y:      u32,
++	pub width:  u32,
++	pub height: u32,
++}
++
++#[napi(object)]
++pub struct DesktopWgcFrame {
++	pub seq:               u32,
++	pub width:             u32,
++	pub height:            u32,
++	pub coordinate_width:  u32,
++	pub coordinate_height: u32,
++	pub started_at_ms:     f64,
++	pub finished_at_ms:    f64,
++	pub capture_ms:        f64,
++	pub changed:           bool,
++	pub full:              bool,
++	pub blank:             bool,
++	pub covered:           bool,
++	pub screen_locked:     bool,
++	pub regions:           Vec<DesktopPixelRect>,
++	pub png:               Option<Uint8Array>,
++	pub closed:            bool,
++	pub error:             Option<String>,
++}
++
+ #[napi(object)]
+ #[derive(Debug, Clone)]
+ pub struct AxNode {
+@@ -344,6 +430,8 @@ pub struct AxNode {
+ 	pub description: Option<String>,
+ 	pub enabled:     bool,
+ 	pub focused:     bool,
++	pub selected:    Option<bool>,
++	pub checked:     Option<String>,
+ 	pub x:           Option<f64>,
+ 	pub y:           Option<f64>,
+ 	pub width:       Option<f64>,
+diff --git a/crates/natives/src/desktop/win32/activity.rs b/crates/natives/src/desktop/win32/activity.rs
+index f281176b0e..f23b47847c 100644
+--- a/crates/natives/src/desktop/win32/activity.rs
++++ b/crates/natives/src/desktop/win32/activity.rs
+@@ -117,18 +117,36 @@ impl History {
+ 
+ /// A takeover's admission: the user's last input then.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+-pub(super) struct Admission {
++pub(in crate::desktop) struct Admission {
+ 	user: Option<Duration>,
+ }
+ 
+ impl Admission {
+ 	/// Whether the session has had no input but OMP's since, and nothing is
+ 	/// `held`.
+-	fn holds(self, last_input: Option<Duration>, held: bool) -> bool {
++	pub(in crate::desktop) fn holds(self, last_input: Option<Duration>, held: bool) -> bool {
+ 		last_input == self.user && !held
+ 	}
+ }
+ 
++#[cfg(target_os = "windows")]
++pub(in crate::desktop) fn take_admission() -> Option<Admission> {
++	ADMITTED.take()
++}
++
++#[cfg(target_os = "windows")]
++pub(in crate::desktop) fn check_admission(admission: Option<Admission>) -> CoreResult<()> {
++	activating_with(admission, last_input, input_held, control::time_left)
++}
++
++#[cfg(target_os = "windows")]
++pub(in crate::desktop) fn user_quiet_holds(admission: Option<Admission>) -> bool {
++	let Some(admission) = admission else {
++		return true;
++	};
++	last_input().is_ok_and(|user| admission.holds(user, input_held()))
++}
++
+ #[cfg(target_os = "windows")]
+ static HISTORY: Mutex<History> = Mutex::new(History { user: None, own: None, seen: None });
+ 
 diff --git a/crates/natives/src/desktop/win32/ax.rs b/crates/natives/src/desktop/win32/ax.rs
-index 9a6492c..1e9944d 100644
+index 9a6492c898..9cb23bb355 100644
 --- a/crates/natives/src/desktop/win32/ax.rs
 +++ b/crates/natives/src/desktop/win32/ax.rs
 @@ -1,5 +1,6 @@
@@ -897,7 +1975,7 @@ index 9a6492c..1e9944d 100644
  	ptr::with_exposed_provenance_mut,
  	time::{Duration, Instant},
  };
-@@ -11,15 +12,18 @@ use uiautomation::{
+@@ -11,16 +12,19 @@ use uiautomation::{
  		UIScrollItemPattern, UIScrollPattern, UISelectionItemPattern, UISelectionPattern,
  		UITogglePattern, UIValuePattern,
  	},
@@ -915,18 +1993,20 @@ index 9a6492c..1e9944d 100644
  		Input::KeyboardAndMouse::IsWindowEnabled,
  		WindowsAndMessaging::{
 -			GA_PARENT, GetAncestor, GetDesktopWindow, IsWindow, SPI_GETWHEELSCROLLCHARS,
-+			GA_PARENT, GetAncestor, GetDesktopWindow, IsWindow, IsWindowVisible, SPI_GETWHEELSCROLLCHARS,
- 			SPI_GETWHEELSCROLLLINES, SystemParametersInfoW, WindowFromPoint,
+-			SPI_GETWHEELSCROLLLINES, SystemParametersInfoW, WindowFromPoint,
++			GA_PARENT, GetAncestor, GetDesktopWindow, IsWindow, IsWindowVisible,
++			SPI_GETWHEELSCROLLCHARS, SPI_GETWHEELSCROLLLINES, SystemParametersInfoW, WindowFromPoint,
  		},
  	},
+ };
 @@ -28,8 +32,8 @@ use windows_sys::Win32::{
  use super::{
  	super::{
  		ax::{
 -			AxBounds, AxHandle, AxProps, decimal_value, normalize_role_uia, plain_decimal,
 -			real_reached,
-+			AxBounds, AxHandle, AxProps, CheckState, UNKNOWN_UNREAD_CHILDREN, WalkBounds, WalkChildren,
-+			decimal_value, normalize_role_uia, plain_decimal, real_reached,
++			AxBounds, AxHandle, AxProps, CheckState, UNKNOWN_UNREAD_CHILDREN, WalkBounds,
++			WalkChildren, decimal_value, normalize_role_uia, plain_decimal, real_reached,
  		},
  		backend::AxBackend,
  		control,
@@ -950,7 +2030,7 @@ index 9a6492c..1e9944d 100644
  		self.automation()?.get_raw_view_walker().map_err(ax_error)
  	}
  
-@@ -99,22 +107,43 @@ impl Win32Ax {
+@@ -99,22 +107,45 @@ impl Win32Ax {
  
  	fn host_root_from(
  		element: &UIElement,
@@ -992,7 +2072,9 @@ index 9a6492c..1e9944d 100644
 +			if depth + 1 == MAX_ANCESTORS {
 +				break;
  			}
-+			let Ok(parent) = walker.get_parent(&current) else { break };
++			let Ok(parent) = walker.get_parent(&current) else {
++				break;
++			};
 +			current = parent;
 +			direct = native_window(&current);
  		}
@@ -1001,7 +2083,7 @@ index 9a6492c..1e9944d 100644
  	}
  
  	/// Refuses known self-activating providers rather than disabling a foreign
-@@ -127,21 +156,23 @@ impl Win32Ax {
+@@ -127,21 +158,23 @@ impl Win32Ax {
  		lookup: impl FnOnce() -> CoreResult<A>,
  		send: impl FnOnce(A) -> CoreResult<()>,
  	) -> CoreResult<()> {
@@ -1027,7 +2109,7 @@ index 9a6492c..1e9944d 100644
  		refused: impl FnOnce(HWND, DesktopError) -> CoreResult<()>,
  		lookup: impl FnOnce() -> CoreResult<A>,
  		send: impl FnOnce(A) -> CoreResult<()>,
-@@ -149,10 +180,10 @@ impl Win32Ax {
+@@ -149,10 +182,10 @@ impl Win32Ax {
  		let root = root.ok_or_else(|| {
  			DesktopError::ax_failed("cannot establish the native window hosting this UIA element")
  		})?;
@@ -1040,7 +2122,7 @@ index 9a6492c..1e9944d 100644
  				send(action)
  			},
  			Err(refusal) => refused(root, refusal),
-@@ -202,7 +233,7 @@ impl Win32Ax {
+@@ -202,7 +235,7 @@ impl Win32Ax {
  				if window::root(unsafe { WindowFromPoint(point) }) != root {
  					return Ok(false);
  				}
@@ -1049,7 +2131,7 @@ index 9a6492c..1e9944d 100644
  				press.run().map_err(|error| {
  					DesktopError::ax_failed(format!(
  						"UIA coordinate action failed and may already have taken effect; do not replay \
-@@ -224,6 +255,61 @@ impl Win32Ax {
+@@ -224,6 +257,63 @@ impl Win32Ax {
  		Ok(false)
  	}
  
@@ -1098,20 +2180,22 @@ index 9a6492c..1e9944d 100644
 +			if !descendant_focus(automation, &walker, &focused, 1, &mut 256, &mut found)? {
 +				return Ok(None);
 +			}
-+			let Some(found) = found.filter(belongs) else { return Ok(None) };
++			let Some(found) = found.filter(belongs) else {
++				return Ok(None);
++			};
 +			found
 +		};
 +		control::check()?;
 +		// The provider can change focus while answering the ancestry queries.
-+		let confirmed = focused.has_keyboard_focus() == Ok(true)
-+			&& window::foreground_root() == Some(host);
++		let confirmed =
++			focused.has_keyboard_focus() == Ok(true) && window::foreground_root() == Some(host);
 +		Ok(confirmed.then(|| uia_handle(focused)))
 +	}
 +
  	/// Writes `text` into a windowless control without a text value: as a
  	/// number into a range control (a WPF slider), or by selecting the item it
  	/// names in a selection container (a WPF combo box or list). Either is read
-@@ -1065,6 +1151,55 @@ fn ax_error(error: impl std::fmt::Display) -> DesktopError {
+@@ -1065,6 +1155,59 @@ fn ax_error(error: impl std::fmt::Display) -> DesktopError {
  	DesktopError::ax_failed(format!("UI Automation failed: {error}"))
  }
  
@@ -1121,10 +2205,14 @@ index 9a6492c..1e9944d 100644
 +
 +/// The windows-rs UIA wrapper reports a successful null interface as
 +/// E_POINTER, which is the normal end of a tree-walker branch.
-+fn optional_element(result: uiautomation::Result<UIElement>) -> uiautomation::Result<Option<UIElement>> {
++fn optional_element(
++	result: uiautomation::Result<UIElement>,
++) -> uiautomation::Result<Option<UIElement>> {
 +	match result {
 +		Ok(element) => Ok(Some(element)),
-+		Err(error) if matches!(error.code(), E_POINTER | uiautomation::errors::ERR_NOTFOUND) => Ok(None),
++		Err(error) if matches!(error.code(), E_POINTER | uiautomation::errors::ERR_NOTFOUND) => {
++			Ok(None)
++		},
 +		Err(error) => Err(error),
 +	}
 +}
@@ -1167,7 +2255,7 @@ index 9a6492c..1e9944d 100644
  /// The pattern a lookup found, or `None` when the element does not offer it:
  /// UI Automation answers that with success and no interface, which reaches us
  /// as an error with code 0 ("The operation completed successfully"). Any
-@@ -1145,19 +1280,11 @@ fn press_button(element: &UIElement, button: HWND, top: HWND) -> CoreResult<()>
+@@ -1145,19 +1288,11 @@ fn press_button(element: &UIElement, button: HWND, top: HWND) -> CoreResult<()>
  		))
  	})?;
  	window::click_button(button, top)?;
@@ -1192,12 +2280,15 @@ index 9a6492c..1e9944d 100644
  }
  
  /// How long a WPF check box pressed through `LegacyIAccessible` is given to
-@@ -1408,10 +1535,10 @@ fn optional(value: Result<String, uiautomation::Error>) -> Option<String> {
+@@ -1408,10 +1543,13 @@ fn optional(value: Result<String, uiautomation::Error>) -> Option<String> {
  	value.ok().filter(|value| !value.is_empty())
  }
  
 -fn actions(element: &UIElement) -> Vec<String> {
-+fn actions_and_state(element: &UIElement, control_type: ControlType) -> (Vec<String>, Option<bool>, Option<CheckState>) {
++fn actions_and_state(
++	element: &UIElement,
++	control_type: ControlType,
++) -> (Vec<String>, Option<bool>, Option<CheckState>) {
  	let can_invoke = element.get_pattern::<UIInvokePattern>().is_ok();
 -	let can_toggle = element.get_pattern::<UITogglePattern>().is_ok();
 -	let can_select = element.get_pattern::<UISelectionItemPattern>().is_ok();
@@ -1206,7 +2297,7 @@ index 9a6492c..1e9944d 100644
  	let can_expand = element.get_pattern::<UIExpandCollapsePattern>().is_ok();
  	let can_legacy_press = element
  		.get_pattern::<UILegacyIAccessiblePattern>()
-@@ -1419,30 +1546,36 @@ fn actions(element: &UIElement) -> Vec<String> {
+@@ -1419,30 +1557,38 @@ fn actions(element: &UIElement) -> Vec<String> {
  		.is_ok_and(|action| !action.is_empty());
  	let mut actions = Vec::with_capacity(8);
  	if can_invoke
@@ -1239,17 +2330,19 @@ index 9a6492c..1e9944d 100644
  		actions.push("scrollintoview".to_string());
  	}
 -	actions
-+	let checked = toggle.and_then(|pattern| pattern.get_toggle_state().ok()).map(|state| match state {
-+		ToggleState::Off => CheckState::Off,
-+		ToggleState::On => CheckState::On,
-+		ToggleState::Indeterminate => CheckState::Mixed,
-+	});
++	let checked = toggle
++		.and_then(|pattern| pattern.get_toggle_state().ok())
++		.map(|state| match state {
++			ToggleState::Off => CheckState::Off,
++			ToggleState::On => CheckState::On,
++			ToggleState::Indeterminate => CheckState::Mixed,
++		});
 +	let selected = selection.and_then(|pattern| pattern.is_selected().ok());
 +	(actions, selected, checked)
  }
  
  fn pattern_value(element: &UIElement) -> Option<String> {
-@@ -1478,6 +1611,49 @@ fn truncate(value: impl ToString) -> String {
+@@ -1478,6 +1624,50 @@ fn truncate(value: impl ToString) -> String {
  	}
  }
  
@@ -1262,7 +2355,8 @@ index 9a6492c..1e9944d 100644
 +	let control_type = element.get_control_type().map_err(ax_error)?;
 +	let native_role = control_type.to_string();
 +	let (actions, selected, checked) = actions_and_state(element, control_type);
-+	// UIA rectangles use physical desktop pixels, as do window and capture geometry.
++	// UIA rectangles use physical desktop pixels, as do window and capture
++	// geometry.
 +	let bounds = if read_bounds == WalkBounds::Read {
 +		element.get_bounding_rectangle().ok().map(|rect| AxBounds {
 +			x:      f64::from(rect.get_left()),
@@ -1299,7 +2393,7 @@ index 9a6492c..1e9944d 100644
  impl AxBackend for Win32Ax {
  	fn window_id(&mut self, handle: &AxHandle, windows: &[DesktopWindow]) -> CoreResult<String> {
  		let root = self.host_root(Self::element(handle)?).ok_or_else(|| {
-@@ -1513,51 +1689,33 @@ impl AxBackend for Win32Ax {
+@@ -1513,51 +1703,32 @@ impl AxBackend for Win32Ax {
  
  	fn props(&mut self, handle: &AxHandle) -> CoreResult<AxProps> {
  		let element = Self::element(handle)?;
@@ -1358,9 +2452,8 @@ index 9a6492c..1e9944d 100644
 -			.map(uia_handle)
 -			.collect())
 +		let mut kept = WalkChildren::new(max_children, seen);
-+		let (count, complete) = self.scan_children(element, MAX_WALK_SIBLINGS, |child| {
-+			kept.push(uia_handle(child.clone()))
-+		})?;
++		let (count, complete) = self
++			.scan_children(element, MAX_WALK_SIBLINGS, |child| kept.push(uia_handle(child.clone())))?;
 +		let unread = if complete { 0 } else { UNKNOWN_UNREAD_CHILDREN };
 +		Ok((read_props(element, bounds, count, unread)?, kept.into_handles()))
 +	}
@@ -1375,7 +2468,7 @@ index 9a6492c..1e9944d 100644
  	}
  
  	fn parent(&mut self, handle: &AxHandle) -> CoreResult<Option<AxHandle>> {
-@@ -1612,6 +1770,7 @@ impl AxBackend for Win32Ax {
+@@ -1612,6 +1783,7 @@ impl AxBackend for Win32Ax {
  		};
  		Self::contained_or(
  			root,
@@ -1383,7 +2476,7 @@ index 9a6492c..1e9944d 100644
  			refused,
  			|| match invoke {
  				Some(pattern) => pattern
-@@ -1724,12 +1883,12 @@ impl AxBackend for Win32Ax {
+@@ -1724,12 +1896,15 @@ impl AxBackend for Win32Ax {
  	}
  
  	fn focused_element(&mut self) -> CoreResult<Option<AxHandle>> {
@@ -1393,16 +2486,19 @@ index 9a6492c..1e9944d 100644
 -			.map(uia_handle)
 -			.map(Some)
 -			.map_err(ax_error)
-+		let Some(host) = window::foreground_root() else { return Ok(None) };
++		let Some(host) = window::foreground_root() else {
++			return Ok(None);
++		};
 +		let automation = self.automation()?;
-+		let Some(focused) = optional_element(automation.get_focused_element()).map_err(ax_error)? else {
++		let Some(focused) = optional_element(automation.get_focused_element()).map_err(ax_error)?
++		else {
 +			return Ok(None);
 +		};
 +		Self::focus_in_foreground(&automation, focused, host)
  	}
  
  	fn attributes(&mut self, handle: &AxHandle) -> CoreResult<Vec<(String, String)>> {
-@@ -1792,8 +1951,8 @@ mod tests {
+@@ -1792,8 +1967,8 @@ mod tests {
  		UI::{
  			Input::KeyboardAndMouse::EnableWindow,
  			WindowsAndMessaging::{
@@ -1413,7 +2509,7 @@ index 9a6492c..1e9944d 100644
  			},
  		},
  	};
-@@ -1801,7 +1960,9 @@ mod tests {
+@@ -1801,7 +1976,9 @@ mod tests {
  	use super::{
  		super::{
  			super::error::ErrorCode,
@@ -1424,7 +2520,7 @@ index 9a6492c..1e9944d 100644
  		},
  		*,
  	};
-@@ -1882,12 +2043,10 @@ mod tests {
+@@ -1882,12 +2059,10 @@ mod tests {
  			.unwrap();
  		let handle = uia_handle(element);
  
@@ -1439,7 +2535,7 @@ index 9a6492c..1e9944d 100644
  
  		// A form behind its modal dialog: refused with nothing sent, never
  		// handed on to UI Automation.
-@@ -1900,6 +2059,45 @@ mod tests {
+@@ -1900,6 +2075,62 @@ mod tests {
  		fixture.run(move || unsafe { DestroyWindow(parent_id as HWND) });
  	}
  
@@ -1451,9 +2547,19 @@ index 9a6492c..1e9944d 100644
 +		let automation = ax.automation().unwrap();
 +		let actual = window::foreground_root();
 +		let root = automation.get_root_element().unwrap();
-+		assert!(Win32Ax::focus_in_foreground(&automation, root, parent as HWND).unwrap().is_none());
-+		let pane = automation.element_from_handle(Handle::from(parent as isize)).unwrap();
-+		assert!(Win32Ax::focus_in_foreground(&automation, pane, parent as HWND).unwrap().is_none());
++		assert!(
++			Win32Ax::focus_in_foreground(&automation, root, parent as HWND)
++				.unwrap()
++				.is_none()
++		);
++		let pane = automation
++			.element_from_handle(Handle::from(parent as isize))
++			.unwrap();
++		assert!(
++			Win32Ax::focus_in_foreground(&automation, pane, parent as HWND)
++				.unwrap()
++				.is_none()
++		);
 +		assert_eq!(window::foreground_root(), actual);
 +		fixture.run(move || unsafe { DestroyWindow(parent as HWND) });
 +	}
@@ -1469,12 +2575,19 @@ index 9a6492c..1e9944d 100644
 +		});
 +		let mut ax = Win32Ax::new();
 +		let automation = ax.automation().unwrap();
-+		let handle = |hwnd| uia_handle(automation.element_from_handle(Handle::from(hwnd as isize)).unwrap());
++		let handle = |hwnd| {
++			uia_handle(
++				automation
++					.element_from_handle(Handle::from(hwnd as isize))
++					.unwrap(),
++			)
++		};
 +		let check_handle = handle(check);
 +		for (value, expected) in [(0, "false"), (1, "true"), (2, "mixed")] {
 +			// SAFETY: this sets an owned fixture button's state.
 +			fixture.run(move || unsafe { SendMessageW(check as HWND, BM_SETCHECK, value, 0) });
-+			let node = super::super::super::ax::node_to_napi("e1".into(), ax.props(&check_handle).unwrap());
++			let node =
++				super::super::super::ax::node_to_napi("e1".into(), ax.props(&check_handle).unwrap());
 +			assert_eq!(node.checked.as_deref(), Some(expected));
 +		}
 +		let push_props = ax.props(&handle(push)).unwrap();
@@ -1485,21 +2598,2329 @@ index 9a6492c..1e9944d 100644
  	/// A WPF window with a slider, a combo box and a second combo box nobody
  	/// opens before the test, and an unrelated window of the same app, in its
  	/// own `PowerShell` process as an app's would be. It prints `ready` and
+diff --git a/crates/natives/src/desktop/win32/capture.rs b/crates/natives/src/desktop/win32/capture.rs
+index 030f3b0d3b..46e6252e10 100644
+--- a/crates/natives/src/desktop/win32/capture.rs
++++ b/crates/natives/src/desktop/win32/capture.rs
+@@ -1,7 +1,33 @@
+-use std::{collections::HashSet, ffi::c_void};
++use std::{
++	collections::{HashMap, HashSet},
++	ffi::{c_void, c_void as raw_void},
++	path::Path,
++	ptr::null_mut,
++	sync::LazyLock,
++};
+ 
+ use image::{Rgba, RgbaImage};
+-use windows_sys::Win32::UI::WindowsAndMessaging::IsWindow;
++use parking_lot::Mutex;
++use windows_sys::Win32::{
++	Foundation::{CloseHandle, HWND, RECT},
++	Graphics::{
++		Dwm::DwmIsCompositionEnabled,
++		Gdi::{
++			BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection,
++			DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush, GetCurrentObject, GetObjectW,
++			GetWindowDC, HBITMAP, HDC, OBJ_BITMAP, ReleaseDC, SelectObject,
++		},
++	},
++	Storage::Xps::PrintWindow,
++	System::Threading::{
++		GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
++		QueryFullProcessImageNameW,
++	},
++	UI::WindowsAndMessaging::{
++		GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow,
++		IsWindowVisible,
++	},
++};
+ use xcap::{Monitor, Window};
+ 
+ use super::{
+@@ -16,6 +42,10 @@ use super::{
+ 
+ const MAX_LISTED_WINDOWS: usize = 48;
+ const MIN_WINDOW_EDGE: u32 = 16;
++const MAX_CACHED_PIDS: usize = 256;
++
++static PID_APP_CACHE: LazyLock<Mutex<HashMap<u32, String>>> =
++	LazyLock::new(|| Mutex::new(HashMap::new()));
+ 
+ struct MonitorSnapshot {
+ 	id:      u32,
+@@ -156,7 +186,20 @@ fn window_snapshots(focused_only: bool) -> CoreResult<Vec<DesktopWindow>> {
+ 			continue;
+ 		}
+ 		let title = window.title().unwrap_or_default();
+-		let app = window.app_name().unwrap_or_default();
++		let pid = window::process_id(hwnd_from_id(id));
++		let cached_app = pid.and_then(|p| PID_APP_CACHE.lock().get(&p).cloned());
++		let app = match cached_app {
++			Some(app) => app,
++			None => {
++				let app = window.app_name().unwrap_or_default();
++				if let Some(p) = pid
++					&& !app.is_empty()
++				{
++					cache_pid_app(p, &app);
++				}
++				app
++			},
++		};
+ 		if title.is_empty() && app.is_empty() {
+ 			continue;
+ 		}
+@@ -164,7 +207,7 @@ fn window_snapshots(focused_only: bool) -> CoreResult<Vec<DesktopWindow>> {
+ 			id: id.to_string(),
+ 			title,
+ 			app,
+-			pid: window::process_id(hwnd_from_id(id)),
++			pid,
+ 			x: physical_x,
+ 			y: physical_y,
+ 			width: physical_width,
+@@ -178,6 +221,135 @@ fn window_snapshots(focused_only: bool) -> CoreResult<Vec<DesktopWindow>> {
+ 	Ok(result)
+ }
+ 
++fn cache_pid_app(pid: u32, app: &str) {
++	if app.is_empty() {
++		return;
++	}
++	let mut cache = PID_APP_CACHE.lock();
++	if cache.len() >= MAX_CACHED_PIDS && !cache.contains_key(&pid) {
++		cache.clear();
++	}
++	cache.insert(pid, app.to_string());
++}
++
++fn exe_basename(pid: u32) -> Option<String> {
++	// SAFETY: scalar flags; null handle is checked immediately below.
++	let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
++	if process.is_null() {
++		return None;
++	}
++	let mut buf = [0u16; 512];
++	let mut len = buf.len() as u32;
++	// SAFETY: `buf` is valid for `len` u16 elements and `process` is a live
++	// handle.
++	let ok = unsafe {
++		QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &raw mut len)
++	} != 0;
++	// SAFETY: `process` was opened above and is closed once.
++	unsafe { CloseHandle(process) };
++	if !ok || len == 0 {
++		return None;
++	}
++	let full = String::from_utf16_lossy(&buf[..len as usize]);
++	Path::new(&full)
++		.file_name()
++		.and_then(|name| name.to_str())
++		.map(ToString::to_string)
++}
++
++fn window_app_name(pid: u32) -> String {
++	if let Some(cached) = PID_APP_CACHE.lock().get(&pid).cloned() {
++		return cached;
++	}
++	// Avoid redundant EnumWindows when resolving an already-current-process test
++	// HWND. SAFETY: GetCurrentProcessId has no preconditions.
++	if pid != unsafe { GetCurrentProcessId() } {
++		let _ = window_snapshots(false);
++		if let Some(cached) = PID_APP_CACHE.lock().get(&pid).cloned() {
++			return cached;
++		}
++	}
++	let name = exe_basename(pid).unwrap_or_default();
++	cache_pid_app(pid, &name);
++	name
++}
++
++fn window_title(hwnd: HWND) -> String {
++	// SAFETY: GetWindowTextLengthW validates `hwnd`.
++	let len = unsafe { GetWindowTextLengthW(hwnd) };
++	if len <= 0 {
++		return String::new();
++	}
++	let mut buf = vec![0u16; (len as usize) + 1];
++	// SAFETY: `buf` has `len + 1` writable u16 slots and `hwnd` is validated.
++	let copied = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
++	if copied <= 0 {
++		return String::new();
++	}
++	String::from_utf16_lossy(&buf[..copied as usize])
++}
++
++pub(super) fn inspect_window(id: &str) -> CoreResult<(HWND, DesktopWindow, RECT, RECT)> {
++	let numeric_id = id
++		.parse::<u32>()
++		.map_err(|_| DesktopError::invalid_target(format!("invalid Win32 window id '{id}'")))?;
++	let hwnd = hwnd_from_id(numeric_id);
++	// SAFETY: IsWindow / IsWindowVisible / IsIconic validate opaque HWND
++	// scalars.
++	let active_visible =
++		unsafe { IsWindow(hwnd) != 0 && IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 };
++	if !active_visible || window::is_cloaked(hwnd) {
++		return Err(DesktopError::window_not_found(format!(
++			"target window '{id}' was not found; refresh windows()"
++		)));
++	}
++	let frame_rect = window::frame_bounds(hwnd).ok_or_else(|| {
++		DesktopError::window_not_found(format!(
++			"target window '{id}' was not found; refresh windows()"
++		))
++	})?;
++	let width = frame_rect.right - frame_rect.left;
++	let height = frame_rect.bottom - frame_rect.top;
++	if width < MIN_WINDOW_EDGE as i32 || height < MIN_WINDOW_EDGE as i32 {
++		return Err(DesktopError::window_not_found(format!(
++			"target window '{id}' is smaller than minimum capture bounds"
++		)));
++	}
++	let mut win_rect = RECT::default();
++	// SAFETY: `win_rect` is writable and `hwnd` was validated above.
++	if unsafe { GetWindowRect(hwnd, &raw mut win_rect) } == 0 {
++		win_rect = frame_rect;
++	}
++	let title = window_title(hwnd);
++	let pid = window::process_id(hwnd);
++	let app = pid.map(window_app_name).unwrap_or_default();
++	if title.is_empty() && app.is_empty() {
++		return Err(DesktopError::window_not_found(format!(
++			"target window '{id}' was not found; refresh windows()"
++		)));
++	}
++	// SAFETY: GetForegroundWindow has no preconditions.
++	let focused = unsafe { GetForegroundWindow() } == hwnd;
++	let descriptor = DesktopWindow {
++		id: id.to_string(),
++		title,
++		app,
++		pid,
++		x: frame_rect.left,
++		y: frame_rect.top,
++		width: width as u32,
++		height: height as u32,
++		focused,
++	};
++	Ok((hwnd, descriptor, frame_rect, win_rect))
++}
++
++pub(in crate::desktop) fn window_by_id(id: &str) -> Option<DesktopWindow> {
++	inspect_window(id)
++		.ok()
++		.map(|(_, descriptor, ..)| descriptor)
++}
++
+ fn capture_desktop(selector: &DisplaySelector) -> CoreResult<(RgbaImage, FrameGeometry)> {
+ 	let (monitors, displays): (Vec<_>, Vec<_>) = monitor_snapshots()?
+ 		.into_iter()
+@@ -231,7 +403,42 @@ fn capture_desktop(selector: &DisplaySelector) -> CoreResult<(RgbaImage, FrameGe
+ 	Ok((composite, geometry))
+ }
+ 
+-fn capture_window(id: &str) -> CoreResult<(RgbaImage, FrameGeometry)> {
++struct WindowDcGuard {
++	hwnd: HWND,
++	hdc:  HDC,
++}
++
++impl Drop for WindowDcGuard {
++	fn drop(&mut self) {
++		// SAFETY: `hdc` was acquired from `GetWindowDC(hwnd)` and is released
++		// once.
++		unsafe { ReleaseDC(self.hwnd, self.hdc) };
++	}
++}
++
++struct MemDcGuard(HDC);
++
++impl Drop for MemDcGuard {
++	fn drop(&mut self) {
++		// SAFETY: `self.0` was created via `CreateCompatibleDC` and has no
++		// leftover selected objects.
++		unsafe { DeleteDC(self.0) };
++	}
++}
++
++struct BitmapGuard(HBITMAP);
++
++impl Drop for BitmapGuard {
++	fn drop(&mut self) {
++		// SAFETY: `self.0` is an owned DIB section deselected before drop.
++		unsafe { DeleteObject(self.0.cast()) };
++	}
++}
++
++fn capture_window_xcap(
++	id: &str,
++	descriptor: Option<DesktopWindow>,
++) -> CoreResult<(RgbaImage, FrameGeometry)> {
+ 	let numeric_id = id
+ 		.parse::<u32>()
+ 		.map_err(|_| DesktopError::invalid_target(format!("invalid Win32 window id '{id}'")))?;
+@@ -256,14 +463,178 @@ fn capture_window(id: &str) -> CoreResult<(RgbaImage, FrameGeometry)> {
+ 			"capture of window '{id}' returned an empty image"
+ 		)));
+ 	}
+-	let descriptor = windows()?
+-		.into_iter()
+-		.find(|item| item.id == id)
+-		.ok_or_else(|| DesktopError::window_not_found(format!("target window '{id}' disappeared")))?;
++	let descriptor = match descriptor {
++		Some(descriptor) => descriptor,
++		None => window_by_id(id).ok_or_else(|| {
++			DesktopError::window_not_found(format!("target window '{id}' disappeared"))
++		})?,
++	};
+ 	let geometry = FrameGeometry::for_window(&descriptor, image.width(), image.height());
+ 	Ok((image, geometry))
+ }
+ 
++fn capture_window_fast(id: &str) -> CoreResult<(RgbaImage, FrameGeometry)> {
++	let (hwnd, descriptor, frame_rect, win_rect) = inspect_window(id)?;
++	let win_w = win_rect.right - win_rect.left;
++	let win_h = win_rect.bottom - win_rect.top;
++	let frame_w = descriptor.width as i32;
++	let frame_h = descriptor.height as i32;
++	if win_w <= 0 || win_h <= 0 || frame_w <= 0 || frame_h <= 0 {
++		return Err(DesktopError::capture_failed(format!(
++			"target window '{id}' reported empty geometry"
++		)));
++	}
++
++	// SAFETY: `hwnd` is a validated live window handle; null is checked
++	// immediately.
++	let hdc_window = unsafe { GetWindowDC(hwnd) };
++	if hdc_window.is_null() {
++		return capture_window_xcap(id, Some(descriptor));
++	}
++	let hdc_window = WindowDcGuard { hwnd, hdc: hdc_window };
++
++	let mut bm_w = win_w;
++	let mut bm_h = win_h;
++	// SAFETY: `hdc_window.hdc` is live; `BITMAP` is plain POD data.
++	let hgdi_obj = unsafe { GetCurrentObject(hdc_window.hdc, OBJ_BITMAP as u32) };
++	if !hgdi_obj.is_null() {
++		let mut bmp: BITMAP = unsafe { std::mem::zeroed() };
++		// SAFETY: `bmp` is writable and sized accurately for `GetObjectW`.
++		if unsafe { GetObjectW(hgdi_obj, size_of::<BITMAP>() as i32, (&raw mut bmp).cast()) } != 0
++			&& bmp.bmWidth > 0
++			&& bmp.bmHeight > 0
++		{
++			bm_w = bmp.bmWidth;
++			bm_h = bmp.bmHeight;
++		}
++	}
++
++	// Scaled DPI-virtualized windows use xcap's CatmullRom resize path.
++	if bm_w != win_w || bm_h != win_h {
++		drop(hdc_window);
++		return capture_window_xcap(id, Some(descriptor));
++	}
++
++	let is_dialog = window::with_class_name(hwnd, |c| c == "#32770");
++	let crop_x = if is_dialog {
++		0
++	} else {
++		(frame_rect.left - win_rect.left).max(0)
++	};
++	let crop_y = if is_dialog {
++		0
++	} else {
++		(frame_rect.top - win_rect.top).max(0)
++	};
++	if crop_x + frame_w > bm_w || crop_y + frame_h > bm_h {
++		drop(hdc_window);
++		return capture_window_xcap(id, Some(descriptor));
++	}
++
++	// SAFETY: `hdc_window.hdc` is live; null is checked below.
++	let hdc_mem = unsafe { CreateCompatibleDC(hdc_window.hdc) };
++	if hdc_mem.is_null() {
++		drop(hdc_window);
++		return capture_window_xcap(id, Some(descriptor));
++	}
++	let hdc_mem = MemDcGuard(hdc_mem);
++
++	let mut bmi = BITMAPINFO::default();
++	bmi.bmiHeader = BITMAPINFOHEADER {
++		biSize: size_of::<BITMAPINFOHEADER>() as u32,
++		biWidth: bm_w,
++		biHeight: -bm_h, // Top-down so crop rows match display order.
++		biPlanes: 1,
++		biBitCount: 32,
++		biCompression: 0,
++		biSizeImage: (bm_w as u32).saturating_mul(bm_h as u32).saturating_mul(4),
++		..Default::default()
++	};
++	let mut bits_ptr: *mut raw_void = null_mut();
++	// SAFETY: `bmi` is initialized; Win32 owns the backing DIB memory until
++	// `BitmapGuard` drops.
++	let dib = unsafe {
++		CreateDIBSection(hdc_mem.0, &raw const bmi, DIB_RGB_COLORS, &raw mut bits_ptr, null_mut(), 0)
++	};
++	if dib.is_null() || bits_ptr.is_null() {
++		drop(hdc_mem);
++		drop(hdc_window);
++		return capture_window_xcap(id, Some(descriptor));
++	}
++	let dib = BitmapGuard(dib);
++
++	// SAFETY: `dib.0` is a valid bitmap compatible with `hdc_mem.0`.
++	let previous_obj = unsafe { SelectObject(hdc_mem.0, dib.0.cast()) };
++	// SAFETY: `hwnd` and `hdc_mem.0` are valid; `PW_RENDERFULLCONTENT` renders
++	// GPU/layered surfaces.
++	const PW_RENDERFULLCONTENT: u32 = 0x00000002;
++	let mut ok = unsafe { PrintWindow(hwnd, hdc_mem.0, PW_RENDERFULLCONTENT) } != 0;
++	if !ok {
++		let mut dwm_enabled = 0;
++		// SAFETY: `dwm_enabled` is writable BOOL.
++		if unsafe { DwmIsCompositionEnabled(&raw mut dwm_enabled) } >= 0 && dwm_enabled != 0 {
++			// SAFETY: `hwnd` and `hdc_mem.0` remain valid.
++			ok = unsafe { PrintWindow(hwnd, hdc_mem.0, 0) } != 0;
++		}
++	}
++	if !ok {
++		// SAFETY: fallback PrintWindow mode 4 mirrors xcap's legacy flag attempt.
++		ok = unsafe { PrintWindow(hwnd, hdc_mem.0, 4) } != 0;
++	}
++	// SAFETY: restore previous GDI object before deleting `dib`.
++	unsafe { SelectObject(hdc_mem.0, previous_obj) };
++	if !ok {
++		drop(dib);
++		drop(hdc_mem);
++		drop(hdc_window);
++		return Err(DesktopError::capture_failed(
++			"PrintWindow failed; visible desktop pixels were not used as a window capture",
++		));
++	}
++
++	// SAFETY: flushes queued GDI operations before reading `bits_ptr`.
++	unsafe { GdiFlush() };
++	let total_bytes = (bm_w as usize) * (bm_h as usize) * 4;
++	// SAFETY: `dib` is still alive and owns `total_bytes` of initialized pixel
++	// memory.
++	let src = unsafe { std::slice::from_raw_parts(bits_ptr.cast::<u8>(), total_bytes) };
++	let src_stride = (bm_w as usize) * 4;
++	let dst_w = frame_w as usize;
++	let dst_h = frame_h as usize;
++	let dst_stride = dst_w * 4;
++	let x_byte_offset = (crop_x as usize) * 4;
++	let mut rgba = vec![0u8; dst_h * dst_stride];
++	let mut any_alpha = false;
++	for row in 0..dst_h {
++		let src_start = ((crop_y as usize) + row) * src_stride + x_byte_offset;
++		let src_row = &src[src_start..src_start + dst_stride];
++		let dst_row = &mut rgba[row * dst_stride..(row + 1) * dst_stride];
++		for (s, d) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
++			d[0] = s[2];
++			d[1] = s[1];
++			d[2] = s[0];
++			d[3] = s[3];
++			if s[3] != 0 {
++				any_alpha = true;
++			}
++		}
++	}
++	if !any_alpha {
++		for px in rgba.chunks_exact_mut(4) {
++			px[3] = 255;
++		}
++	}
++
++	let image = RgbaImage::from_raw(descriptor.width, descriptor.height, rgba)
++		.ok_or_else(|| DesktopError::capture_failed(format!("capture of window '{id}' failed")))?;
++	let geometry = FrameGeometry::for_window(&descriptor, image.width(), image.height());
++	Ok((image, geometry))
++}
++
++pub(super) fn capture_window(id: &str) -> CoreResult<(RgbaImage, FrameGeometry)> {
++	capture_window_fast(id)
++}
++
+ pub(super) fn capture(
+ 	selector: &DisplaySelector,
+ 	target: &Target,
+diff --git a/crates/natives/src/desktop/win32/input.rs b/crates/natives/src/desktop/win32/input.rs
+index 5f6f5885bf..4f6500debd 100644
+--- a/crates/natives/src/desktop/win32/input.rs
++++ b/crates/natives/src/desktop/win32/input.rs
+@@ -962,6 +962,7 @@ mod background {
+ 
+ mod foreground {
+ 	use std::{
++		cell::Cell,
+ 		ptr::null_mut,
+ 		time::{Duration, Instant},
+ 	};
+@@ -989,10 +990,11 @@ mod foreground {
+ 	use xutf::graphemes_str;
+ 
+ 	use super::{
+-		CoreResult, DesktopError, KeyName, Modifiers, MouseButton, PointerEvent, background, control,
++		BatchStep, CoreResult, DesktopError, KeyName, Modifiers, MouseButton, PointerEvent,
++		background, control,
+ 	};
+ 	use crate::desktop::{
+-		types::DesktopFocusReturn,
++		types::{DesktopFocusReturn, TakeoverBatchResult},
+ 		win32::{
+ 			activity,
+ 			delivery::{TextUnit, text_units},
+@@ -1019,6 +1021,307 @@ mod foreground {
+ 	/// is handed back.
+ 	const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
+ 
++	/// Maximum settle window accepted by [`ForegroundLease`].
++	const MAX_LEASE_SETTLE: Duration = Duration::from_millis(500);
++	const DEFAULT_LEASE_MS: u32 = 5_000;
++	const MIN_LEASE_MS: u32 = 100;
++	const MAX_LEASE_MS: u32 = 30_000;
++	const CANCEL_CLEANUP_SETTLE: Duration = Duration::from_millis(16);
++
++	#[derive(Clone, Copy)]
++	struct LeasedState {
++		hwnd:         HWND,
++		admission:    Option<activity::Admission>,
++		deadline:     Instant,
++		used_pointer: bool,
++		used_key:     bool,
++		last_input:   Option<Instant>,
++	}
++
++	thread_local! {
++		static GUARD_SENT: Cell<bool> = const { Cell::new(false) };
++		static LEASED_TARGET: Cell<Option<LeasedState>> = const { Cell::new(None) };
++	}
++
++	pub(in crate::desktop) struct LeasedStepScope(Option<LeasedState>);
++
++	impl Drop for LeasedStepScope {
++		fn drop(&mut self) {
++			LEASED_TARGET.set(self.0);
++		}
++	}
++
++	pub(in crate::desktop) struct ForegroundLease {
++		pub(in crate::desktop) id: String,
++		pub(in crate::desktop) target: HWND,
++		pub(in crate::desktop) pid: u32,
++		bounds: (i32, i32, i32, i32),
++		previous: HWND,
++		cursor: Option<CursorGuard>,
++		admission: Option<activity::Admission>,
++		pub(in crate::desktop) deadline: Instant,
++		pub(in crate::desktop) armed: bool,
++		pub(in crate::desktop) used_pointer: bool,
++		pub(in crate::desktop) used_key: bool,
++		last_input: Option<Instant>,
++	}
++
++	impl ForegroundLease {
++		pub(in crate::desktop) fn previous_pid(&self) -> Option<u32> {
++			window::process_id(self.previous)
++		}
++
++		pub(in crate::desktop) fn activated(&self) -> bool {
++			self.previous != self.target
++		}
++	}
++
++	impl Drop for ForegroundLease {
++		fn drop(&mut self) {
++			if self.armed {
++				let _ = end_lease(self, true, None);
++			}
++		}
++	}
++
++	fn restore_hwnd(target: HWND, previous: HWND) -> CoreResult<()> {
++		control::cleanup(|| {
++			// SAFETY: these functions validate scalar handles. Owned modal
++			// windows qualify for restoration, never for input targeting.
++			let current = unsafe { GetForegroundWindow() };
++			if current == previous {
++				return Ok(());
++			}
++			// SAFETY: GetAncestor validates the observed handle, including null.
++			let owner = unsafe { GetAncestor(current, GA_ROOTOWNER) };
++			if current != target && owner != target {
++				return Err(DesktopError::input_failed(
++					"foreground changed during takeover; left the newly active window untouched",
++				));
++			}
++			// SAFETY: IsWindow validates the previously observed handle.
++			if unsafe { IsWindow(previous) } == 0 {
++				return Err(DesktopError::input_failed(
++					"the previous foreground window no longer exists",
++				));
++			}
++			let _ = window::activate(previous)?;
++			window::wait_for_foreground(previous, ACTIVATION_TIMEOUT)?.ok_or_else(|| {
++				DesktopError::input_failed("Windows refused to restore the previous foreground window")
++			})
++		})
++	}
++
++	pub(in crate::desktop) fn begin_lease(
++		id: &str,
++		max_lease_ms: u32,
++		with_cursor: bool,
++	) -> CoreResult<ForegroundLease> {
++		control::check()?;
++		let clamped_ms = if max_lease_ms == 0 {
++			DEFAULT_LEASE_MS
++		} else {
++			max_lease_ms.clamp(MIN_LEASE_MS, MAX_LEASE_MS)
++		};
++		let target = background::hwnd(id)?;
++		let pid = window::process_id(target).ok_or_else(|| {
++			DesktopError::window_not_found(format!("target window '{id}' is no longer available"))
++		})?;
++		background::ensure_integrity(id, target)?;
++		let (_, _, bounds, _) = super::super::capture::inspect_window(id)?;
++		activity::activating()?;
++		let mut cursor = if with_cursor {
++			Some(CursorGuard::save()?)
++		} else {
++			None
++		};
++		// SAFETY: GetForegroundWindow has no preconditions.
++		let previous = unsafe { GetForegroundWindow() };
++		if previous.is_null() {
++			if let Some(c) = cursor.as_mut() {
++				c.0 = None;
++			}
++			return Err(DesktopError::input_failed(
++				"cannot save the current foreground window; no input was sent",
++			));
++		}
++		let admission = activity::take_admission();
++		let activation = (|| {
++			if previous != target {
++				let activated = window::activate(target)?;
++				if !activated && !window::wait_for_foreground(target, ACTIVATION_TIMEOUT)? {
++					return Err(DesktopError::input_failed(format!(
++						"Windows refused to activate the exact target window {id}; no input was sent"
++					)));
++				}
++				control::wait(Duration::from_millis(20))?;
++			}
++			activity::check_admission(admission)?;
++			ensure_foreground_strict(target)
++		})();
++		if let Err(error) = activation {
++			if let Some(c) = cursor.as_mut() {
++				c.0 = None;
++			}
++			let restore = if previous != target {
++				restore_hwnd(target, previous)
++			} else {
++				Ok(())
++			};
++			return super::completed(Err(error), restore).map(|()| unreachable!());
++		}
++		Ok(ForegroundLease {
++			id: id.to_string(),
++			target,
++			pid,
++			bounds: (bounds.left, bounds.top, bounds.right, bounds.bottom),
++			previous,
++			cursor,
++			admission,
++			deadline: Instant::now() + Duration::from_millis(u64::from(clamped_ms)),
++			armed: true,
++			used_pointer: false,
++			used_key: false,
++			last_input: None,
++		})
++	}
++
++	pub(in crate::desktop) fn lease_still_valid(lease: &ForegroundLease) -> bool {
++		if !lease.armed || Instant::now() >= lease.deadline {
++			return false;
++		}
++		// SAFETY: IsWindow / GetForegroundWindow take scalar handles.
++		let same_front =
++			unsafe { IsWindow(lease.target) != 0 && GetForegroundWindow() == lease.target };
++		same_front
++			&& window::process_id(lease.target) == Some(lease.pid)
++			&& activity::user_quiet_holds(lease.admission)
++	}
++
++	pub(in crate::desktop) fn lease_step_check(lease: &ForegroundLease) -> CoreResult<()> {
++		control::check()?;
++		if !lease.armed {
++			return Err(DesktopError::internal("takeover lease is no longer active"));
++		}
++		if Instant::now() >= lease.deadline {
++			return Err(DesktopError::timeout(
++				"the bounded takeover lease expired before the next step; no further input was sent",
++			));
++		}
++		// SAFETY: IsWindow validates the opaque HWND scalar.
++		if unsafe { IsWindow(lease.target) } == 0
++			|| window::process_id(lease.target) != Some(lease.pid)
++		{
++			return Err(DesktopError::window_not_found(format!(
++				"target window '{}' is no longer owned by the leased process",
++				lease.id
++			)));
++		}
++		ensure_foreground_strict(lease.target)?;
++		let (_, _, bounds, _) = super::super::capture::inspect_window(&lease.id)?;
++		if lease.bounds != (bounds.left, bounds.top, bounds.right, bounds.bottom) {
++			return Err(DesktopError::input_failed(
++				"target geometry changed during the takeover lease; no further input was sent",
++			));
++		}
++		if !activity::user_quiet_holds(lease.admission) {
++			return Err(DesktopError::user_intervened(
++				"the user typed, clicked, moved or held input during the takeover lease, so it \
++				 stopped cleanly",
++			));
++		}
++		Ok(())
++	}
++
++	pub(in crate::desktop) fn enter_leased_step(lease: &ForegroundLease) -> LeasedStepScope {
++		let previous = LEASED_TARGET.replace(Some(LeasedState {
++			hwnd:         lease.target,
++			admission:    lease.admission,
++			deadline:     lease.deadline,
++			used_pointer: lease.used_pointer,
++			used_key:     lease.used_key,
++			last_input:   lease.last_input,
++		}));
++		LeasedStepScope(previous)
++	}
++
++	pub(in crate::desktop) fn sync_leased_step(lease: &mut ForegroundLease, scope: LeasedStepScope) {
++		if let Some(current) = LEASED_TARGET.get()
++			&& current.hwnd == lease.target
++		{
++			lease.used_pointer |= current.used_pointer;
++			lease.used_key |= current.used_key;
++			if current.last_input.is_some() {
++				lease.last_input = current.last_input;
++			}
++		}
++		drop(scope);
++	}
++
++	pub(in crate::desktop) fn end_lease(
++		lease: &mut ForegroundLease,
++		cancelled: bool,
++		settle_override: Option<Duration>,
++	) -> CoreResult<Option<DesktopFocusReturn>> {
++		if !lease.armed {
++			return Ok(None);
++		}
++		lease.armed = false;
++		let default_settle = if lease.used_pointer {
++			POINTER_SETTLE
++		} else if lease.used_key {
++			KEY_SETTLE
++		} else {
++			Duration::ZERO
++		};
++		let mut desired = settle_override
++			.unwrap_or(default_settle)
++			.min(MAX_LEASE_SETTLE);
++		if !lease.used_pointer && !lease.used_key {
++			desired = Duration::ZERO;
++		} else if cancelled {
++			desired = desired.min(CANCEL_CLEANUP_SETTLE);
++		}
++		if !desired.is_zero() {
++			let elapsed = lease.last_input.map_or(Duration::ZERO, |t| t.elapsed());
++			if let Some(remaining) = desired.checked_sub(elapsed)
++				&& !remaining.is_zero()
++			{
++				std::thread::sleep(remaining);
++			}
++		}
++		let user_quiet = activity::user_quiet_holds(lease.admission);
++		let restored = if user_quiet {
++			restore_hwnd(lease.target, lease.previous)
++		} else {
++			Err(DesktopError::user_intervened(
++				"user input resumed; focus and pointer were left untouched during lease cleanup",
++			))
++		};
++		let cursor_res = match lease.cursor.as_mut() {
++			Some(cursor) if lease.used_pointer && user_quiet && restored.is_ok() => cursor.restore(),
++			Some(cursor) => {
++				cursor.0 = None;
++				Ok(())
++			},
++			None => Ok(()),
++		};
++		// SAFETY: GetForegroundWindow has no preconditions.
++		let front = unsafe { GetForegroundWindow() };
++		#[allow(
++			clippy::needless_update,
++			reason = "fields only other backends fill stay at their default"
++		)]
++		let focus_return = DesktopFocusReturn {
++			handed_back: restored.is_ok() && lease.previous != lease.target,
++			previous_pid: window::process_id(lease.previous),
++			front_pid: window::process_id(front),
++			..Default::default()
++		};
++		control::report_focus_return(focus_return.clone());
++		super::completed(restored, cursor_res).map(|()| Some(focus_return))
++	}
++
+ 	/// Activates the target for foreground input and hands the foreground back
+ 	/// to the user's window once the target has consumed it.
+ 	struct ForegroundGuard {
+@@ -1040,18 +1343,29 @@ mod foreground {
+ 			// SAFETY: GetForegroundWindow has no preconditions.
+ 			let previous = unsafe { GetForegroundWindow() };
+ 			if previous.is_null() {
+-				return Err(DesktopError::input_failed(
+-					"cannot save the current foreground window; no input was sent",
+-				));
++				control::verification_check(
++					Err(DesktopError::input_failed(
++						"cannot save the current foreground window; no input was sent",
++					)),
++					"The previous foreground window is unavailable; focus return cannot be verified.",
++				)?;
+ 			}
+ 			let mut guard = Self { previous, target, settle, armed: true };
+ 			let activation = activity::activated(|| {
+ 				if previous != target {
+-					let _ = window::activate(target)?;
++					control::verification_check(
++						window::activate(target).map(|_| ()),
++						"Windows could not activate the intended target; input may reach another window.",
++					)?;
+ 					if !window::wait_for_foreground(target, ACTIVATION_TIMEOUT)? {
+-						return Err(DesktopError::input_failed(format!(
+-							"Windows refused to activate the exact target window {id}; no input was sent"
+-						)));
++						control::verification_check(
++							Err(DesktopError::input_failed(format!(
++								"Windows refused to activate the exact target window {id}; no input was \
++								 sent"
++							))),
++							"Windows did not confirm target activation; input may reach the current \
++							 foreground window.",
++						)?;
+ 					}
+ 					control::wait(Duration::from_millis(20))?;
+ 				}
+@@ -1064,15 +1378,29 @@ mod foreground {
+ 		}
+ 
+ 		fn run(mut self, operation: impl FnOnce(HWND) -> CoreResult<()>) -> CoreResult<()> {
++			GUARD_SENT.set(false);
+ 			let result = control::check()
+ 				.and_then(|()| ensure_foreground(self.target))
+ 				.and_then(|()| operation(self.target));
+-			// Preserve the target's consumption window after any delivery, even
+-			// a partial one; a cancel during it leaves sent input reported sent.
+-			control::settle(self.settle);
++			// Preserve the target's consumption window only when packets were
++			// actually sent; skip the settle sleep when pre-input checks stopped
++			// or cancelled early.
++			if GUARD_SENT.get() {
++				if result.is_err() && control::check().is_err() {
++					std::thread::sleep(self.settle.min(CANCEL_CLEANUP_SETTLE));
++				} else {
++					control::settle(self.settle);
++				}
++			}
+ 			let restored = self.restore();
+ 			self.report(restored.is_ok());
+-			super::completed(result, restored)
++			super::completed(
++				result,
++				control::verification_check(
++					restored,
++					"Focus return could not be confirmed after delivery; input was not replayed.",
++				),
++			)
+ 		}
+ 
+ 		/// Records for the host where the takeover left the foreground, read
+@@ -1185,14 +1513,30 @@ mod foreground {
+ 		send(events)
+ 	}
+ 
++	fn ensure_foreground_strict(target: HWND) -> CoreResult<()> {
++		// SAFETY: IsWindow and GetForegroundWindow validate scalar handles.
++		if unsafe { IsWindow(target) == 0 || GetForegroundWindow() != target } {
++			return Err(DesktopError::input_failed(
++				"the exact target lost foreground; stopped sending takeover input",
++			));
++		}
++		Ok(())
++	}
++
+ 	/// Check before activation-capable callbacks as well as input delivery:
+ 	/// element `SetFocus` must not undo a user switch during activation settle.
+ 	fn ensure_foreground(target: HWND) -> CoreResult<()> {
++		if LEASED_TARGET.get().is_some() {
++			return ensure_foreground_strict(target);
++		}
+ 		// SAFETY: GetForegroundWindow has no preconditions.
+ 		if unsafe { GetForegroundWindow() } != target {
+-			return Err(DesktopError::input_failed(
+-				"the exact target lost foreground; stopped sending takeover input",
+-			));
++			control::verification_check(
++				Err(DesktopError::input_failed(
++					"the exact target lost foreground; stopped sending takeover input",
++				)),
++				"The intended target does not hold foreground; input may reach another window.",
++			)?;
+ 		}
+ 		Ok(())
+ 	}
+@@ -1208,6 +1552,13 @@ mod foreground {
+ 		let sent =
+ 			unsafe { SendInput(events.len() as u32, events.as_ptr(), size_of::<INPUT>() as i32) };
+ 		sending.sent(sent != 0);
++		if sent != 0 {
++			GUARD_SENT.set(true);
++			if let Some(mut state) = LEASED_TARGET.get() {
++				state.last_input = Some(Instant::now());
++				LEASED_TARGET.set(Some(state));
++			}
++		}
+ 		if sent as usize == events.len() {
+ 			Ok(())
+ 		} else {
+@@ -1387,7 +1738,43 @@ mod foreground {
+ 		}
+ 	}
+ 
++	fn mark_leased_kind(pointer: bool, key: bool) {
++		if let Some(mut state) = LEASED_TARGET.get() {
++			state.used_pointer |= pointer;
++			state.used_key |= key;
++			state.last_input = Some(Instant::now());
++			LEASED_TARGET.set(Some(state));
++		}
++	}
++
++	fn leased_target_for(id: &str) -> CoreResult<Option<HWND>> {
++		let Some(state) = LEASED_TARGET.get() else {
++			return Ok(None);
++		};
++		let target = background::hwnd(id)?;
++		if state.hwnd != target {
++			return Ok(None);
++		}
++		background::ensure_integrity(id, target)?;
++		if Instant::now() >= state.deadline {
++			return Err(DesktopError::timeout(
++				"the bounded takeover lease expired before the next step",
++			));
++		}
++		ensure_foreground_strict(target)?;
++		if !activity::user_quiet_holds(state.admission) {
++			return Err(DesktopError::user_intervened(
++				"the user typed, clicked, moved or held input during the takeover lease",
++			));
++		}
++		Ok(Some(target))
++	}
++
+ 	pub(super) fn pointer(id: &str, event: PointerEvent) -> CoreResult<()> {
++		if let Some(target) = leased_target_for(id)? {
++			mark_leased_kind(true, false);
++			return pointer_active_checked(target, event, true);
++		}
+ 		// Declared first so it drops last: the cursor returns after the
+ 		// foreground has been handed back.
+ 		let mut cursor = CursorGuard::save()?;
+@@ -1405,6 +1792,10 @@ mod foreground {
+ 	}
+ 
+ 	fn pointer_active(target: HWND, event: PointerEvent) -> CoreResult<()> {
++		pointer_active_checked(target, event, false)
++	}
++
++	fn pointer_active_checked(target: HWND, event: PointerEvent, strict: bool) -> CoreResult<()> {
+ 		let (x, y) = match &event {
+ 			PointerEvent::Click { x, y, .. }
+ 			| PointerEvent::Hold { x, y, .. }
+@@ -1417,10 +1808,18 @@ mod foreground {
+ 		let (x, y) = (x.round() as i32, y.round() as i32);
+ 		// SAFETY: WindowFromPoint takes a scalar physical screen point.
+ 		if window::root(unsafe { WindowFromPoint(POINT { x, y }) }) != target {
+-			return Err(DesktopError::input_failed(
++			let err = DesktopError::input_failed(
+ 				"the pointer location is occluded or outside the exact target; no pointer input was \
+ 				 sent",
+-			));
++			);
++			if strict {
++				return Err(err);
++			}
++			control::verification_check(
++				Err(err),
++				"The pointer point does not hit the intended window; input may reach the covering \
++				 window.",
++			)?;
+ 		}
+ 		match event {
+ 			PointerEvent::Click { x, y, button, count, modifiers } => {
+@@ -1585,6 +1984,12 @@ mod foreground {
+ 		focus: impl FnOnce() -> CoreResult<()>,
+ 		held: impl FnOnce() -> CoreResult<()>,
+ 	) -> CoreResult<()> {
++		if let Some(target) = leased_target_for(id)? {
++			focus()?;
++			ensure_foreground_strict(target)?;
++			mark_leased_kind(false, true);
++			return with_keys(Some(target), keys, held);
++		}
+ 		ForegroundGuard::activate(id, KEY_SETTLE)?.run(|target| {
+ 			focus()?;
+ 			with_keys(Some(target), keys, held)
+@@ -1734,15 +2139,15 @@ mod foreground {
+ 		let before = unsafe { GetKeyState(i32::from(DRAIN_KEY)) } & 1;
+ 		let layout = super::keyboard_layout(Some(reader));
+ 		let marker = [key_event(DRAIN_KEY, false, layout), key_event(DRAIN_KEY, true, layout)];
+-		// The text is out, so the marker goes even after a cancel that came
+-		// since; the wait below ends on it.
+-		let sending = activity::sending();
+-		// SAFETY: `marker` is an initialized INPUT slice copied synchronously.
+-		let sent =
+-			unsafe { SendInput(marker.len() as u32, marker.as_ptr(), size_of::<INPUT>() as i32) };
+-		sending.sent(sent != 0);
++		// A marker is new input, not held-input cleanup. Never press it after
++		// cancellation or focus loss. The shared send path releases a marker
++		// down transition if Windows accepts only a prefix of this packet.
++		let marker_sent = control::check()
++			.and_then(|()| ensure_foreground_strict(root))
++			.and_then(|()| send(&marker))
++			.is_ok();
+ 		let deadline = Instant::now() + DRAIN_TIMEOUT;
+-		let unread = if sent as usize == marker.len() {
++		let unread = if marker_sent {
+ 			loop {
+ 				// SAFETY: no preconditions.
+ 				if unsafe { GetKeyState(i32::from(DRAIN_KEY)) } & 1 != before {
+@@ -1790,6 +2195,17 @@ mod foreground {
+ 		if text.is_empty() {
+ 			return Ok(());
+ 		}
++		if let Some(target) = leased_target_for(id)? {
++			focus()?;
++			ensure_foreground_strict(target)?;
++			send_text(Some(target), text)?;
++			mark_leased_kind(false, true);
++			let closing_return = text.ends_with(['\r', '\n']);
++			if let Some(reason) = drain(target, &format!("window {id}"), closing_return) {
++				control::report_text_unconfirmed(reason);
++			}
++			return Ok(());
++		}
+ 		ForegroundGuard::activate(id, KEY_SETTLE)?.run(|target| {
+ 			focus()?;
+ 			send_text(Some(target), text)?;
+@@ -1801,6 +2217,129 @@ mod foreground {
+ 		})
+ 	}
+ 
++	pub(in crate::desktop) fn takeover_batch(
++		id: &str,
++		steps: &[BatchStep],
++		max_lease_ms: u32,
++		step_delay_ms: u32,
++		settle_ms: Option<u32>,
++	) -> CoreResult<TakeoverBatchResult> {
++		let total = steps.len() as u32;
++		if steps.is_empty() {
++			return Ok(TakeoverBatchResult::default());
++		}
++		let with_cursor = steps
++			.iter()
++			.any(|step| matches!(step, BatchStep::Pointer(_)));
++		let mut lease = begin_lease(id, max_lease_ms, with_cursor)?;
++		let mut completed: u32 = 0;
++		let mut step_ms = Vec::with_capacity(steps.len());
++		let mut text_unconfirmed: Option<String> = None;
++		let mut failure: Option<DesktopError> = None;
++		let settle_override = settle_ms.map(|ms| Duration::from_millis(u64::from(ms)));
++
++		for (index, step) in steps.iter().enumerate() {
++			let step_started = Instant::now();
++			let step_result = (|| {
++				lease_step_check(&lease)?;
++				let scope = enter_leased_step(&lease);
++				let exec = match step {
++					BatchStep::Pointer(event) => {
++						mark_leased_kind(true, false);
++						pointer_active_checked(lease.target, event.clone(), true)
++					},
++					BatchStep::TypeText(text) => {
++						background::ensure_text_supported(id, lease.target)?;
++						if text.is_empty() {
++							Ok(())
++						} else {
++							send_text(Some(lease.target), text)?;
++							mark_leased_kind(false, true);
++							let closing_return = text.ends_with(['\r', '\n']);
++							if let Some(reason) =
++								drain(lease.target, &format!("window {id}"), closing_return)
++							{
++								text_unconfirmed = Some(reason);
++							}
++							Ok(())
++						}
++					},
++					BatchStep::KeyChord(keys) => {
++						if keys.is_empty() {
++							Err(DesktopError::input_failed("key chord is empty"))
++						} else {
++							mark_leased_kind(false, true);
++							with_keys(Some(lease.target), keys, || Ok(()))
++						}
++					},
++					BatchStep::Wait(duration) => control::wait(*duration),
++				};
++				sync_leased_step(&mut lease, scope);
++				exec
++			})();
++			let elapsed_ms = step_started.elapsed().as_secs_f64() * 1000.0;
++			match step_result {
++				Ok(()) => {
++					completed += 1;
++					step_ms.push(elapsed_ms);
++					if step_delay_ms > 0 && index + 1 < steps.len() {
++						if let Err(err) = control::wait(Duration::from_millis(u64::from(step_delay_ms))) {
++							failure = Some(err);
++							break;
++						}
++					}
++				},
++				Err(err) => {
++					failure = Some(err);
++					break;
++				},
++			}
++		}
++
++		if completed == 0
++			&& let Some(err) = failure.take()
++		{
++			let end = end_lease(&mut lease, true, Some(Duration::ZERO));
++			return match end {
++				Ok(_) => Err(err),
++				Err(restore_err) => Err(DesktopError::new(
++					err.code,
++					format!("{}; focus restore failed: {}", err.message, restore_err.message),
++				)),
++			};
++		}
++
++		let cancelled = failure.is_some();
++		let end = end_lease(&mut lease, cancelled, settle_override);
++		let (focus_return, end_err) = match end {
++			Ok(fr) => (fr, None),
++			Err(err) => (control::take_focus_return(), Some(err)),
++		};
++		let mut combined_err = match (failure, end_err) {
++			(Some(mut a), Some(b)) => {
++				a.message.push_str("; focus restore failed: ");
++				a.message.push_str(&b.message);
++				Some(a)
++			},
++			(Some(err), None) | (None, Some(err)) => Some(err),
++			(None, None) => None,
++		};
++		if completed == 0
++			&& let Some(err) = combined_err.take()
++		{
++			return Err(err);
++		}
++		Ok(TakeoverBatchResult {
++			completed,
++			total,
++			step_ms,
++			focus_return,
++			text_unconfirmed,
++			error: combined_err.as_ref().map(|e| e.message.clone()),
++			error_code: combined_err.map(|e| e.code.as_str().to_string()),
++		})
++	}
++
+ 	#[cfg(test)]
+ 	mod tests {
+ 		use super::*;
+@@ -1828,6 +2367,36 @@ mod foreground {
+ 			assert_eq!(unsafe { GetForegroundWindow() }, previous);
+ 		}
+ 
++		#[test]
++		fn foreground_guard_skips_settle_when_cancelled_before_sending() {
++			use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
++
++			let source = control::CancellationSource::default();
++			let token = source.token();
++			source.cancel();
++			// SAFETY: GetForegroundWindow has no preconditions.
++			let front = unsafe { GetForegroundWindow() };
++			let started = Instant::now();
++			let res = control::with_token_for_test(&token, || {
++				let guard = ForegroundGuard {
++					previous: front,
++					target:   front,
++					settle:   Duration::from_millis(250),
++					armed:    true,
++				};
++				guard.run(|_| {
++					send(&[])?;
++					Ok(())
++				})
++			});
++			assert!(res.is_err());
++			assert!(
++				started.elapsed() < Duration::from_millis(80),
++				"pre-input cancel waited on settle: {:?}",
++				started.elapsed()
++			);
++		}
++
+ 		#[test]
+ 		fn cancellation_stops_packets_but_allows_cleanup_and_a_later_operation() {
+ 			let source = control::CancellationSource::default();
+@@ -2015,6 +2584,18 @@ pub(super) fn raise_window(id: &str) -> CoreResult<()> {
+ 	})
+ }
+ 
++pub(in crate::desktop) enum BatchStep {
++	Pointer(PointerEvent),
++	TypeText(String),
++	KeyChord(Vec<KeyName>),
++	Wait(Duration),
++}
++
++pub(in crate::desktop) use foreground::{
++	ForegroundLease, begin_lease, end_lease, enter_leased_step, lease_step_check, lease_still_valid,
++	sync_leased_step, takeover_batch,
++};
++
+ #[cfg(test)]
+ mod tests {
+ 	use super::*;
 diff --git a/crates/natives/src/desktop/win32/menus.rs b/crates/natives/src/desktop/win32/menus.rs
-index e906651..4ec4d34 100644
+index e906651561..58a1c17911 100644
 --- a/crates/natives/src/desktop/win32/menus.rs
 +++ b/crates/natives/src/desktop/win32/menus.rs
-@@ -698,7 +698,7 @@ impl<'a> UiaMenus<'a> {
+@@ -698,7 +698,10 @@ impl<'a> UiaMenus<'a> {
  		}
  		self.owns(&current.element)?;
  		self.target.attached(std::ptr::null_mut())?;
 -		window::ensure_pattern_safe(self.target.hwnd)?;
-+		window::ensure_pattern_safe(self.target.hwnd, current.element.get_framework_id().as_deref() == Ok("Chrome"))?;
++		window::ensure_pattern_safe(
++			self.target.hwnd,
++			current.element.get_framework_id().as_deref() == Ok("Chrome"),
++		)?;
  		control::check()?;
  		command.run().map_err(|error| {
  			failed(format!(
+diff --git a/crates/natives/src/desktop/win32/mod.rs b/crates/natives/src/desktop/win32/mod.rs
+index a62ca41a7c..71d56ff3f2 100644
+--- a/crates/natives/src/desktop/win32/mod.rs
++++ b/crates/natives/src/desktop/win32/mod.rs
+@@ -8,7 +8,7 @@ pub mod delivery;
+ #[cfg(any(target_os = "windows", test))]
+ mod geometry;
+ #[cfg(target_os = "windows")]
+-mod input;
++pub(in crate::desktop) mod input;
+ #[cfg(any(target_os = "windows", test))]
+ mod keyboard;
+ #[cfg(target_os = "windows")]
+@@ -20,6 +20,8 @@ pub(super) use session::screen_state;
+ #[cfg(any(target_os = "windows", test))]
+ mod value_write;
+ #[cfg(target_os = "windows")]
++pub(in crate::desktop) mod wgc;
++#[cfg(target_os = "windows")]
+ mod window;
+ 
+ #[cfg(target_os = "windows")]
+@@ -34,7 +36,7 @@ use super::backend::{
+ 	AxBackend, Backend, DeliveryMode, ElementDelivery, ElementInput, PointerEvent,
+ };
+ #[cfg(target_os = "windows")]
+-use super::control::OperationToken;
++use super::control::{self, OperationToken};
+ #[cfg(target_os = "windows")]
+ use super::error::{CoreResult, DesktopError};
+ #[cfg(target_os = "windows")]
+@@ -124,6 +126,10 @@ impl Backend for Win32Backend {
+ 		capture::windows()
+ 	}
+ 
++	fn window(&mut self, id: &str) -> CoreResult<Option<DesktopWindow>> {
++		Ok(capture::window_by_id(id))
++	}
++
+ 	fn capture(
+ 		&mut self,
+ 		target: &Target,
+@@ -197,7 +203,12 @@ impl Backend for Win32Backend {
+ 				input::element_background(&id, own, input)?;
+ 			},
+ 			DeliveryMode::Foreground | DeliveryMode::ForegroundReturnFocus => {
+-				input::element_foreground(&id, input, || self.ax.focus(element))?;
++				input::element_foreground(&id, input, || {
++					control::verification_check(
++						self.ax.focus(element),
++						"Element focus could not be confirmed; keys may reach another control.",
++					)
++				})?;
+ 			},
+ 		}
+ 		Ok(ElementDelivery::Delivered)
+diff --git a/crates/natives/src/desktop/win32/wgc.rs b/crates/natives/src/desktop/win32/wgc.rs
+new file mode 100644
+index 0000000000..b7726b5ed3
+--- /dev/null
++++ b/crates/natives/src/desktop/win32/wgc.rs
+@@ -0,0 +1,1028 @@
++use std::{
++	collections::{HashMap, VecDeque},
++	ptr::with_exposed_provenance_mut,
++	sync::{
++		Arc, Weak,
++		atomic::{AtomicBool, Ordering},
++	},
++	time::{Duration, Instant, SystemTime, UNIX_EPOCH},
++};
++
++use image::{
++	ExtendedColorType, ImageEncoder, RgbaImage,
++	codecs::png::{CompressionType, FilterType, PngEncoder},
++};
++use napi::bindgen_prelude::Uint8Array;
++use parking_lot::{Condvar, Mutex};
++use windows::{
++	Foundation::TypedEventHandler,
++	Graphics::{
++		Capture::{
++			Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem,
++			GraphicsCaptureSession,
++		},
++		DirectX::{Direct3D11::IDirect3DDevice, DirectXPixelFormat},
++		SizeInt32,
++	},
++	Win32::{
++		Foundation::{HWND as WinHwnd, RPC_E_CHANGED_MODE},
++		Graphics::{
++			Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP},
++			Direct3D11::{
++				D3D11_BOX, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
++				D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
++				D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Resource, ID3D11Texture2D,
++			},
++			Dxgi::{Common::DXGI_SAMPLE_DESC, IDXGIDevice},
++		},
++		System::WinRT::{
++			Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess},
++			Graphics::Capture::IGraphicsCaptureItemInterop,
++			RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize,
++		},
++	},
++	core::{Error as WindowsError, IInspectable, Interface, factory},
++};
++use windows_sys::Win32::{
++	Foundation::{HWND as SysHwnd, RECT},
++	UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsWindow, IsWindowVisible},
++};
++
++use super::{
++	super::{
++		error::{CoreResult, DesktopError},
++		frame,
++		types::{CaptureCaps, DesktopPixelRect, DesktopWgcFrame, DisplaySelector},
++	},
++	capture, session, window,
++};
++
++const WGC_TILE: u32 = 32;
++const WGC_MAX_REGIONS: usize = 8;
++
++fn epoch_ms() -> f64 {
++	SystemTime::now()
++		.duration_since(UNIX_EPOCH)
++		.unwrap_or_default()
++		.as_secs_f64()
++		* 1000.0
++}
++
++struct WinRtGuard(bool);
++
++impl Drop for WinRtGuard {
++	fn drop(&mut self) {
++		if self.0 {
++			// SAFETY: balances this thread's successful RoInitialize, including
++			// S_FALSE.
++			unsafe { RoUninitialize() };
++		}
++	}
++}
++
++fn ensure_winrt_mta() -> CoreResult<WinRtGuard> {
++	// SAFETY: `RoInitialize` initializes COM/WinRT for the calling thread;
++	// tolerating `S_FALSE` and `RPC_E_CHANGED_MODE` lets callers on STA or
++	// already-initialized MTA threads proceed.
++	match unsafe { RoInitialize(RO_INIT_MULTITHREADED) } {
++		Ok(()) => Ok(WinRtGuard(true)),
++		Err(err) if err.code() == RPC_E_CHANGED_MODE => Ok(WinRtGuard(false)),
++		Err(err) => Err(DesktopError::capture_failed(format!(
++			"WinRT initialization failed for Windows Graphics Capture: {err}"
++		))),
++	}
++}
++
++fn create_d3d11_device() -> CoreResult<(ID3D11Device, ID3D11DeviceContext, IDirect3DDevice)> {
++	let mut device = None;
++	let mut context = None;
++	// SAFETY: Null adapter picks default display adapter; WARP fallback covers
++	// headless environments.
++	let hw_res = unsafe {
++		D3D11CreateDevice(
++			None,
++			D3D_DRIVER_TYPE_HARDWARE,
++			Default::default(),
++			D3D11_CREATE_DEVICE_BGRA_SUPPORT,
++			None,
++			D3D11_SDK_VERSION,
++			Some(&mut device),
++			None,
++			Some(&mut context),
++		)
++	};
++	if hw_res.is_err() || device.is_none() || context.is_none() {
++		device = None;
++		context = None;
++		// SAFETY: WARP software rasterizer fallback when hardware D3D11 device is
++		// unavailable.
++		unsafe {
++			D3D11CreateDevice(
++				None,
++				D3D_DRIVER_TYPE_WARP,
++				Default::default(),
++				D3D11_CREATE_DEVICE_BGRA_SUPPORT,
++				None,
++				D3D11_SDK_VERSION,
++				Some(&mut device),
++				None,
++				Some(&mut context),
++			)
++		}
++		.map_err(|err| DesktopError::capture_failed(format!("D3D11CreateDevice failed: {err}")))?;
++	}
++	let device =
++		device.ok_or_else(|| DesktopError::capture_failed("D3D11CreateDevice returned no device"))?;
++	let context = context
++		.ok_or_else(|| DesktopError::capture_failed("D3D11CreateDevice returned no context"))?;
++	let dxgi_device: IDXGIDevice = device
++		.cast()
++		.map_err(|err| DesktopError::capture_failed(format!("IDXGIDevice cast failed: {err}")))?;
++	// SAFETY: `dxgi_device` is a live COM interface from `D3D11CreateDevice`.
++	let inspectable =
++		unsafe { CreateDirect3D11DeviceFromDXGIDevice(&dxgi_device) }.map_err(|err| {
++			DesktopError::capture_failed(format!("CreateDirect3D11DeviceFromDXGIDevice failed: {err}"))
++		})?;
++	let rt_device: IDirect3DDevice = inspectable
++		.cast()
++		.map_err(|err| DesktopError::capture_failed(format!("IDirect3DDevice cast failed: {err}")))?;
++	Ok((device, context, rt_device))
++}
++
++struct FrameCloseGuard(Direct3D11CaptureFrame);
++
++impl Drop for FrameCloseGuard {
++	fn drop(&mut self) {
++		let _ = self.0.Close();
++	}
++}
++
++struct MappedTextureGuard<'a> {
++	context:  &'a ID3D11DeviceContext,
++	resource: &'a ID3D11Resource,
++}
++
++impl Drop for MappedTextureGuard<'_> {
++	fn drop(&mut self) {
++		// SAFETY: paired with successful `Map` of subresource 0 on
++		// `self.resource`.
++		unsafe { self.context.Unmap(Some(self.resource), 0) };
++	}
++}
++
++struct WgcGpu {
++	d3d_device:  ID3D11Device,
++	d3d_context: ID3D11DeviceContext,
++	rt_device:   IDirect3DDevice,
++	pool_size:   SizeInt32,
++	staging:     Option<(u32, u32, u32, ID3D11Texture2D)>,
++}
++
++// SAFETY: The D3D11 device is created without SINGLETHREADED. Its immediate
++// context and all staging textures are accessed only under WgcShared::gpu's
++// mutex. The WinRT device wrapper is agile; no apartment-bound UI objects live
++// here.
++unsafe impl Send for WgcGpu {}
++
++struct StoredChange {
++	seq:     u32,
++	width:   u32,
++	height:  u32,
++	full:    bool,
++	regions: Vec<DesktopPixelRect>,
++	png:     Arc<Vec<u8>>,
++}
++
++#[derive(Default)]
++struct StoredFrame {
++	seq:               u32,
++	width:             u32,
++	height:            u32,
++	coordinate_width:  u32,
++	coordinate_height: u32,
++	started_at_ms:     f64,
++	finished_at_ms:    f64,
++	capture_ms:        f64,
++	changed:           bool,
++	full:              bool,
++	blank:             bool,
++	covered:           bool,
++	screen_locked:     bool,
++	regions:           Vec<DesktopPixelRect>,
++	png:               Option<Arc<Vec<u8>>>,
++}
++
++#[derive(Default)]
++struct WgcState {
++	seq:           u32,
++	prev_raw:      Option<(u32, u32, Vec<u8>)>,
++	latest:        Option<StoredFrame>,
++	latest_change: Option<StoredChange>,
++	closed:        bool,
++	error:         Option<String>,
++}
++
++struct WgcShared {
++	target_id: String,
++	hwnd_addr: usize,
++	caps:      CaptureCaps,
++	stopped:   AtomicBool,
++	gpu:       Mutex<WgcGpu>,
++	state:     Mutex<WgcState>,
++	wake:      Condvar,
++}
++
++struct WgcSession {
++	shared:       Arc<WgcShared>,
++	item:         GraphicsCaptureItem,
++	frame_pool:   Direct3D11CaptureFramePool,
++	session:      GraphicsCaptureSession,
++	frame_token:  Mutex<Option<i64>>,
++	closed_token: Mutex<Option<i64>>,
++}
++
++// SAFETY: `GraphicsCaptureItem`, `Direct3D11CaptureFramePool`, and
++// `GraphicsCaptureSession` are agile free-threaded WinRT objects, and D3D11
++// context mutations are serialized behind `gpu`.
++unsafe impl Send for WgcSession {}
++// SAFETY: same thread-safety guarantees as `Send` above.
++unsafe impl Sync for WgcSession {}
++
++impl WgcSession {
++	fn start(target_id: &str, caps: CaptureCaps) -> CoreResult<Arc<Self>> {
++		let _winrt = ensure_winrt_mta()?;
++		let supported = GraphicsCaptureSession::IsSupported().unwrap_or(false);
++		if !supported {
++			return Err(DesktopError::unsupported(
++				"Windows Graphics Capture is not supported on this machine",
++			));
++		}
++		let numeric_id = target_id.parse::<u32>().map_err(|_| {
++			DesktopError::invalid_target(format!("invalid Win32 window id '{target_id}'"))
++		})?;
++		let raw_hwnd: SysHwnd = with_exposed_provenance_mut(numeric_id as usize);
++		// SAFETY: `IsWindow`, `IsWindowVisible`, and `IsIconic` validate the HWND
++		// scalar.
++		let live = unsafe {
++			IsWindow(raw_hwnd) != 0 && IsWindowVisible(raw_hwnd) != 0 && IsIconic(raw_hwnd) == 0
++		};
++		if !live || window::is_cloaked(raw_hwnd) {
++			return Err(DesktopError::window_not_found(format!(
++				"target window '{target_id}' was not found; refresh windows()"
++			)));
++		}
++
++		let (d3d_device, d3d_context, rt_device) = create_d3d11_device()?;
++		let interop =
++			factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().map_err(|err| {
++				DesktopError::capture_failed(format!("IGraphicsCaptureItemInterop unavailable: {err}"))
++			})?;
++		let win_hwnd = WinHwnd(raw_hwnd.cast());
++		// SAFETY: `raw_hwnd` was validated as a live window above.
++		let item: GraphicsCaptureItem =
++			unsafe { interop.CreateForWindow(win_hwnd) }.map_err(|err| {
++				DesktopError::capture_failed(format!(
++					"WGC CreateForWindow failed for window '{target_id}': {err}"
++				))
++			})?;
++		let item_size = item.Size().map_err(|err| {
++			DesktopError::capture_failed(format!("WGC item.Size() failed for '{target_id}': {err}"))
++		})?;
++		if item_size.Width <= 0 || item_size.Height <= 0 {
++			return Err(DesktopError::window_not_found(format!(
++				"target window '{target_id}' reported empty WGC capture bounds"
++			)));
++		}
++
++		let frame_pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
++			&rt_device,
++			DirectXPixelFormat::B8G8R8A8UIntNormalized,
++			2,
++			item_size,
++		)
++		.map_err(|err| {
++			DesktopError::capture_failed(format!("WGC CreateFreeThreaded failed: {err}"))
++		})?;
++
++		let capture_session = frame_pool.CreateCaptureSession(&item).map_err(|err| {
++			let _ = frame_pool.Close();
++			DesktopError::capture_failed(format!("WGC CreateCaptureSession failed: {err}"))
++		})?;
++		// Best-effort borderless + cursorless capture on Windows 11.
++		let _ = capture_session.SetIsCursorCaptureEnabled(false);
++		let _ = capture_session.SetIsBorderRequired(false);
++
++		let shared = Arc::new(WgcShared {
++			target_id: target_id.to_string(),
++			hwnd_addr: raw_hwnd as usize,
++			caps,
++			stopped: AtomicBool::new(false),
++			gpu: Mutex::new(WgcGpu {
++				d3d_device,
++				d3d_context,
++				rt_device,
++				pool_size: item_size,
++				staging: None,
++			}),
++			state: Mutex::new(WgcState::default()),
++			wake: Condvar::new(),
++		});
++
++		let wgc_session = Arc::new(Self {
++			shared: Arc::clone(&shared),
++			item,
++			frame_pool,
++			session: capture_session,
++			frame_token: Mutex::new(None),
++			closed_token: Mutex::new(None),
++		});
++
++		let weak_frame: Weak<WgcShared> = Arc::downgrade(&shared);
++		let frame_token = wgc_session
++			.frame_pool
++			.FrameArrived(&TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(
++				move |pool, _| {
++					let Some(shared) = weak_frame.upgrade() else {
++						return Ok(());
++					};
++					let Some(pool) = pool.as_ref() else {
++						return Ok(());
++					};
++					if let Err(err) = handle_frame_arrived(pool, &shared) {
++						let mut state = shared.state.lock();
++						if !shared.stopped.load(Ordering::Acquire) {
++							state.error = Some(err.message);
++							shared.wake.notify_all();
++						}
++					}
++					Ok(())
++				},
++			))
++			.map_err(|err| {
++				wgc_session.close();
++				DesktopError::capture_failed(format!("WGC FrameArrived registration failed: {err}"))
++			})?;
++		*wgc_session.frame_token.lock() = Some(frame_token);
++
++		let weak_closed: Weak<WgcShared> = Arc::downgrade(&shared);
++		let closed_token = wgc_session
++			.item
++			.Closed(&TypedEventHandler::<GraphicsCaptureItem, IInspectable>::new(move |_, _| {
++				if let Some(shared) = weak_closed.upgrade() {
++					shared.stopped.store(true, Ordering::Release);
++					let mut state = shared.state.lock();
++					state.closed = true;
++					shared.wake.notify_all();
++				}
++				Ok(())
++			}))
++			.map_err(|err| {
++				wgc_session.close();
++				DesktopError::capture_failed(format!("WGC Closed registration failed: {err}"))
++			})?;
++		*wgc_session.closed_token.lock() = Some(closed_token);
++
++		if let Err(err) = wgc_session.session.StartCapture() {
++			wgc_session.close();
++			return Err(DesktopError::capture_failed(format!(
++				"WGC StartCapture failed for window '{target_id}': {err}"
++			)));
++		}
++
++		Ok(wgc_session)
++	}
++
++	fn close(&self) {
++		self.shared.stopped.store(true, Ordering::Release);
++		{
++			let mut state = self.shared.state.lock();
++			state.closed = true;
++			self.shared.wake.notify_all();
++		}
++		if let Some(token) = self.frame_token.lock().take() {
++			let _ = self.frame_pool.RemoveFrameArrived(token);
++		}
++		if let Some(token) = self.closed_token.lock().take() {
++			let _ = self.item.RemoveClosed(token);
++		}
++		let _ = self.session.Close();
++		let _ = self.frame_pool.Close();
++	}
++}
++
++impl Drop for WgcSession {
++	fn drop(&mut self) {
++		self.close();
++	}
++}
++
++pub(in crate::desktop) struct WgcManager {
++	sessions: Mutex<HashMap<String, Arc<WgcSession>>>,
++}
++
++impl WgcManager {
++	pub(in crate::desktop) fn new() -> Self {
++		Self { sessions: Mutex::new(HashMap::new()) }
++	}
++
++	pub(in crate::desktop) fn start(&self, target_id: &str, caps: CaptureCaps) -> CoreResult<()> {
++		if let Some(previous) = self.sessions.lock().remove(target_id) {
++			previous.close();
++		}
++		let session = WgcSession::start(target_id, caps)?;
++		let displaced = self.sessions.lock().insert(target_id.to_string(), session);
++		if let Some(previous) = displaced {
++			previous.close();
++		}
++		Ok(())
++	}
++
++	pub(in crate::desktop) fn wait_frame(
++		&self,
++		target_id: &str,
++		since_seq: u32,
++		timeout_ms: u32,
++	) -> CoreResult<Option<DesktopWgcFrame>> {
++		let session = self
++			.sessions
++			.lock()
++			.get(target_id)
++			.cloned()
++			.ok_or_else(|| {
++				DesktopError::window_not_found(format!(
++					"WGC stream for window '{target_id}' is not active"
++				))
++			})?;
++
++		let wait = Duration::from_millis(u64::from(timeout_ms.min(30_000)));
++		let mut state = session.shared.state.lock();
++		let deadline = Instant::now() + wait;
++		loop {
++			let has_new = state
++				.latest
++				.as_ref()
++				.is_some_and(|frame| frame.seq > since_seq);
++			if has_new || state.closed || state.error.is_some() {
++				return Ok(build_frame_response(&state, since_seq));
++			}
++			let remaining = deadline.saturating_duration_since(Instant::now());
++			if remaining.is_zero() {
++				return Ok(None);
++			}
++			if session
++				.shared
++				.wake
++				.wait_for(&mut state, remaining)
++				.timed_out()
++			{
++				let ready = state
++					.latest
++					.as_ref()
++					.is_some_and(|frame| frame.seq > since_seq)
++					|| state.closed
++					|| state.error.is_some();
++				return Ok(if ready {
++					build_frame_response(&state, since_seq)
++				} else {
++					None
++				});
++			}
++		}
++	}
++
++	pub(in crate::desktop) fn stop(&self, target_id: &str) -> bool {
++		let removed = self.sessions.lock().remove(target_id);
++		match removed {
++			Some(session) => {
++				session.close();
++				true
++			},
++			None => false,
++		}
++	}
++
++	pub(in crate::desktop) fn stop_all(&self) {
++		let sessions: Vec<_> = {
++			let mut guard = self.sessions.lock();
++			guard.drain().map(|(_, session)| session).collect()
++		};
++		for session in sessions {
++			session.close();
++		}
++	}
++}
++
++impl Drop for WgcManager {
++	fn drop(&mut self) {
++		self.stop_all();
++	}
++}
++
++fn build_frame_response(state: &WgcState, since_seq: u32) -> Option<DesktopWgcFrame> {
++	if let Some(frame) = state.latest.as_ref()
++		&& frame.seq > since_seq
++	{
++		let coalesced_change = (!frame.changed)
++			.then_some(state.latest_change.as_ref())
++			.flatten()
++			.filter(|change| {
++				change.seq > since_seq && change.width == frame.width && change.height == frame.height
++			});
++		let (changed, full, regions, png) = if let Some(change) = coalesced_change {
++			(true, change.full, change.regions.clone(), Some(Uint8Array::from(change.png.as_slice())))
++		} else {
++			(
++				frame.changed,
++				frame.full,
++				frame.regions.clone(),
++				frame
++					.png
++					.as_ref()
++					.map(|bytes| Uint8Array::from(bytes.as_slice())),
++			)
++		};
++		return Some(DesktopWgcFrame {
++			seq: frame.seq,
++			width: frame.width,
++			height: frame.height,
++			coordinate_width: frame.coordinate_width,
++			coordinate_height: frame.coordinate_height,
++			started_at_ms: frame.started_at_ms,
++			finished_at_ms: frame.finished_at_ms,
++			capture_ms: frame.capture_ms,
++			changed,
++			full,
++			blank: frame.blank,
++			covered: frame.covered,
++			screen_locked: frame.screen_locked,
++			regions,
++			png,
++			closed: state.closed,
++			error: state.error.clone(),
++		});
++	}
++	if state.closed || state.error.is_some() {
++		return Some(DesktopWgcFrame {
++			seq:               state.seq,
++			width:             0,
++			height:            0,
++			coordinate_width:  0,
++			coordinate_height: 0,
++			started_at_ms:     0.0,
++			finished_at_ms:    0.0,
++			capture_ms:        0.0,
++			changed:           false,
++			full:              false,
++			blank:             false,
++			covered:           false,
++			screen_locked:     false,
++			regions:           Vec::new(),
++			png:               None,
++			closed:            state.closed,
++			error:             state.error.clone(),
++		});
++	}
++	None
++}
++
++#[cfg(test)]
++mod tests {
++	use super::*;
++	#[test]
++	fn a_digit_change_followed_by_silence_keeps_its_pixels_until_the_reader_catches_up() {
++		let state = WgcState {
++			seq: 2,
++			latest: Some(StoredFrame { seq: 2, width: 1, height: 1, ..Default::default() }),
++			latest_change: Some(StoredChange {
++				seq:     1,
++				width:   1,
++				height:  1,
++				full:    true,
++				regions: vec![DesktopPixelRect { x: 0, y: 0, width: 1, height: 1 }],
++				png:     Arc::new(vec![17, 42]),
++			}),
++			..Default::default()
++		};
++		let frame = build_frame_response(&state, 0).unwrap();
++		assert!(frame.changed);
++		assert_eq!(frame.png.unwrap().as_ref(), &[17, 42]);
++		assert!(build_frame_response(&state, 2).is_none());
++	}
++}
++
++fn win_err(context: &str, err: WindowsError) -> DesktopError {
++	DesktopError::capture_failed(format!("{context}: {err}"))
++}
++
++fn handle_frame_arrived(
++	pool: &Direct3D11CaptureFramePool,
++	shared: &Arc<WgcShared>,
++) -> CoreResult<()> {
++	if shared.stopped.load(Ordering::Acquire) {
++		return Ok(());
++	}
++	let raw_hwnd: SysHwnd = with_exposed_provenance_mut(shared.hwnd_addr);
++	let mut gpu = shared.gpu.lock();
++	if shared.stopped.load(Ordering::Acquire) {
++		return Ok(());
++	}
++
++	let mut newest: Option<Direct3D11CaptureFrame> = None;
++	while let Ok(next) = pool.TryGetNextFrame() {
++		if let Some(stale) = newest.replace(next) {
++			let _ = stale.Close();
++		}
++	}
++	let Some(frame) = newest else {
++		return Ok(());
++	};
++	let frame_guard = FrameCloseGuard(frame);
++
++	let started_at_ms = epoch_ms();
++	let started = Instant::now();
++	let content_size = frame_guard
++		.0
++		.ContentSize()
++		.map_err(|e| win_err("WGC ContentSize", e))?;
++	if content_size.Width <= 0 || content_size.Height <= 0 {
++		return Ok(());
++	}
++
++	if content_size.Width != gpu.pool_size.Width || content_size.Height != gpu.pool_size.Height {
++		let _ =
++			pool.Recreate(&gpu.rt_device, DirectXPixelFormat::B8G8R8A8UIntNormalized, 2, content_size);
++		gpu.pool_size = content_size;
++	}
++
++	let surface = frame_guard
++		.0
++		.Surface()
++		.map_err(|e| win_err("WGC Surface", e))?;
++	let access = surface
++		.cast::<IDirect3DDxgiInterfaceAccess>()
++		.map_err(|e| win_err("WGC IDirect3DDxgiInterfaceAccess", e))?;
++	// SAFETY: `access` is a valid WinRT surface wrapper over a D3D11 2D texture.
++	let source_texture: ID3D11Texture2D = unsafe { access.GetInterface() }
++		.map_err(|e| win_err("WGC GetInterface<ID3D11Texture2D>", e))?;
++	let mut src_desc = D3D11_TEXTURE2D_DESC::default();
++	// SAFETY: `source_texture` is a valid COM texture interface and `src_desc`
++	// is writable.
++	unsafe { source_texture.GetDesc(&raw mut src_desc) };
++
++	let avail_w = (content_size.Width as u32).min(src_desc.Width);
++	let avail_h = (content_size.Height as u32).min(src_desc.Height);
++	if avail_w == 0 || avail_h == 0 {
++		return Ok(());
++	}
++
++	// SAFETY: `IsWindow`, `IsVisible`, `IsIconic`, and `GetWindowRect` validate
++	// the HWND scalar.
++	let valid_hwnd = unsafe {
++		IsWindow(raw_hwnd) != 0 && IsWindowVisible(raw_hwnd) != 0 && IsIconic(raw_hwnd) == 0
++	};
++	if !valid_hwnd {
++		return Err(DesktopError::window_not_found(format!(
++			"target window '{}' is no longer open or visible",
++			shared.target_id
++		)));
++	}
++	let mut win_rect = RECT::default();
++	// SAFETY: `win_rect` is writable and `raw_hwnd` was validated above.
++	let has_win_rect = unsafe { GetWindowRect(raw_hwnd, &raw mut win_rect) } != 0;
++	let frame_rect = window::frame_bounds(raw_hwnd);
++	let is_dialog = window::with_class_name(raw_hwnd, |c| c == "#32770");
++	let (crop_x, crop_y, copy_w, copy_h) = match (has_win_rect, frame_rect, is_dialog) {
++		(true, Some(fr), false) => {
++			let ox = (fr.left - win_rect.left).max(0) as u32;
++			let oy = (fr.top - win_rect.top).max(0) as u32;
++			let fw = (fr.right - fr.left).max(1) as u32;
++			let fh = (fr.bottom - fr.top).max(1) as u32;
++			if avail_w == fw && avail_h == fh {
++				// WGC normally excludes the invisible resize border already.
++				(0, 0, fw, fh)
++			} else if avail_w == (win_rect.right - win_rect.left) as u32
++				&& avail_h == (win_rect.bottom - win_rect.top) as u32
++				&& ox + fw <= avail_w
++				&& oy + fh <= avail_h
++			{
++				(ox, oy, fw.min(avail_w - ox), fh.min(avail_h - oy))
++			} else {
++				return Err(DesktopError::capture_failed(
++					"WGC surface geometry does not match the whole target window; use synchronous \
++					 capture",
++				));
++			}
++		},
++		(true, Some(fr), true) => {
++			let fw = (fr.right - fr.left).max(1) as u32;
++			let fh = (fr.bottom - fr.top).max(1) as u32;
++			(0, 0, fw.min(avail_w), fh.min(avail_h))
++		},
++		_ => (0, 0, avail_w, avail_h),
++	};
++	if copy_w == 0 || copy_h == 0 {
++		return Ok(());
++	}
++
++	let format_id = src_desc.Format.0 as u32;
++	let recreate_staging = !matches!(
++		gpu.staging.as_ref(),
++		Some(&(w, h, fmt, _)) if w == copy_w && h == copy_h && fmt == format_id
++	);
++	if recreate_staging {
++		let mut staging_desc = D3D11_TEXTURE2D_DESC::default();
++		staging_desc.Width = copy_w;
++		staging_desc.Height = copy_h;
++		staging_desc.MipLevels = 1;
++		staging_desc.ArraySize = 1;
++		staging_desc.Format = src_desc.Format;
++		staging_desc.SampleDesc = DXGI_SAMPLE_DESC { Count: 1, Quality: 0 };
++		staging_desc.Usage = D3D11_USAGE_STAGING;
++		staging_desc.BindFlags = 0;
++		staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
++		staging_desc.MiscFlags = 0;
++		let mut staging = None;
++		// SAFETY: `d3d_device` creates an owned CPU-readable staging texture of
++		// `copy_w x copy_h`.
++		unsafe {
++			gpu.d3d_device
++				.CreateTexture2D(&raw const staging_desc, None, Some(&mut staging))
++		}
++		.map_err(|e| win_err("WGC CreateTexture2D", e))?;
++		let staging = staging
++			.ok_or_else(|| DesktopError::capture_failed("WGC CreateTexture2D returned null"))?;
++		gpu.staging = Some((copy_w, copy_h, format_id, staging));
++	}
++
++	let (_, _, _, staging) = gpu.staging.as_ref().expect("staging ensured above");
++	let dst_resource: ID3D11Resource = staging
++		.cast()
++		.map_err(|e| win_err("WGC staging ID3D11Resource", e))?;
++	let src_resource: ID3D11Resource = source_texture
++		.cast()
++		.map_err(|e| win_err("WGC source ID3D11Resource", e))?;
++	let box_region = D3D11_BOX {
++		left:   crop_x,
++		top:    crop_y,
++		right:  crop_x + copy_w,
++		bottom: crop_y + copy_h,
++		front:  0,
++		back:   1,
++	};
++	// SAFETY: `box_region` is bounds-checked inside `src_desc`; `staging` is
++	// `copy_w x copy_h`.
++	unsafe {
++		gpu.d3d_context.CopySubresourceRegion(
++			Some(&dst_resource),
++			0,
++			0,
++			0,
++			0,
++			Some(&src_resource),
++			0,
++			Some(&raw const box_region),
++		);
++	}
++
++	let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
++	// SAFETY: `dst_resource` is a staging texture not currently mapped.
++	unsafe {
++		gpu.d3d_context
++			.Map(Some(&dst_resource), 0, D3D11_MAP_READ, 0, Some(&raw mut mapped))
++	}
++	.map_err(|e| win_err("WGC Map", e))?;
++	let _unmap_guard = MappedTextureGuard { context: &gpu.d3d_context, resource: &dst_resource };
++
++	let row_bytes = (copy_w as usize) * 4;
++	let min_pitch = u32::try_from(row_bytes)
++		.map_err(|_| DesktopError::capture_failed("WGC frame stride overflow"))?;
++	if mapped.RowPitch < min_pitch || mapped.pData.is_null() {
++		return Err(DesktopError::capture_failed("WGC mapped row pitch is smaller than frame width"));
++	}
++	let mut rgba = vec![0u8; (copy_h as usize) * row_bytes];
++	let src_ptr = mapped.pData.cast::<u8>();
++	let mut any_alpha = false;
++	for row in 0..(copy_h as usize) {
++		let src_offset = row * (mapped.RowPitch as usize);
++		// SAFETY: `Map` succeeded with `RowPitch >= copy_w * 4` for at least
++		// `copy_h` rows.
++		let src_row = unsafe { std::slice::from_raw_parts(src_ptr.add(src_offset), row_bytes) };
++		let dst_row = &mut rgba[row * row_bytes..(row + 1) * row_bytes];
++		for (s, d) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
++			d[0] = s[2];
++			d[1] = s[1];
++			d[2] = s[0];
++			d[3] = s[3];
++			if s[3] != 0 {
++				any_alpha = true;
++			}
++		}
++	}
++	if !any_alpha {
++		for px in rgba.chunks_exact_mut(4) {
++			px[3] = 255;
++		}
++	}
++	drop(_unmap_guard);
++	drop(frame_guard);
++
++	let raw_image = RgbaImage::from_raw(copy_w, copy_h, rgba)
++		.ok_or_else(|| DesktopError::capture_failed("WGC RgbaImage::from_raw failed"))?;
++	let image = frame::apply_image_caps(raw_image, &shared.caps)?;
++	let out_w = image.width();
++	let out_h = image.height();
++	let out_raw = image.into_raw();
++
++	let covered = capture::window_covered(&shared.target_id);
++	let screen_locked = session::screen_state(&DisplaySelector::Active).locked;
++	let blank = is_uniform_rgba(&out_raw, 2);
++
++	let mut state = shared.state.lock();
++	if shared.stopped.load(Ordering::Acquire) || state.closed {
++		return Ok(());
++	}
++	let (full, regions) = changed_regions(state.prev_raw.as_ref(), out_w, out_h, &out_raw);
++	let changed = !regions.is_empty();
++	let png = if changed {
++		Some(Arc::new(encode_fast_png(&out_raw, out_w, out_h)?))
++	} else {
++		None
++	};
++	let finished_at_ms = epoch_ms();
++	let capture_ms = started.elapsed().as_secs_f64() * 1000.0;
++
++	state.seq = state.seq.wrapping_add(1);
++	let seq = state.seq;
++	if changed {
++		state.prev_raw = Some((out_w, out_h, out_raw));
++		if let Some(ref encoded) = png {
++			state.latest_change = Some(StoredChange {
++				seq,
++				width: out_w,
++				height: out_h,
++				full,
++				regions: regions.clone(),
++				png: Arc::clone(encoded),
++			});
++		}
++	}
++	state.error = None;
++	state.latest = Some(StoredFrame {
++		seq,
++		width: out_w,
++		height: out_h,
++		coordinate_width: copy_w,
++		coordinate_height: copy_h,
++		started_at_ms,
++		finished_at_ms,
++		capture_ms,
++		changed,
++		full,
++		blank,
++		covered,
++		screen_locked,
++		regions,
++		png,
++	});
++	shared.wake.notify_all();
++	Ok(())
++}
++
++fn encode_fast_png(rgba: &[u8], width: u32, height: u32) -> CoreResult<Vec<u8>> {
++	let mut out = Vec::with_capacity(rgba.len() / 4);
++	let encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Sub);
++	encoder
++		.write_image(rgba, width, height, ExtendedColorType::Rgba8)
++		.map_err(|err| DesktopError::capture_failed(format!("WGC PNG encode failed: {err}")))?;
++	Ok(out)
++}
++
++fn is_uniform_rgba(rgba: &[u8], tolerance: u8) -> bool {
++	let Some(first) = rgba.chunks_exact(4).next() else {
++		return true;
++	};
++	rgba.chunks_exact(4).all(|px| {
++		px[0].abs_diff(first[0]) <= tolerance
++			&& px[1].abs_diff(first[1]) <= tolerance
++			&& px[2].abs_diff(first[2]) <= tolerance
++			&& px[3].abs_diff(first[3]) <= tolerance
++	})
++}
++
++fn changed_regions(
++	before: Option<&(u32, u32, Vec<u8>)>,
++	width: u32,
++	height: u32,
++	after: &[u8],
++) -> (bool, Vec<DesktopPixelRect>) {
++	let full_rect = vec![DesktopPixelRect { x: 0, y: 0, width, height }];
++	let Some((bw, bh, prev)) = before else {
++		return (true, full_rect);
++	};
++	if *bw != width || *bh != height || prev.len() != after.len() {
++		return (true, full_rect);
++	}
++	let cols = width.div_ceil(WGC_TILE) as usize;
++	let rows = height.div_ceil(WGC_TILE) as usize;
++	let mut dirty = vec![false; cols * rows];
++	let stride = (width as usize) * 4;
++	let mut count = 0usize;
++
++	for y in 0..(height as usize) {
++		let start = y * stride;
++		let row_a = &prev[start..start + stride];
++		let row_b = &after[start..start + stride];
++		if row_a == row_b {
++			continue;
++		}
++		let row_idx = y / (WGC_TILE as usize);
++		for col in 0..cols {
++			let idx = row_idx * cols + col;
++			if dirty[idx] {
++				continue;
++			}
++			let s = col * (WGC_TILE as usize) * 4;
++			let e = stride.min(s + (WGC_TILE as usize) * 4);
++			if row_a[s..e] != row_b[s..e] {
++				dirty[idx] = true;
++				count += 1;
++			}
++		}
++	}
++
++	if count == 0 {
++		return (false, Vec::new());
++	}
++
++	let mut seen = vec![false; dirty.len()];
++	let mut rects = Vec::new();
++	let mut queue = VecDeque::new();
++	for i in 0..dirty.len() {
++		if !dirty[i] || seen[i] {
++			continue;
++		}
++		let mut x0 = cols;
++		let mut y0 = rows;
++		let mut x1 = 0usize;
++		let mut y1 = 0usize;
++		seen[i] = true;
++		queue.push_back(i);
++		while let Some(j) = queue.pop_front() {
++			let cx = j % cols;
++			let cy = j / cols;
++			x0 = x0.min(cx);
++			y0 = y0.min(cy);
++			x1 = x1.max(cx);
++			y1 = y1.max(cy);
++			for (dx, dy) in [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)] {
++				let nx = cx as isize + dx;
++				let ny = cy as isize + dy;
++				if nx < 0 || ny < 0 || nx >= cols as isize || ny >= rows as isize {
++					continue;
++				}
++				let k = (ny as usize) * cols + (nx as usize);
++				if dirty[k] && !seen[k] {
++					seen[k] = true;
++					queue.push_back(k);
++				}
++			}
++		}
++		let rx = (x0 as u32) * WGC_TILE;
++		let ry = (y0 as u32) * WGC_TILE;
++		let rw = width.min(((x1 as u32) + 1) * WGC_TILE) - rx;
++		let rh = height.min(((y1 as u32) + 1) * WGC_TILE) - ry;
++		rects.push(DesktopPixelRect { x: rx, y: ry, width: rw, height: rh });
++	}
++
++	let union_rect = |a: DesktopPixelRect, b: DesktopPixelRect| -> DesktopPixelRect {
++		let x = a.x.min(b.x);
++		let y = a.y.min(b.y);
++		let right = (a.x + a.width).max(b.x + b.width);
++		let bottom = (a.y + a.height).max(b.y + b.height);
++		DesktopPixelRect { x, y, width: right - x, height: bottom - y }
++	};
++	while rects.len() > WGC_MAX_REGIONS {
++		let mut best: Option<(usize, usize, DesktopPixelRect, u64)> = None;
++		for i in 0..rects.len() {
++			for j in (i + 1)..rects.len() {
++				let u = union_rect(rects[i], rects[j]);
++				let u_area = u64::from(u.width) * u64::from(u.height);
++				let a_area = u64::from(rects[i].width) * u64::from(rects[i].height);
++				let b_area = u64::from(rects[j].width) * u64::from(rects[j].height);
++				let cost = u_area.saturating_sub(a_area + b_area);
++				if best.as_ref().is_none_or(|b| cost < b.3) {
++					best = Some((i, j, u, cost));
++				}
++			}
++		}
++		let Some((i, j, u, _)) = best else {
++			break;
++		};
++		rects.swap_remove(j);
++		rects.swap_remove(i);
++		rects.push(u);
++	}
++
++	let full = count == dirty.len();
++	(full, rects)
++}
 diff --git a/crates/natives/src/desktop/win32/window.rs b/crates/natives/src/desktop/win32/window.rs
-index 1a7912a..924339f 100644
+index 1a7912a550..0c2128ecf1 100644
 --- a/crates/natives/src/desktop/win32/window.rs
 +++ b/crates/natives/src/desktop/win32/window.rs
 @@ -38,9 +38,9 @@ use windows_sys::{
@@ -1555,6 +4976,15 @@ index 1a7912a..924339f 100644
  /// Class name of `hwnd`, or `<unknown>` when Win32 cannot report one.
  pub(super) fn class_name(hwnd: HWND) -> String {
  	with_class_name(hwnd, |class| {
+@@ -95,7 +119,7 @@ pub(super) fn class_name(hwnd: HWND) -> String {
+ 
+ /// Runs `inspect` on `hwnd`'s class name without heap allocation; the name is
+ /// empty when Win32 cannot report one.
+-fn with_class_name<R>(hwnd: HWND, inspect: impl FnOnce(&str) -> R) -> R {
++pub(super) fn with_class_name<R>(hwnd: HWND, inspect: impl FnOnce(&str) -> R) -> R {
+ 	let mut wide = [0u16; 256];
+ 	// SAFETY: the buffer is writable for its advertised length; Win32 validates
+ 	// the handle.
 @@ -114,9 +138,13 @@ fn with_class_name<R>(hwnd: HWND, inspect: impl FnOnce(&str) -> R) -> R {
  
  /// Whether `hwnd`'s top-level window currently owns the foreground.
@@ -1570,7 +5000,33 @@ index 1a7912a..924339f 100644
  }
  
  /// Whether `hwnd` is drawn by Chromium (its own class or a renderer child),
-@@ -738,10 +766,21 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
+@@ -263,9 +291,24 @@ fn occluder(hwnd: HWND) -> Option<RECT> {
+ 	}
+ }
+ 
++/// Whether `hwnd` is cloaked by DWM (another virtual desktop or suspended UWP).
++pub(super) fn is_cloaked(hwnd: HWND) -> bool {
++	let mut cloaked = 0u32;
++	// SAFETY: `DwmGetWindowAttribute` validates `hwnd` and writes `cloaked`.
++	unsafe {
++		DwmGetWindowAttribute(
++			hwnd,
++			DWMWA_CLOAKED as u32,
++			(&raw mut cloaked).cast(),
++			size_of::<u32>() as u32,
++		) >= 0
++			&& cloaked != 0
++	}
++}
++
+ /// The part of `hwnd` Windows draws on screen, in physical pixels: DWM's
+ /// frame bounds, which leave out the invisible resize borders.
+-fn frame_bounds(hwnd: HWND) -> Option<RECT> {
++pub(super) fn frame_bounds(hwnd: HWND) -> Option<RECT> {
+ 	let mut rect = RECT::default();
+ 	// SAFETY: both calls validate the handle and write one RECT.
+ 	let read = unsafe {
+@@ -738,10 +781,21 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
  /// `WS_EX_NOACTIVATE` (explicit `SetForegroundWindow` bypasses it), disabling
  /// foreign windows (synchronous, racy and potentially permanent on a hang), or
  /// restoring focus afterward (already disturbed the user and changed z-order).
@@ -1594,7 +5050,7 @@ index 1a7912a..924339f 100644
  			|| with_class_name(root, |class| is_chromium_class(class) || is_wpf_class(class))
  			|| has_chromium_descendant(root))
  	{
-@@ -816,14 +855,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
+@@ -816,14 +870,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
  		)
  }
  
@@ -1613,17 +5069,18 @@ index 1a7912a..924339f 100644
  pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	let id = hwnd.expose_provenance();
  	if let Some(reason) = uipi_block(hwnd) {
-@@ -834,8 +869,7 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+@@ -834,8 +884,8 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	// SAFETY: GetWindowLongW only queries the handle.
  	let kind = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & 0xf;
  	let checkable = native_auto_button(hwnd);
 -	let send = |message| send_message_within(hwnd, message, 0, 0, false, operation_wait_ms());
 -	let check_state = || send(BM_GETCHECK).ok();
-+	let check_state = || send_message_within(hwnd, BM_GETCHECK, 0, 0, false, operation_wait_ms()).ok();
++	let check_state =
++		|| send_message_within(hwnd, BM_GETCHECK, 0, 0, false, operation_wait_ms()).ok();
  	let before = if checkable {
  		Some(check_state().ok_or_else(|| {
  			DesktopError::input_failed(format!(
-@@ -858,48 +892,49 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+@@ -858,48 +908,64 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	// The point past which a fenced AX request reports `AxUnconfirmed` rather
  	// than `Timeout` if its reply wait ends: from here the click may land.
  	control::dispatching()?;
@@ -1653,7 +5110,9 @@ index 1a7912a..924339f 100644
  		return Err(DesktopError::input_failed(format!(
 -			"button {id} answered BM_CLICK but did not report its check state afterwards, so the \
 -			 click may have taken effect; inspect the target before clicking again"
--		)));
++			"Windows could not queue BM_CLICK for button {id}: {}; no click was sent",
++			std::io::Error::last_os_error()
+ 		)));
 -	};
 -	let taken = if kind as i32 == BS_AUTORADIOBUTTON {
 -		after == BST_CHECKED as isize
@@ -1663,22 +5122,29 @@ index 1a7912a..924339f 100644
 -	if !taken {
 -		let state = if kind as i32 == BS_AUTORADIOBUTTON {
 -			"it was not checked after the click"
--		} else {
--			"its check state did not change"
--		};
--		return Err(DesktopError::input_failed(format!(
--			"button {id} answered BM_CLICK but {state}; the app may have refused the click"
-+			"Windows could not queue BM_CLICK for button {id}: {}; no click was sent",
-+			std::io::Error::last_os_error()
- 		)));
- 	}
--	Ok(())
++	}
 +	let Some(before) = before else { return Ok(()) };
 +	let radio = kind as i32 == BS_AUTORADIOBUTTON;
 +	confirm_queued_click(
 +		hwnd,
-+		|| check_state().map(|after| if radio { after == BST_CHECKED as isize } else { after != before }),
-+		if radio { "it was not checked" } else { "its check state did not change" },
++		|| {
++			check_state().map(|after| {
++				if radio {
++					after == BST_CHECKED as isize
++				} else {
++					after != before
++				}
++			})
++		},
++		if radio {
++			"it was not checked"
+ 		} else {
+ 			"its check state did not change"
+-		};
+-		return Err(DesktopError::input_failed(format!(
+-			"button {id} answered BM_CLICK but {state}; the app may have refused the click"
+-		)));
++		},
 +	)
 +}
 +
@@ -1696,23 +5162,27 @@ index 1a7912a..924339f 100644
 +		match changed() {
 +			Some(true) => return Ok(()),
 +			Some(false) => {},
-+			None => return Err(DesktopError::input_failed(format!(
-+				"button {id} did not report its check state after BM_CLICK was queued; the click \
-+				 may have taken effect. Inspect the target before clicking again."
-+			))),
++			None => {
++				return Err(DesktopError::input_failed(format!(
++					"button {id} did not report its check state after BM_CLICK was queued; the click \
++					 may have taken effect. Inspect the target before clicking again."
++				)));
++			},
 +		}
 +		let remaining = deadline.saturating_duration_since(Instant::now());
 +		if remaining.is_zero() {
 +			return Err(DesktopError::input_failed(format!(
-+				"BM_CLICK was queued for button {id}, but {unchanged}; inspect the target before clicking again"
++				"BM_CLICK was queued for button {id}, but {unchanged}; inspect the target before \
++				 clicking again"
 +			)));
 +		}
 +		control::wait(remaining.min(Duration::from_millis(10)))?;
-+	}
+ 	}
+-	Ok(())
  }
  
  #[cfg(test)]
-@@ -1158,6 +1193,7 @@ pub(super) mod tests {
+@@ -1158,6 +1224,7 @@ pub(super) mod tests {
  		static MOVE_ON_CHECK: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
  		static DESTROY_ON_CLICK: Cell<bool> = const { Cell::new(false) };
  		static CLICK_MESSAGES: Cell<usize> = const { Cell::new(0) };
@@ -1720,18 +5190,19 @@ index 1a7912a..924339f 100644
  		static PRESSED_AT: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
  	}
  
-@@ -1218,6 +1254,10 @@ pub(super) mod tests {
+@@ -1218,6 +1285,11 @@ pub(super) mod tests {
  	) -> LRESULT {
  		if message == BM_CLICK {
  			CLICK_MESSAGES.with(|clicks| clicks.set(clicks.get() + 1));
 +			// SAFETY: only checks the current thread's dispatch context.
-+			if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::InSendMessageEx(null_mut()) } != 0 {
++			if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::InSendMessageEx(null_mut()) } != 0
++			{
 +				SYNC_CLICKS.with(|clicks| clicks.set(clicks.get() + 1));
 +			}
  		}
  		if message == WM_LBUTTONDOWN {
  			let point = (i32::from(lparam as i16), i32::from((lparam >> 16) as i16));
-@@ -1328,6 +1368,7 @@ pub(super) mod tests {
+@@ -1328,6 +1400,7 @@ pub(super) mod tests {
  	/// pressed ([`pressed_at`]) from now on.
  	pub(in crate::desktop::win32) fn record(button: HWND) {
  		CLICK_MESSAGES.with(|clicks| clicks.set(0));
@@ -1739,7 +5210,7 @@ index 1a7912a..924339f 100644
  		PRESSED_AT.with(|pressed| pressed.set(None));
  		subclass(button, Some(recording_button));
  	}
-@@ -1340,13 +1381,17 @@ pub(super) mod tests {
+@@ -1340,13 +1413,17 @@ pub(super) mod tests {
  		CLICK_MESSAGES.with(Cell::get)
  	}
  
@@ -1758,7 +5229,7 @@ index 1a7912a..924339f 100644
  		let fixture = ButtonThread::new();
  		let parent_id = fixture.run(|| button_parent() as usize);
  		let parent = parent_id as HWND;
-@@ -1357,14 +1402,16 @@ pub(super) mod tests {
+@@ -1357,14 +1434,16 @@ pub(super) mod tests {
  		unsafe {
  			let check = |button| SendMessageW(button, BM_GETCHECK, 0, 0);
  
@@ -1778,7 +5249,7 @@ index 1a7912a..924339f 100644
  			EnableWindow(pushed, 0);
  			assert_eq!(native_button(pushed), Some(NativeButton::Disabled));
  			// A pointer click on a Win32 owner-drawn button stays a click at
-@@ -1434,7 +1481,7 @@ pub(super) mod tests {
+@@ -1434,7 +1513,7 @@ pub(super) mod tests {
  	}
  
  	#[test]
@@ -1787,7 +5258,7 @@ index 1a7912a..924339f 100644
  		let parent = button_parent();
  		let pushed = button(parent, "BUTTON", BS_PUSHBUTTON as u32);
  		// Observe the routing decision, without entering a modal handler or
-@@ -1490,6 +1537,74 @@ pub(super) mod tests {
+@@ -1490,6 +1569,112 @@ pub(super) mod tests {
  		}
  	}
  
@@ -1802,28 +5273,53 @@ index 1a7912a..924339f 100644
 +			let class = wide("Chrome_WidgetWin_8");
 +			// SAFETY: the class name is valid for registration and creation.
 +			let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
-+			assert_ne!(unsafe {
-+				RegisterClassW(&WNDCLASSW {
-+					lpfnWndProc: Some(DefWindowProcW),
-+					hInstance: instance,
-+					lpszClassName: class.as_ptr(),
-+					..Default::default()
-+				})
-+			}, 0);
++			assert_ne!(
++				unsafe {
++					RegisterClassW(&WNDCLASSW {
++						lpfnWndProc: Some(DefWindowProcW),
++						hInstance: instance,
++						lpszClassName: class.as_ptr(),
++						..Default::default()
++					})
++				},
++				0
++			);
 +			let host = window("STATIC", rect(-30_000, -30_000, -29_800, -29_800));
 +			let create = |style, extended, visible| {
 +				// SAFETY: the fixture owns the host and the class name is live.
 +				let hwnd = unsafe {
-+					CreateWindowExW(extended, class.as_ptr(), class.as_ptr(), style,
-+						-30_000, -30_000, 120, 80, host, null_mut(), instance, std::ptr::null())
++					CreateWindowExW(
++						extended,
++						class.as_ptr(),
++						class.as_ptr(),
++						style,
++						-30_000,
++						-30_000,
++						120,
++						80,
++						host,
++						null_mut(),
++						instance,
++						std::ptr::null(),
++					)
 +				};
 +				assert!(!hwnd.is_null());
 +				if visible {
 +					// SAFETY: show only the owned window, without activating it.
-+					assert_ne!(unsafe {
-+						SetWindowPos(hwnd, null_mut(), 0, 0, 0, 0,
-+							SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER)
-+					}, 0);
++					assert_ne!(
++						unsafe {
++							SetWindowPos(
++								hwnd,
++								null_mut(),
++								0,
++								0,
++								0,
++								0,
++								SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE | SWP_NOZORDER,
++							)
++						},
++						0
++					);
 +				}
 +				hwnd.expose_provenance()
 +			};
@@ -1834,13 +5330,21 @@ index 1a7912a..924339f 100644
 +				assert_ne!(IsWindowVisible(popup as HWND), 0);
 +				assert_ne!(IsWindowEnabled(host), 0);
 +			}
-+			(host.expose_provenance(), create(WS_POPUP, 0, false),
-+				create(WS_POPUP, WS_EX_NOACTIVATE, true), popup,
-+				create(WS_POPUP | WS_CAPTION, 0, true))
++			(
++				host.expose_provenance(),
++				create(WS_POPUP, 0, false),
++				create(WS_POPUP, WS_EX_NOACTIVATE, true),
++				popup,
++				create(WS_POPUP | WS_CAPTION, 0, true),
++			)
 +		});
 +
 +		let automation = UIAutomation::new().unwrap();
-+		let element = |id| automation.element_from_handle(Handle::from(id as isize)).unwrap();
++		let element = |id| {
++			automation
++				.element_from_handle(Handle::from(id as isize))
++				.unwrap()
++		};
 +		let mut ax = Win32Ax::new_initialized();
 +		for (id, expected) in [(hidden, host), (proxy, host), (popup, popup), (modal, modal)] {
 +			assert_eq!(ax.host_root(&element(id)), Some(expected as HWND));
@@ -1848,13 +5352,18 @@ index 1a7912a..924339f 100644
 +		assert!(!in_front(popup as HWND, host as HWND));
 +		assert!(!in_front(host as HWND, popup as HWND));
 +		assert_ne!(foreground_root(), Some(popup as HWND));
-+		let refusal = ax.perform(&AxHandle::Uia(element(popup), None), "press").unwrap_err();
++		let refusal = ax
++			.perform(&AxHandle::Uia(element(popup), None), "press")
++			.unwrap_err();
 +		assert_eq!(refusal.code, ErrorCode::BackgroundUnavailable);
 +		assert!(refusal.message.starts_with(&format!("window {popup} ")), "{refusal:?}");
 +		fixture.run(move || {
 +			// SAFETY: the fixture owns the host and its popups.
 +			unsafe { EnableWindow(host as HWND, 0) };
-+			assert_eq!(ensure_pattern_safe(host as HWND, true).unwrap_err().code, ErrorCode::InputFailed);
++			assert_eq!(
++				ensure_pattern_safe(host as HWND, true).unwrap_err().code,
++				ErrorCode::InputFailed
++			);
 +			unsafe { DestroyWindow(host as HWND) };
 +		});
 +	}
@@ -1862,3 +5371,141 @@ index 1a7912a..924339f 100644
  	/// Posted to the WPF window: it prints `mark` after queued WPF clicks.
  	const MARK: u32 = WM_APP + 7;
  	/// Posted to the WPF window: it opens its context menu.
+diff --git a/packages/natives/native/index.d.ts b/packages/natives/native/index.d.ts
+index bcbcc267c5..934a6e3cbe 100644
+--- a/packages/natives/native/index.d.ts
++++ b/packages/natives/native/index.d.ts
+@@ -72,6 +72,8 @@ export declare class DesktopSession {
+    * release never count, so a rise tells the host the user stopped the work.
+    */
+   get escapeStops(): number
++  /** Drains advisory verification warnings without waiting behind native work. */
++  get verificationWarnings(): Array<string>
+   listDisplays(): Promise<Array<DesktopDisplay>>
+   listWindows(): Promise<Array<DesktopWindow>>
+   listApplications(options?: ApplicationQuery | undefined | null): Promise<Array<Application>>
+@@ -153,6 +155,12 @@ export declare class DesktopSession {
+   axType(reference: string, text: string, opts?: PointerOptions | undefined | null): Promise<DesktopTypeResult>
+   /** Presses a key chord in the element once it holds keyboard focus. */
+   axKeyChord(reference: string, keys: Array<string>, opts?: PointerOptions | undefined | null): Promise<DesktopFocusReturn | undefined | null>
++  beginTakeoverLease(target: string, options?: TakeoverLeaseOptions | undefined | null): Promise<TakeoverLeaseResult>
++  endTakeoverLease(cancelled?: boolean | undefined | null, settleMs?: number | undefined | null): Promise<DesktopFocusReturn | undefined | null>
++  takeoverBatch(target: string, steps: Array<TakeoverBatchStep>, options?: TakeoverBatchOptions | undefined | null): Promise<TakeoverBatchResult>
++  wgcStart(target: string, caps?: CaptureCaps | undefined | null): Promise<undefined>
++  wgcWaitFrame(target: string, sinceSeq: number, timeoutMs: number): Promise<DesktopWgcFrame | undefined | null>
++  wgcStop(target: string): Promise<boolean>
+   /**
+    * Immediately cancel operations submitted before this call. Later
+    * operations may proceed.
+@@ -1681,6 +1689,8 @@ export interface AxNode {
+   description?: string
+   enabled: boolean
+   focused: boolean
++  selected?: boolean
++  checked?: string
+   x?: number
+   y?: number
+   width?: number
+@@ -2130,6 +2140,13 @@ export interface DesktopObservation {
+   accessibility: AxSnapshot
+ }
+ 
++export interface DesktopPixelRect {
++  x: number
++  y: number
++  width: number
++  height: number
++}
++
+ export interface DesktopPoint {
+   x: number
+   y: number
+@@ -2191,6 +2208,12 @@ export interface DesktopSessionOptions {
+    * sessions that wait for its input/focus control.
+    */
+   agentId?: string
++  /**
++   * Report pointer/focus verification failures without preventing delivery.
++   * Physical Escape, cancellation, permissions and invalid targets still stop
++   * input.
++   */
++  advisoryVerification?: boolean
+ }
+ 
+ /** What a typing call did. */
+@@ -2208,6 +2231,26 @@ export interface DesktopTypeResult {
+   focusReturn?: DesktopFocusReturn
+ }
+ 
++export interface DesktopWgcFrame {
++  seq: number
++  width: number
++  height: number
++  coordinateWidth: number
++  coordinateHeight: number
++  startedAtMs: number
++  finishedAtMs: number
++  captureMs: number
++  changed: boolean
++  full: boolean
++  blank: boolean
++  covered: boolean
++  screenLocked: boolean
++  regions: Array<DesktopPixelRect>
++  png?: Uint8Array
++  closed: boolean
++  error?: string
++}
++
+ /** One capturable top-level window in global logical desktop coordinates. */
+ export interface DesktopWindow {
+   /**
+@@ -5316,6 +5359,48 @@ export interface TaggedProcess {
+   envValue?: string
+ }
+ 
++export interface TakeoverBatchOptions {
++  maxLeaseMs?: number
++  stepDelayMs?: number
++  settleMs?: number
++}
++
++export interface TakeoverBatchResult {
++  completed: number
++  total: number
++  stepMs: Array<number>
++  focusReturn?: DesktopFocusReturn
++  textUnconfirmed?: string
++  error?: string
++  errorCode?: string
++}
++
++export interface TakeoverBatchStep {
++  kind: string
++  x?: number
++  y?: number
++  dx?: number
++  dy?: number
++  path?: Array<DesktopPoint>
++  button?: string
++  count?: number
++  modifiers?: Array<string>
++  keys?: Array<string>
++  text?: string
++  waitMs?: number
++}
++
++export interface TakeoverLeaseOptions {
++  maxLeaseMs?: number
++  withCursor?: boolean
++}
++
++export interface TakeoverLeaseResult {
++  target: string
++  previousPid?: number
++  activated: boolean
++}
++
+ /** Options for [`TextPredictor::new`]. */
+ export interface TextPredictorOptions {
+   /** Engine: `ngram`, `smollm`, or `apple`. */

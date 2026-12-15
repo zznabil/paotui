@@ -1,0 +1,73 @@
+{
+ "wallMs": 1071,
+ "modelCalls": 0,
+ "estimatedPlannerTurns": 1,
+ "isError": true,
+ "report": {
+  "status": "stopped",
+  "target": "5507760",
+  "steps": [
+   {
+    "step": 1,
+    "action": "focus",
+    "lookup": {
+     "via": "search",
+     "ms": 278,
+     "waitedMs": 279.2
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "ms": 784.4,
+    "status": "failed",
+    "error": "InputFailed: Windows refused to activate the exact target window 5507760; no input was sent"
+   },
+   {
+    "step": 2,
+    "action": "set_value",
+    "status": "not_run"
+   },
+   {
+    "step": 3,
+    "action": "keys",
+    "status": "not_run"
+   },
+   {
+    "step": 4,
+    "action": "verify",
+    "status": "not_run"
+   }
+  ],
+  "ms": 784.4,
+  "modelTurns": 1,
+  "cache": {
+   "hits": 0,
+   "misses": 1,
+   "stale": 0,
+   "reacquired": 0,
+   "full": 1,
+   "invalidated": 0
+  },
+  "stoppedAt": 1,
+  "verificationWarnings": [],
+  "inputVerification": {
+   "blocking": false,
+   "captures": [
+    {
+     "phase": "before",
+     "target": "5507760",
+     "captured": true
+    },
+    {
+     "phase": "after",
+     "target": "5507760",
+     "captured": true
+    }
+   ],
+   "warnings": []
+  }
+ },
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}
