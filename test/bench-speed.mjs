@@ -4,12 +4,13 @@
 // live-perception, sequence and gesture tools. Both use the same fixtures and checks.
 // It never stores screen pixels: only timings, counts and read-back status text.
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, cpus, totalmem } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startServer, textOf } from "./client.mjs";
 import { inputObserver } from "./input-observer.mjs";
+import { ownedRoot } from "./owned-foreground-identity.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((out, v, i, all) => (v.startsWith("--") ? [...out, [v.slice(2), all[i + 1]]] : out), []));
@@ -17,6 +18,8 @@ const root = path.resolve(args.root ?? path.join(here, ".."));
 const flow = args.flow ?? "tools";
 const reps = Number(args.reps ?? 5);
 const only = args.only ? new Set(args.only.split(",")) : undefined;
+const startupFamily=only?.size===1?[...only][0]:undefined;
+const startupKind=['clock','outline','diagram'].includes(startupFamily)?'canvas':startupFamily==='draft'?'draft':'queue';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const unattended = args.unattended === "true";
 const ownerMode = args["owner-ready"] === "true" || unattended;
@@ -36,9 +39,11 @@ const scratch = mkdtempSync(path.join(tmpdir(), "paotui-speed-"));
 readyFile = path.join(scratch,"operator-ready");
 const children = [];
 function fixture(title, mode) {
+ const identityFile=path.join(scratch,title+'-identity.json');
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
-	const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"),
-		...(unattended && title.endsWith("-queue") ? [] : ["-NoActivate"]), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(ownerMode && !unattended && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: ["ignore", "ignore", "pipe"], windowsHide: !(unattended && title.endsWith("-queue")) });
+	const child = spawn(process.env.PAOTUI_FIXTURE_EXE ?? "powershell.exe", [...(process.env.PAOTUI_FIXTURE_EXE ? [] : ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1")]),
+  ...(unattended && title.endsWith('-'+startupKind) ? [] : ["-NoActivate"]), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(process.env.PAOTUI_FIXTURE_EXE?['-IdentityFile',identityFile]:[]), ...(ownerMode && !unattended && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: ["ignore", "ignore", "pipe"], windowsHide: !(unattended && title.endsWith('-'+startupKind)) });
+	child.identityFile=identityFile;
 	child.fixtureError = "";
 	child.stderr.on("data", data => { child.fixtureError = (child.fixtureError + data).slice(-4000); });
 	children.push(child);
@@ -47,6 +52,7 @@ function fixture(title, mode) {
 const stopAll = () => {
 	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 };
+function foregroundRoot(state){const live=children.filter(c=>c.exitCode===null);return ownedRoot(state,live.map(c=>c.pin).filter(Boolean),live.flatMap(c=>{try{return[JSON.parse(readFileSync(c.identityFile,'utf8'))]}catch{return[]}}))}
 
 const env = { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_AUDIT_WINDOW_ONLY: "1", PAOTUI_DATA_DIR: path.join(scratch, "data"), ...(ownerMode ? {PAOTUI_STOP_ON_REFUSAL:"1"} : {}) };
 const server = startServer(env, root);
@@ -60,15 +66,14 @@ async function call(name, a = {}) {
 		if (ownerStop) throw ownerStop;
 		const state = await observer.snapshot();
 		before=state;
-		const windows = children.map(c=>c.pid);
-		if (!windows.includes(state.pid)) throw (ownerStop=Error("Unexpected foreground; validation stopped without input"));
+		if (!foregroundRoot(state)) throw (ownerStop=Error("Unexpected foreground; validation stopped without input"));
 		if(state.held.length && active.size===0)throw(ownerStop=Error("Held input before call; validation stopped"));
 	}
 	const t0 = performance.now();
 	let r;
 	if (ownerArmed) {const job=server.start(name,a);active.add(job.id);try{r=await job.reply;}finally{active.delete(job.id)}}
 	else r=await server.call(name,a);
-	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();if(after.foreground!==before.foreground||after.pid!==before.pid)throw(ownerStop=Error("Unexpected focus or failed hand-back; validation stopped"));}
+	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();const a=foregroundRoot(after),b=foregroundRoot(before);if(!a||!b||a.id!==b.id||a.pid!==b.pid)throw(ownerStop=Error("Unexpected focus or failed hand-back; validation stopped"));}
 	const ms = performance.now() - t0;
 	const responseText = ownerMode ? textOf(r).replace(/Foreground is currently held by[^\n]*/g, "Unrelated foreground title omitted") : textOf(r);
 	calls.push({ name, ms, error: !!r.isError, ...(r.isError ? { errorText: responseText, ...(!ownerMode ? {structured:r.structuredContent} : {}) } : {}) });
@@ -103,7 +108,7 @@ async function owned(child, title) {
 	do {
 		const r = await call("list_windows", { title });
 		const w = r.json?.find(x => x.pid === child.pid && x.title === title);
-		if (w) return w;
+		if (w) {child.pin=w;return w;}
 		if (child.exitCode !== null || child.signalCode !== null || ownerStop) break;
 		await sleep(100);
 	} while (performance.now() < until);
@@ -116,7 +121,7 @@ async function waitFor(target, query, ms = 10000) {
 		if (r.json?.[0]) return r.json[0];
 		await sleep(100);
 	}
-	throw new Error(`fixture element ${JSON.stringify(query)} did not appear`);
+	throw new Error(`fixture element ${JSON.stringify(query)} did not appear: ${children.map(c=>c.fixtureError).filter(Boolean).join(" ")}`);
 }
 
 // ---------- tasks ----------
@@ -313,20 +318,22 @@ try {
 		if (unattended) {
 			if (ownerStop) throw ownerStop;
 			const startup = await observer.snapshot();
-			if (String(startup.foreground) !== String(wins.queue.id) || startup.pid !== wins.queue.pid)
+   if (String(startup.foreground) !== String(wins[startupKind].id) || startup.pid !== wins[startupKind].pid)
 				throw Error("Windows refused normal fixture startup foreground; no activation retry or input sent");
 		} else while (!existsSync(readyFile)) {if(performance.now()>deadline)throw Error("Owner readiness timeout; nothing sent");await sleep(100)}
 		let state=await observer.snapshot();
 		const physical=state.physical;
 		while(state.idleMs<5000){await sleep(50);state=await observer.snapshot();if(state.physical!==physical)throw Error("User activity during quiet admission; nothing sent")}
-		if(state.held.length||String(state.foreground)!==String(wins.queue.id)||state.pid!==wins.queue.pid)throw Error("Owner handoff identity or held-input check failed; nothing sent");
+  const admissionWin=unattended?wins[startupKind]:wins.queue;
+  if(state.held.length||String(state.foreground)!==String(admissionWin.id)||state.pid!==admissionWin.pid)throw Error("Owner handoff identity or held-input check failed; nothing sent");
 		ownerArmed=true;
 		focusTimer=setInterval(async()=>{
 			if(!ownerArmed||focusChecking||ownerStop)return;focusChecking=true;
-			try{const s=await observer.snapshot();if(!children.some(c=>c.pid===s.pid&&c.exitCode===null)){ownerStop=Error("Unexpected foreground during call; stopped");for(const id of active)server.cancel(id)}}
+   try{const s=await observer.snapshot();if(!foregroundRoot(s)){ownerStop=Error(`Unexpected foreground during call; stopped (HWND ${s.foreground}, PID ${s.pid}, root ${s.root}/${s.rootPid}${s.image?`, isolated image ${s.image}`:''})`);for(const id of active)server.cancel(id)}}
 			catch(error){ownerStop=error;for(const id of active)server.cancel(id)}finally{focusChecking=false}
 		},20);
-		const url="https://example.test/owner-cold-input";
+  if(!unattended||!startupFamily||startupFamily==='queue'){
+  const url="https://example.test/owner-cold-input";
 		const cold=await call("run_sequence",{target:String(wins.queue.id),steps:[
 			{action:"focus",find:{role:"textfield",title:"URL",exact:true},expect:{focused:true}},
 			{action:"type",find:{role:"textfield",title:"URL",exact:true},text:url,expect:{value:url}},
@@ -334,6 +341,7 @@ try {
 		]});
 		coldInput={ms:cold.ms,ok:!cold.r.isError,detail:receipts(cold)};
 		fail(cold,"cold owned input");
+  }
 	}
 	if (flow === "fast") fail(await call("live_start", { target: String(wins.canvas.id) }), "live_start");
 	 taskFamilies: for (const [name, run] of Object.entries(tasks)) {
@@ -349,7 +357,9 @@ try {
 			const own = calls.slice(start);
 			rows.push({ ms, ok: out.ok, turns: out.turns, calls: own.length, errors: own.filter(c => c.error).length, detail: out.detail });
 			process.stderr.write(`${name} #${i}: ${out.ok ? "ok" : "FAIL"} ${ms.toFixed(0)} ms turns=${out.turns}${out.detail && (!out.ok || process.env.BENCH_VERBOSE) ? ` ${out.detail}` : ""}\n`);
-			if(ownerMode&&!out.ok){ownerStop??=Error("Task failed or refused; no automatic retry");results[name]={wall:stats(rows.map(r=>r.ms)),success:rows.filter(r=>r.ok).length,reps,turns:stats(rows.map(r=>r.turns)),rows};break taskFamilies}
+   if(ownerMode&&!out.ok){
+    if(!ownerStop&&win&&/ValueUnconfirmed/.test(out.detail??''))try{const read=await server.call('ax_find',{target:String(win.id),role:'textfield',limit:20});out.readBack=JSON.parse(textOf(read));rows.at(-1).readBack=out.readBack}catch{}
+    ownerStop??=Error("Task failed or refused; no automatic retry");results[name]={wall:stats(rows.map(r=>r.ms)),success:rows.filter(r=>r.ok).length,reps,turns:stats(rows.map(r=>r.turns)),rows};break taskFamilies}
 		}
 		results[name] = { wall: stats(rows.map(r => r.ms)), success: rows.filter(r => r.ok).length, reps, turns: stats(rows.map(r => r.turns)), rows };
 	}
@@ -369,7 +379,7 @@ try {
 	if (flow === "fast"&&!ownerStop) await call("live_stop", {});
 } catch(error) {
 	if(!ownerMode)throw error;
-	ownerStop=error;
+ ownerStop??=error;
 } finally {
 	ownerArmed=false;
 	clearInterval(focusTimer);

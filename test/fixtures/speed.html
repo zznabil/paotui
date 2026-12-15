@@ -48,6 +48,7 @@ const mode = (location.hash || "#queue").slice(1);
 const [name, arg] = mode.split("-");
 $(name === "session" ? "canvas" : name).classList.add("on");
 if(name === "session") {
+ let keyEvents=0;document.addEventListener('keydown',()=>window.chrome?.webview?.postMessage({type:'key-count',count:++keyEvents}));
 	const nav=document.createElement("nav");document.body.prepend(nav);
 	for(const mode of ["queue","canvas","tick"]){const b=document.createElement("button");b.textContent=`Fixture ${mode}`;b.onclick=()=>{for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id===mode)};nav.append(b)}
 }

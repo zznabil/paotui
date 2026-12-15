@@ -1,0 +1,181 @@
+{
+ "when": "2026-12-15T17:09:10.114Z",
+ "modelCalls": 0,
+ "physicalEscape": {
+  "performed": false
+ },
+ "cases": {
+  "coldPointer": {
+   "ok": true,
+   "ms": 669.9198000000006
+  },
+  "throughput": {
+   "callMs": {
+    "n": 5,
+    "first": 436.3154000000004,
+    "p50": 217.67330000000038,
+    "p95": 436.3154000000004,
+    "samples": [
+     436.3154000000004,
+     217.79589999999916,
+     217.67330000000038,
+     182.17069999999967,
+     216.46580000000085
+    ]
+   },
+   "verifiedPlacements": 120,
+   "actionsPerSecond": {
+    "n": 5,
+    "first": 55.006080463811216,
+    "p50": 110.25697685476335,
+    "p95": 131.74456704618274,
+    "samples": [
+     55.006080463811216,
+     110.19491184177522,
+     110.25697685476335,
+     131.74456704618274,
+     110.87201765821624
+    ]
+   }
+  },
+  "syntheticCancellation": {
+   "replyMs": {
+    "n": 5,
+    "first": 5.454499999999825,
+    "p50": 4.482199999999466,
+    "p95": 11.187200000000303,
+    "samples": [
+     5.454499999999825,
+     11.187200000000303,
+     4.482199999999466,
+     4.109599999999773,
+     3.4871000000002823
+    ]
+   },
+   "heldInputReleased": 5,
+   "physical": false
+  },
+  "enter": {
+   "sequenceMs": {
+    "n": 5,
+    "first": 401.6805000000004,
+    "p50": 401.6805000000004,
+    "p95": 459.6209999999992,
+    "samples": [
+     401.6805000000004,
+     430.52160000000003,
+     398.9983999999986,
+     459.6209999999992,
+     394.71080000000075
+    ]
+   },
+   "enterStepMs": {
+    "n": 5,
+    "first": 102.6,
+    "p50": 104.7,
+    "p95": 151.9,
+    "samples": [
+     102.6,
+     149.6,
+     102.5,
+     151.9,
+     104.7
+    ]
+   },
+   "verified": 5,
+   "seed": "typed into initially empty fixture field; no value-write retry"
+  },
+  "inputDigit": {
+   "verified": 5,
+   "rows": [
+    {
+     "sent": 1797354559211,
+     "actionMs": 181.2391000000007,
+     "decisionToFreshMs": 219,
+     "pipeMs": 215,
+     "freshReadMs": 35.06049999999959,
+     "inputSeq": 2,
+     "confirmedInputSeq": 2,
+     "replyToFreshSeq": 6,
+     "beforeSeq": 1,
+     "silentSeq": 6
+    },
+    {
+     "sent": 1797354560174,
+     "actionMs": 185.21379999999954,
+     "decisionToFreshMs": 238,
+     "pipeMs": 232,
+     "freshReadMs": 49.00580000000082,
+     "inputSeq": 4,
+     "confirmedInputSeq": 4,
+     "replyToFreshSeq": 10,
+     "beforeSeq": 6,
+     "silentSeq": 10
+    },
+    {
+     "sent": 1797354560924,
+     "actionMs": 186.16620000000148,
+     "decisionToFreshMs": 220,
+     "pipeMs": 159,
+     "freshReadMs": 30.76459999999861,
+     "inputSeq": 6,
+     "confirmedInputSeq": 6,
+     "replyToFreshSeq": 12,
+     "beforeSeq": 10,
+     "silentSeq": 12
+    },
+    {
+     "sent": 1797354561641,
+     "actionMs": 188.6291000000001,
+     "decisionToFreshMs": 224,
+     "pipeMs": 221,
+     "freshReadMs": 32.99499999999898,
+     "inputSeq": 8,
+     "confirmedInputSeq": 8,
+     "replyToFreshSeq": 15,
+     "beforeSeq": 12,
+     "silentSeq": 15
+    },
+    {
+     "sent": 1797354562396,
+     "actionMs": 182.32829999999922,
+     "decisionToFreshMs": 219,
+     "pipeMs": 215,
+     "freshReadMs": 34.1247000000003,
+     "inputSeq": 10,
+     "confirmedInputSeq": 10,
+     "replyToFreshSeq": 18,
+     "beforeSeq": 15,
+     "silentSeq": 18
+    }
+   ],
+   "pipeFrames": 18
+  },
+  "midLeaseWedge": {
+   "handBackMs": 9983.8715,
+   "callMs": 15162.2614,
+   "blockedWorkerConfirmed": true,
+   "lateAction": false,
+   "keyCounters": {
+    "mainBefore": 180,
+    "mainAfter": 180,
+    "wedge": 1
+   }
+  }
+ },
+ "fixture": {
+  "id": "262234",
+  "pid": 4568,
+  "title": "paotui-owned-primitives-6424"
+ },
+ "unattended": true,
+ "injectedEscape": {
+  "performed": true,
+  "physical": false,
+  "hardwareStopSupported": false,
+  "hostCancelledCalls": 3,
+  "queuedPlacements": 0,
+  "heldInputReleased": true
+ },
+ "status": "passed"
+}

@@ -3,7 +3,7 @@ import {spawn} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 export async function inputObserver(){
- const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(path.dirname(fileURLToPath(import.meta.url)),'fixtures/input-observer.ps1')],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+ const child=spawn(process.env.PAOTUI_FIXTURE_EXE??'powershell.exe',process.env.PAOTUI_FIXTURE_EXE?['--observer']:['-NoProfile','-NonInteractive','-File',path.join(path.dirname(fileURLToPath(import.meta.url)),'fixtures/input-observer.ps1')],{stdio:['pipe','pipe','pipe'],windowsHide:true});
  let buffer='',error='',readyResolve,readyReject;
  const pending=[];
  const ready=new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject});

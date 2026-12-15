@@ -1,0 +1,828 @@
+{
+  "when": "2026-12-15T16:57:28.992Z",
+  "hardwareEvidence": false,
+  "modelCalls": 0,
+  "cases": [
+    {
+      "profile": "baseline",
+      "family": "clock",
+      "code": 0,
+      "receipt": {
+        "when": "2026-12-15T16:57:29.043Z",
+        "hardwareEvidence": false,
+        "status": "passed",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-18060",
+        "sandboxId": "932e0dfe-63f9-4824-b5e3-87d1826d1c0d",
+        "cleaned": true
+      },
+      "results": {
+        "baseline-clock.json": {
+          "flow": "fast",
+          "root": "C:\\paotui",
+          "reps": 5,
+          "when": "2026-12-15T16:58:52.490Z",
+          "node": "v24.16.0",
+          "modelCalls": 0,
+          "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+          "ownerAttended": false,
+          "unattended": true,
+          "machine": {
+            "cpus": 20,
+            "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+            "ramGiB": 4
+          },
+          "tasks": {
+            "clock": {
+              "wall": {
+                "n": 5,
+                "first": 2130.792800000001,
+                "p50": 1632.9637000000002,
+                "p95": 2130.792800000001,
+                "min": 1073.5930000000008,
+                "max": 2130.792800000001,
+                "warm": {
+                  "n": 4,
+                  "p50": 1380.4873000000007,
+                  "p95": 1780.8650000000016
+                }
+              },
+              "success": 5,
+              "reps": 5,
+              "turns": {
+                "n": 5,
+                "first": 2,
+                "p50": 2,
+                "p95": 2,
+                "min": 2,
+                "max": 2,
+                "warm": {
+                  "n": 4,
+                  "p50": 2,
+                  "p95": 2
+                }
+              }
+            }
+          },
+          "tools": {
+            "list_windows": {
+              "n": 13,
+              "first": 12.57380000000012,
+              "p50": 0.8234000000002197,
+              "p95": 19.532500000000255,
+              "min": 0.6179999999999382,
+              "max": 19.532500000000255,
+              "warm": {
+                "n": 12,
+                "p50": 0.7290000000002692,
+                "p95": 19.532500000000255
+              }
+            },
+            "ax_find": {
+              "n": 30,
+              "first": 760.5689999999995,
+              "p50": 102.97699999999895,
+              "p95": 659.1908000000003,
+              "min": 25.407400000000052,
+              "max": 760.5689999999995,
+              "warm": {
+                "n": 29,
+                "p50": 102.97699999999895,
+                "p95": 629.0609000000004
+              }
+            },
+            "live_start": {
+              "n": 1,
+              "first": 2.4174000000002707,
+              "p50": 2.4174000000002707,
+              "p95": 2.4174000000002707,
+              "min": 2.4174000000002707,
+              "max": 2.4174000000002707,
+              "warm": {
+                "n": 0
+              }
+            },
+            "gesture": {
+              "n": 5,
+              "first": 1035.9256000000005,
+              "p50": 567.7281999999996,
+              "p95": 1035.9256000000005,
+              "min": 545.1676000000007,
+              "max": 1035.9256000000005,
+              "warm": {
+                "n": 4,
+                "p50": 553.3135000000002,
+                "p95": 567.7605000000003
+              }
+            },
+            "live_stop": {
+              "n": 1,
+              "first": 72.56189999999697,
+              "p50": 72.56189999999697,
+              "p95": 72.56189999999697,
+              "min": 72.56189999999697,
+              "max": 72.56189999999697,
+              "warm": {
+                "n": 0
+              }
+            }
+          },
+          "rows": {
+            "clock": [
+              {
+                "ms": 2130.792800000001,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 0->12"
+              },
+              {
+                "ms": 1073.5930000000008,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 12->24"
+              },
+              {
+                "ms": 1380.4873000000007,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 24->36"
+              },
+              {
+                "ms": 1632.9637000000002,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 36->48"
+              },
+              {
+                "ms": 1780.8650000000016,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 48->60"
+              }
+            ]
+          },
+          "failures": []
+        },
+        "runtime-preflight.json": {
+          "mappedExecutable": true
+        }
+      },
+      "provenance": {
+        "sourceHead": "653022edf06af6f1ff5d2e808d94dee5aaccb895",
+        "candidateSha256": "d657ff819c39b0c9256abbd325e1c2a43107236e3aa84a02f5beb6f9ab748ca9",
+        "networking": "disabled",
+        "hostProfilesMapped": false
+      }
+    },
+    {
+      "profile": "candidate",
+      "family": "clock",
+      "code": 0,
+      "receipt": {
+        "when": "2026-12-15T16:58:53.686Z",
+        "hardwareEvidence": false,
+        "status": "passed",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-36344",
+        "sandboxId": "a5db08af-5c42-48d3-ae21-31af3c8dfa5c",
+        "cleaned": true
+      },
+      "results": {
+        "candidate-clock.json": {
+          "flow": "fast",
+          "root": "C:\\paotui",
+          "reps": 5,
+          "when": "2026-12-15T17:00:07.745Z",
+          "node": "v24.16.0",
+          "modelCalls": 0,
+          "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+          "ownerAttended": false,
+          "unattended": true,
+          "machine": {
+            "cpus": 20,
+            "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+            "ramGiB": 4
+          },
+          "tasks": {
+            "clock": {
+              "wall": {
+                "n": 5,
+                "first": 1877.5097999999998,
+                "p50": 654.0962,
+                "p95": 1877.5097999999998,
+                "min": 633.3070000000007,
+                "max": 1877.5097999999998,
+                "warm": {
+                  "n": 4,
+                  "p50": 641.5357000000004,
+                  "p95": 656.8052000000007
+                }
+              },
+              "success": 5,
+              "reps": 5,
+              "turns": {
+                "n": 5,
+                "first": 2,
+                "p50": 2,
+                "p95": 2,
+                "min": 2,
+                "max": 2,
+                "warm": {
+                  "n": 4,
+                  "p50": 2,
+                  "p95": 2
+                }
+              }
+            }
+          },
+          "tools": {
+            "list_windows": {
+              "n": 11,
+              "first": 21.492899999999736,
+              "p50": 0.8058999999998377,
+              "p95": 32.71839999999975,
+              "min": 0.606300000000374,
+              "max": 32.71839999999975,
+              "warm": {
+                "n": 10,
+                "p50": 0.747599999999693,
+                "p95": 32.71839999999975
+              }
+            },
+            "ax_find": {
+              "n": 33,
+              "first": 727.5831000000003,
+              "p50": 35.571099999999205,
+              "p95": 614.5581999999995,
+              "min": 15.41229999999996,
+              "max": 727.5831000000003,
+              "warm": {
+                "n": 32,
+                "p50": 33.67910000000029,
+                "p95": 422.34570000000076
+              }
+            },
+            "live_start": {
+              "n": 1,
+              "first": 2.298399999999674,
+              "p50": 2.298399999999674,
+              "p95": 2.298399999999674,
+              "min": 2.298399999999674,
+              "max": 2.298399999999674,
+              "warm": {
+                "n": 0
+              }
+            },
+            "gesture": {
+              "n": 5,
+              "first": 882.3724999999995,
+              "p50": 558.5712000000003,
+              "p95": 882.3724999999995,
+              "min": 547.0239999999994,
+              "max": 882.3724999999995,
+              "warm": {
+                "n": 4,
+                "p50": 555.1437000000005,
+                "p95": 560.8356999999996
+              }
+            },
+            "live_stop": {
+              "n": 1,
+              "first": 4.2070999999996275,
+              "p50": 4.2070999999996275,
+              "p95": 4.2070999999996275,
+              "min": 4.2070999999996275,
+              "max": 4.2070999999996275,
+              "warm": {
+                "n": 0
+              }
+            }
+          },
+          "rows": {
+            "clock": [
+              {
+                "ms": 1877.5097999999998,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 0->12"
+              },
+              {
+                "ms": 641.5357000000004,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 12->24"
+              },
+              {
+                "ms": 633.3070000000007,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 24->36"
+              },
+              {
+                "ms": 656.8052000000007,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 36->48"
+              },
+              {
+                "ms": 654.0962,
+                "ok": true,
+                "turns": 2,
+                "calls": 3,
+                "errors": 0,
+                "detail": "labels 48->60"
+              }
+            ]
+          },
+          "failures": []
+        },
+        "runtime-preflight.json": {
+          "mappedExecutable": true
+        }
+      },
+      "provenance": {
+        "sourceHead": "653022edf06af6f1ff5d2e808d94dee5aaccb895",
+        "candidateSha256": "d657ff819c39b0c9256abbd325e1c2a43107236e3aa84a02f5beb6f9ab748ca9",
+        "networking": "disabled",
+        "hostProfilesMapped": false
+      }
+    },
+    {
+      "profile": "baseline",
+      "family": "outline",
+      "code": 0,
+      "receipt": {
+        "when": "2026-12-15T17:00:09.131Z",
+        "hardwareEvidence": false,
+        "status": "passed",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-7612",
+        "sandboxId": "dbf72fc7-cf48-4bdd-8766-b81762ae3545",
+        "cleaned": true
+      },
+      "results": {
+        "baseline-outline.json": {
+          "flow": "fast",
+          "root": "C:\\paotui",
+          "reps": 5,
+          "when": "2026-12-15T17:01:28.091Z",
+          "node": "v24.16.0",
+          "modelCalls": 0,
+          "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+          "ownerAttended": false,
+          "unattended": true,
+          "machine": {
+            "cpus": 20,
+            "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+            "ramGiB": 4
+          },
+          "tasks": {
+            "outline": {
+              "wall": {
+                "n": 5,
+                "first": 2390.3981000000003,
+                "p50": 1593.3642999999993,
+                "p95": 2390.3981000000003,
+                "min": 1558.2830000000013,
+                "max": 2390.3981000000003,
+                "warm": {
+                  "n": 4,
+                  "p50": 1565.8835,
+                  "p95": 1630.5152000000016
+                }
+              },
+              "success": 5,
+              "reps": 5,
+              "turns": {
+                "n": 5,
+                "first": 3,
+                "p50": 3,
+                "p95": 3,
+                "min": 3,
+                "max": 3,
+                "warm": {
+                  "n": 4,
+                  "p50": 3,
+                  "p95": 3
+                }
+              }
+            }
+          },
+          "tools": {
+            "list_windows": {
+              "n": 13,
+              "first": 7.7490999999999985,
+              "p50": 0.8701000000000931,
+              "p95": 11.431999999999789,
+              "min": 0.615099999999984,
+              "max": 11.431999999999789,
+              "warm": {
+                "n": 12,
+                "p50": 0.8272000000001754,
+                "p95": 11.431999999999789
+              }
+            },
+            "ax_find": {
+              "n": 31,
+              "first": 781.9864999999995,
+              "p50": 67.08510000000024,
+              "p95": 414.8908000000001,
+              "min": 25.628100000000813,
+              "max": 781.9864999999995,
+              "warm": {
+                "n": 30,
+                "p50": 50.83970000000045,
+                "p95": 348.4365000000007
+              }
+            },
+            "live_start": {
+              "n": 1,
+              "first": 2.3586999999997715,
+              "p50": 2.3586999999997715,
+              "p95": 2.3586999999997715,
+              "min": 2.3586999999997715,
+              "max": 2.3586999999997715,
+              "warm": {
+                "n": 0
+              }
+            },
+            "gesture": {
+              "n": 5,
+              "first": 1589.0092000000004,
+              "p50": 1198.0918000000001,
+              "p95": 1589.0092000000004,
+              "min": 1161.969000000001,
+              "max": 1589.0092000000004,
+              "warm": {
+                "n": 4,
+                "p50": 1167.0949999999993,
+                "p95": 1229.8246999999992
+              }
+            },
+            "click": {
+              "n": 5,
+              "first": 255.53619999999864,
+              "p50": 249.08749999999964,
+              "p95": 255.53619999999864,
+              "min": 248.33579999999893,
+              "max": 255.53619999999864,
+              "warm": {
+                "n": 4,
+                "p50": 248.5630999999994,
+                "p95": 249.32090000000062
+              }
+            },
+            "live_stop": {
+              "n": 1,
+              "first": 5.406199999997625,
+              "p50": 5.406199999997625,
+              "p95": 5.406199999997625,
+              "min": 5.406199999997625,
+              "max": 5.406199999997625,
+              "warm": {
+                "n": 0
+              }
+            }
+          },
+          "rows": {
+            "outline": [
+              {
+                "ms": 2390.3981000000003,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":1,\"points\":32,\"labels\":0,\"fills\":1}"
+              },
+              {
+                "ms": 1630.5152000000016,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":2,\"points\":67,\"labels\":0,\"fills\":2}"
+              },
+              {
+                "ms": 1558.2830000000013,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":3,\"points\":101,\"labels\":0,\"fills\":3}"
+              },
+              {
+                "ms": 1565.8835,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":4,\"points\":136,\"labels\":0,\"fills\":4}"
+              },
+              {
+                "ms": 1593.3642999999993,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":5,\"points\":171,\"labels\":0,\"fills\":5}"
+              }
+            ]
+          },
+          "failures": []
+        },
+        "runtime-preflight.json": {
+          "mappedExecutable": true
+        }
+      },
+      "provenance": {
+        "sourceHead": "653022edf06af6f1ff5d2e808d94dee5aaccb895",
+        "candidateSha256": "d657ff819c39b0c9256abbd325e1c2a43107236e3aa84a02f5beb6f9ab748ca9",
+        "networking": "disabled",
+        "hostProfilesMapped": false
+      }
+    },
+    {
+      "profile": "candidate",
+      "family": "outline",
+      "code": 0,
+      "receipt": {
+        "when": "2026-12-15T17:01:29.026Z",
+        "hardwareEvidence": false,
+        "status": "passed",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-27512",
+        "sandboxId": "ef28241f-57e9-4d90-9296-7c30bfbae3b8",
+        "cleaned": true
+      },
+      "results": {
+        "candidate-outline.json": {
+          "flow": "fast",
+          "root": "C:\\paotui",
+          "reps": 5,
+          "when": "2026-12-15T17:02:47.153Z",
+          "node": "v24.16.0",
+          "modelCalls": 0,
+          "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+          "ownerAttended": false,
+          "unattended": true,
+          "machine": {
+            "cpus": 20,
+            "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+            "ramGiB": 4
+          },
+          "tasks": {
+            "outline": {
+              "wall": {
+                "n": 5,
+                "first": 2317.614699999999,
+                "p50": 1500.0985,
+                "p95": 2317.614699999999,
+                "min": 1462.369200000001,
+                "max": 2317.614699999999,
+                "warm": {
+                  "n": 4,
+                  "p50": 1472.5921999999991,
+                  "p95": 1531.2896
+                }
+              },
+              "success": 5,
+              "reps": 5,
+              "turns": {
+                "n": 5,
+                "first": 3,
+                "p50": 3,
+                "p95": 3,
+                "min": 3,
+                "max": 3,
+                "warm": {
+                  "n": 4,
+                  "p50": 3,
+                  "p95": 3
+                }
+              }
+            }
+          },
+          "tools": {
+            "list_windows": {
+              "n": 13,
+              "first": 7.9025000000001455,
+              "p50": 0.8283999999998741,
+              "p95": 7.9025000000001455,
+              "min": 0.4715000000001055,
+              "max": 7.9025000000001455,
+              "warm": {
+                "n": 12,
+                "p50": 0.8153999999999542,
+                "p95": 6.403900000000249
+              }
+            },
+            "ax_find": {
+              "n": 32,
+              "first": 654.969,
+              "p50": 31.304700000000594,
+              "p95": 414.58799999999974,
+              "min": 18.433199999999488,
+              "max": 654.969,
+              "warm": {
+                "n": 31,
+                "p50": 31.304700000000594,
+                "p95": 280.5131000000001
+              }
+            },
+            "live_start": {
+              "n": 1,
+              "first": 3.2819999999992433,
+              "p50": 3.2819999999992433,
+              "p95": 3.2819999999992433,
+              "min": 3.2819999999992433,
+              "max": 3.2819999999992433,
+              "warm": {
+                "n": 0
+              }
+            },
+            "gesture": {
+              "n": 5,
+              "first": 1544.633600000001,
+              "p50": 1179.8996000000006,
+              "p95": 1544.633600000001,
+              "min": 1142.4372000000003,
+              "max": 1544.633600000001,
+              "warm": {
+                "n": 4,
+                "p50": 1146.5770000000011,
+                "p95": 1212.2422000000006
+              }
+            },
+            "click": {
+              "n": 5,
+              "first": 249.57200000000012,
+              "p50": 248.4300000000003,
+              "p95": 251.86130000000048,
+              "min": 247.3210999999992,
+              "max": 251.86130000000048,
+              "warm": {
+                "n": 4,
+                "p50": 248.3908999999985,
+                "p95": 251.86130000000048
+              }
+            },
+            "live_stop": {
+              "n": 1,
+              "first": 4.350300000000061,
+              "p50": 4.350300000000061,
+              "p95": 4.350300000000061,
+              "min": 4.350300000000061,
+              "max": 4.350300000000061,
+              "warm": {
+                "n": 0
+              }
+            }
+          },
+          "rows": {
+            "outline": [
+              {
+                "ms": 2317.614699999999,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":1,\"points\":32,\"labels\":0,\"fills\":1}"
+              },
+              {
+                "ms": 1462.369200000001,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":2,\"points\":65,\"labels\":0,\"fills\":2}"
+              },
+              {
+                "ms": 1531.2896,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":3,\"points\":101,\"labels\":0,\"fills\":3}"
+              },
+              {
+                "ms": 1500.0985,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":4,\"points\":135,\"labels\":0,\"fills\":4}"
+              },
+              {
+                "ms": 1472.5921999999991,
+                "ok": true,
+                "turns": 3,
+                "calls": 4,
+                "errors": 0,
+                "detail": "{\"strokes\":5,\"points\":169,\"labels\":0,\"fills\":5}"
+              }
+            ]
+          },
+          "failures": []
+        },
+        "runtime-preflight.json": {
+          "mappedExecutable": true
+        }
+      },
+      "provenance": {
+        "sourceHead": "653022edf06af6f1ff5d2e808d94dee5aaccb895",
+        "candidateSha256": "d657ff819c39b0c9256abbd325e1c2a43107236e3aa84a02f5beb6f9ab748ca9",
+        "networking": "disabled",
+        "hostProfilesMapped": false
+      }
+    },
+    {
+      "profile": "baseline",
+      "family": "diagram",
+      "code": 1,
+      "receipt": {
+        "when": "2026-12-15T17:02:48.242Z",
+        "hardwareEvidence": false,
+        "status": "stopped",
+        "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-3432",
+        "sandboxId": "17246c5b-ad34-447f-8f00-3698aabfb47a",
+        "error": "Error: baseline-diagram safety stop; no subsequent input\n    at run (file:///C:/input/run.mjs:11:573)\n    at file:///C:/input/run.mjs:12:198",
+        "cleaned": true
+      },
+      "results": {
+        "baseline-diagram.json": {
+          "flow": "fast",
+          "root": "C:\\paotui",
+          "reps": 5,
+          "when": "2026-12-15T17:04:01.911Z",
+          "node": "v24.16.0",
+          "modelCalls": 0,
+          "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+          "ownerAttended": false,
+          "unattended": true,
+          "stopped": "Windows refused normal fixture startup foreground; no activation retry or input sent",
+          "machine": {
+            "cpus": 20,
+            "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+            "ramGiB": 4
+          },
+          "tasks": {},
+          "tools": {
+            "list_windows": {
+              "n": 13,
+              "first": 19.48409999999967,
+              "p50": 0.83199999999988,
+              "p95": 19.48409999999967,
+              "min": 0.6179000000001906,
+              "max": 19.48409999999967,
+              "warm": {
+                "n": 12,
+                "p50": 0.7485999999998967,
+                "p95": 8.107499999999618
+              }
+            },
+            "ax_find": {
+              "n": 21,
+              "first": 701.9218000000001,
+              "p50": 32.54140000000007,
+              "p95": 435.9480000000003,
+              "min": 25.832100000000537,
+              "max": 701.9218000000001,
+              "warm": {
+                "n": 20,
+                "p50": 31.607899999999972,
+                "p95": 267.8690999999999
+              }
+            }
+          },
+          "rows": {},
+          "failures": []
+        },
+        "runtime-preflight.json": {
+          "mappedExecutable": true
+        }
+      },
+      "provenance": {
+        "sourceHead": "653022edf06af6f1ff5d2e808d94dee5aaccb895",
+        "candidateSha256": "d657ff819c39b0c9256abbd325e1c2a43107236e3aa84a02f5beb6f9ab748ca9",
+        "networking": "disabled",
+        "hostProfilesMapped": false
+      }
+    }
+  ],
+  "safetyStop": true,
+  "status": "incomplete"
+}

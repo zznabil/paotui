@@ -6,6 +6,7 @@ test('owned input observer refuses mismatched Escape identity and closes after h
  try{
   const state=await observer.snapshot();
   assert.ok(Number.isSafeInteger(state.physical));
+  assert.ok(Number.isSafeInteger(state.injectedKeys)&&state.injectedKeys>=0);
   // HWND zero can never be the owned foreground window. This must send no input.
   await assert.rejects(observer.injectEscape('0',process.pid,state.physical),/identity\/activity refusal/);
  }finally{await observer.close()}
