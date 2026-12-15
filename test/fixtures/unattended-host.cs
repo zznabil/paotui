@@ -12,6 +12,9 @@ public class BlockingFixtureButton:Button{
  }
 }
 public static class OwnedFixtureHost{
+ // Form.SendToBack omits SWP_NOACTIVATE and activates the window; HWND_BOTTOM with
+ // SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE keeps a quiet fixture behind without focus.
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int cx,int cy,uint flags);
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint flags);
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
@@ -22,19 +25,22 @@ public static class OwnedFixtureHost{
   if(Array.IndexOf(args,"--launcher")>=0){
    using(var launcher=new Form{Text="paotui-owned-launcher-"+System.Diagnostics.Process.GetCurrentProcess().Id,ClientSize=new Size(620,130)}){
     launcher.Controls.Add(new Label{Dock=DockStyle.Fill,Text="Owned unattended acceptance launcher. Waiting for ordinary login tasks; no input or activation workaround.",AutoSize=false});
-    var clock=System.Diagnostics.Stopwatch.StartNew();bool started=false;var timer=new Timer{Interval=50};PaotuiInputObserver.Start();
+    var clock=System.Diagnostics.Stopwatch.StartNew();bool started=false;var timer=new Timer{Interval=50};PaotuiInputObserver.RecordImages=true;PaotuiInputObserver.Start();
+    // The launcher lives for the whole guest run, so it records every foreground transition.
+    long dumped=-1;Action dump=()=>{long n=PaotuiInputObserver.TransitionCount();if(n==dumped)return;dumped=n;File.WriteAllText("C:/results/foreground-transitions.json.tmp",PaotuiInputObserver.Transitions());if(File.Exists("C:/results/foreground-transitions.json"))File.Replace("C:/results/foreground-transitions.json.tmp","C:/results/foreground-transitions.json",null);else File.Move("C:/results/foreground-transitions.json.tmp","C:/results/foreground-transitions.json");};
+    var flush=new Timer{Interval=500};flush.Tick+=(s,e)=>{try{dump();}catch{}};flush.Start();
     timer.Tick+=(s,e)=>{string snapshot=PaotuiInputObserver.Snapshot();var activity=System.Text.RegularExpressions.Regex.Match(snapshot,"\"physical\":([0-9]+)");if(!activity.Success||activity.Groups[1].Value!="0"){File.WriteAllText("C:/results/error.txt","User activity during owned launcher; validation stopped");timer.Stop();launcher.Close();return;}if(started||clock.ElapsedMilliseconds<45000)return;started=true;
      var idle=System.Text.RegularExpressions.Regex.Match(snapshot,"\"idleMs\":([0-9]+)");
      if(GetForegroundWindow()!=launcher.Handle||!snapshot.Contains("\"held\":[]")||!idle.Success||long.Parse(idle.Groups[1].Value)<5000){File.WriteAllText("C:/results/error.txt","Owned launcher admission refused; it did not hold foreground naturally or input was active; no activation retry");launcher.Close();return;}
      File.WriteAllText("C:/results/bootstrap.txt","Owned foreground launcher started controller");
      var info=new System.Diagnostics.ProcessStartInfo("C:/input/node.exe","C:/input/run.mjs"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
      var child=new System.Diagnostics.Process{StartInfo=info,EnableRaisingEvents=true};child.OutputDataReceived+=(sender,line)=>{if(line.Data!=null)File.AppendAllText("C:/results/bootstrap.log",line.Data+Environment.NewLine);};child.ErrorDataReceived+=(sender,line)=>{if(line.Data!=null)File.AppendAllText("C:/results/bootstrap.log",line.Data+Environment.NewLine);};child.Exited+=(sender,exit)=>{try{launcher.BeginInvoke(new Action(()=>launcher.Close()));}catch{}};child.Start();child.BeginOutputReadLine();child.BeginErrorReadLine();
-    };launcher.Shown+=(s,e)=>{File.WriteAllText("C:/results/launcher-ready.txt","PID "+System.Diagnostics.Process.GetCurrentProcess().Id+" HWND "+launcher.Handle.ToInt64());timer.Start();};try{Application.Run(launcher);}finally{timer.Dispose();PaotuiInputObserver.Stop();}
+    };launcher.Shown+=(s,e)=>{File.WriteAllText("C:/results/launcher-ready.txt","PID "+System.Diagnostics.Process.GetCurrentProcess().Id+" HWND "+launcher.Handle.ToInt64());timer.Start();};try{Application.Run(launcher);}finally{timer.Dispose();flush.Dispose();try{dump();}catch{}PaotuiInputObserver.Stop();}
    }return 0;
   }
   if(Array.IndexOf(args,"--observer")>=0){
-   PaotuiInputObserver.Start();try{Console.WriteLine("{\"type\":\"ready\"}");string line;
-    while((line=Console.ReadLine())!=null){if(line=="close")break;if(line.StartsWith("escape ")){var p=line.Split(' ');PaotuiInputObserver.InjectEscape(long.Parse(p[1]),uint.Parse(p[2]),long.Parse(p[3]));}string snapshot=PaotuiInputObserver.Snapshot();if(Environment.GetEnvironmentVariable("PAOTUI_ISOLATED_ACCEPTANCE")=="1"){var match=System.Text.RegularExpressions.Regex.Match(snapshot,"\"pid\":([0-9]+)");string image="unavailable",started="";try{var proc=System.Diagnostics.Process.GetProcessById(int.Parse(match.Groups[1].Value));image=proc.ProcessName;started=proc.StartTime.ToUniversalTime().Ticks.ToString();}catch{}var hm=System.Text.RegularExpressions.Regex.Match(snapshot,"\"foreground\":\"([0-9]+)\"");var handle=new IntPtr(long.Parse(hm.Groups[1].Value));var nativeRoot=GetAncestor(handle,2);var root=GetAncestor(handle,3);uint rootPid;GetWindowThreadProcessId(root,out rootPid);snapshot=snapshot.Substring(0,snapshot.Length-1)+",\"image\":\""+image.Replace("\\","\\\\").Replace("\"","\\\"")+"\",\"started\":\""+started+"\",\"root\":\""+root.ToInt64()+"\",\"rootPid\":"+rootPid+",\"nativeRoot\":\""+nativeRoot.ToInt64()+"\"}";}Console.WriteLine(snapshot);}
+   PaotuiInputObserver.RecordImages=Environment.GetEnvironmentVariable("PAOTUI_ISOLATED_ACCEPTANCE")=="1";PaotuiInputObserver.Start();try{Console.WriteLine("{\"type\":\"ready\"}");string line;
+    while((line=Console.ReadLine())!=null){if(line=="close")break;if(line=="transitions"){Console.WriteLine(PaotuiInputObserver.Transitions());continue;}if(line.StartsWith("escape ")){var p=line.Split(' ');PaotuiInputObserver.InjectEscape(long.Parse(p[1]),uint.Parse(p[2]),long.Parse(p[3]));}string snapshot=PaotuiInputObserver.Snapshot();if(Environment.GetEnvironmentVariable("PAOTUI_ISOLATED_ACCEPTANCE")=="1"){var match=System.Text.RegularExpressions.Regex.Match(snapshot,"\"pid\":([0-9]+)");string image="unavailable",started="";try{var proc=System.Diagnostics.Process.GetProcessById(int.Parse(match.Groups[1].Value));image=proc.ProcessName;started=proc.StartTime.ToUniversalTime().Ticks.ToString();}catch{}var hm=System.Text.RegularExpressions.Regex.Match(snapshot,"\"foreground\":\"([0-9]+)\"");var handle=new IntPtr(long.Parse(hm.Groups[1].Value));var nativeRoot=GetAncestor(handle,2);var root=GetAncestor(handle,3);uint rootPid;GetWindowThreadProcessId(root,out rootPid);snapshot=snapshot.Substring(0,snapshot.Length-1)+",\"image\":\""+image.Replace("\\","\\\\").Replace("\"","\\\"")+"\",\"started\":\""+started+"\",\"root\":\""+root.ToInt64()+"\",\"rootPid\":"+rootPid+",\"nativeRoot\":\""+nativeRoot.ToInt64()+"\"}";}Console.WriteLine(snapshot);}
    }catch(Exception failure){Console.Error.WriteLine(failure.Message);return 1;}finally{PaotuiInputObserver.Stop();}return 0;
   }
   bool wedge=Array.IndexOf(args,"--wedge")>=0,quiet=wedge||Array.IndexOf(args,"-NoActivate")>=0;
@@ -52,7 +58,7 @@ public static class OwnedFixtureHost{
      if(stateFile!=null)web.CoreWebView2.WebMessageReceived+=(sender,message)=>{if(message.Source.StartsWith("file:")){string body=message.WebMessageAsJson;string keys=Arg("-KeysFile");if(body.Contains("key-count")){if(keys!=null)File.WriteAllText(keys,body);}else File.WriteAllText(stateFile,body);}};};
     web.NavigationCompleted+=(s,e)=>{if(!e.IsSuccess){Console.Error.WriteLine("Owned WebView2 navigation failed: "+e.WebErrorStatus);form.Close();}};
     if(controlFile!=null&&ready!=null){cue=new Timer{Interval=50};cue.Tick+=(s,e)=>{if(File.Exists(controlFile))ready.Text=File.ReadAllText(controlFile);};cue.Start();}
-    form.Shown+=(s,e)=>{web.Source=new Uri(Arg("-Page"));if(quiet)form.SendToBack();};try{Application.Run(form);}finally{if(cue!=null)cue.Dispose();}
+    form.Shown+=(s,e)=>{web.Source=new Uri(Arg("-Page"));if(quiet)SetWindowPos(form.Handle,new IntPtr(1),0,0,0,0,0x13);};try{Application.Run(form);}finally{if(cue!=null)cue.Dispose();}
    }
   }return 0;
  }

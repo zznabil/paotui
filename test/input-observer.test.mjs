@@ -10,6 +10,9 @@ async function refusal(){
   const state=await observer.snapshot();
   assert.ok(Number.isSafeInteger(state.physical));
   assert.ok(Number.isSafeInteger(state.injectedKeys)&&state.injectedKeys>=0);
+  const transitions=await observer.transitions();
+  assert.equal(transitions.type,'transitions');assert.ok(Array.isArray(transitions.rows)&&Number.isSafeInteger(transitions.count));
+  assert.ok(Math.abs(transitions.now-Date.now())<5000,'transition clock is epoch milliseconds');
   // HWND zero can never be the owned foreground window. This must send no input.
   await assert.rejects(observer.injectEscape('0',process.pid,state.physical),/identity\/activity refusal/);
  }finally{await observer.close()}

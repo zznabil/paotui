@@ -28,6 +28,7 @@ const active = new Set();
 let coldInput;
 let focusTimer, focusChecking=false;
 let readyFile;
+let foregroundTransitions;
 
 function sdk() {
 	const cache = path.join(process.env.NUGET_PACKAGES || path.join(homedir(), ".nuget", "packages"), "microsoft.web.webview2");
@@ -69,14 +70,14 @@ async function call(name, a = {}) {
 		if (!foregroundRoot(state)) throw (ownerStop=Error("Unexpected foreground; validation stopped without input"));
 		if(state.held.length && active.size===0)throw(ownerStop=Error("Held input before call; validation stopped"));
 	}
-	const t0 = performance.now();
+	const t0 = performance.now(), at = Date.now();
 	let r;
 	if (ownerArmed) {const job=server.start(name,a);active.add(job.id);try{r=await job.reply;}finally{active.delete(job.id)}}
 	else r=await server.call(name,a);
 	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();const a=foregroundRoot(after),b=foregroundRoot(before);if(!a||!b||a.id!==b.id||a.pid!==b.pid)throw(ownerStop=Error("Unexpected focus or failed hand-back; validation stopped"));}
 	const ms = performance.now() - t0;
 	const responseText = ownerMode ? textOf(r).replace(/Foreground is currently held by[^\n]*/g, "Unrelated foreground title omitted") : textOf(r);
-	calls.push({ name, ms, error: !!r.isError, ...(r.isError ? { errorText: responseText, ...(!ownerMode ? {structured:r.structuredContent} : {}) } : {}) });
+	calls.push({ name, ms, at, end: Date.now(), error: !!r.isError, ...(r.isError ? { errorText: responseText, ...(!ownerMode ? {structured:r.structuredContent} : {}) } : {}) });
 	return { r, ms, text: responseText, json: (() => { try { return JSON.parse(responseText); } catch { return undefined; } })() };
 }
 /** Per-step receipts of a run_sequence reply, compacted for the bench rows. */
@@ -383,6 +384,8 @@ try {
 } finally {
 	ownerArmed=false;
 	clearInterval(focusTimer);
+	// Windows-reported foreground transitions, for correlation with the epoch call timeline.
+	if(unattended&&observer)try{foregroundTransitions=await observer.transitions()}catch(error){foregroundTransitions={error:error.message}}
 	server.close();
 	stopAll();
 	await observer?.close();
@@ -402,6 +405,7 @@ const summary = {
 	tools: Object.fromEntries(Object.entries(perTool).map(([k, v]) => [k, stats(v)])),
 	rows: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v.rows])),
 	failures: calls.filter(c => c.error),
+	...(unattended ? { foregroundTransitions, timeline: calls.map(({ name, at, end, error }) => ({ name, at, end, error })) } : {}),
 };
 const out = JSON.stringify(summary, null, 1);
 if (args.out) writeFileSync(args.out, out);

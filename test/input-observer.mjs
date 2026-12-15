@@ -25,7 +25,7 @@ export async function inputObserver({startupTimeoutMs=5000,onSpawn}={}){
   try{
    buffer+=b;if(buffer.length>65536)throw Error('observer response exceeded buffer bound');
    let at;while((at=buffer.indexOf('\n'))>=0){const row=JSON.parse(buffer.slice(0,at));buffer=buffer.slice(at+1);
-    if(row.type==='ready')readyResolve();else if(row.type==='state')pending.shift()?.resolve(row);else for(const f of listeners)f(row);
+    if(row.type==='ready')readyResolve();else if(row.type==='state'||row.type==='transitions')pending.shift()?.resolve(row);else for(const f of listeners)f(row);
    }
   }catch(cause){fail(cause);void stop(true)}
  });
@@ -40,6 +40,8 @@ export async function inputObserver({startupTimeoutMs=5000,onSpawn}={}){
  };
  return{
   snapshot(){return request('state')},
+  // Foreground transitions Windows reported, newest last (bounded ring).
+  transitions(){return request('transitions')},
   injectEscape(hwnd,pid,physical){assert.match(String(hwnd),/^\d+$/);assert.ok(Number.isSafeInteger(pid)&&pid>0);assert.ok(Number.isSafeInteger(physical)&&physical>=0);return request(`escape ${hwnd} ${pid} ${physical}`)},
   onPhysical(f){listeners.add(f);return()=>listeners.delete(f)},
   close(){return stop()},
