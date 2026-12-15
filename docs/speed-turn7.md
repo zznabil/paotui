@@ -236,3 +236,10 @@ the five-second quiet admission. Press a physical Escape only at `PRESS ESCAPE N
 the independent hook classification and queued-call results. Record whether input came through
 a VM console; do not call transport-injected input physical. If the environment cannot supply
 the required evidence, that gate stays open. No manual input is performed in this turn.
+
+The final-head background-target rerun also exposes a caller classification gap: the new
+`ForegroundRequired` refusal stops the sequence but was not named by the unattended whole-guest
+stop classifier. The classifier now stops on it, native `InputFailed` and `UserIntervened`,
+including unconfirmed keyboard focus. The regression checks keep ordinary `ValueUnconfirmed`
+as a failed case rather than a physical-activity claim. This strengthens stop propagation;
+it does not turn any failed effect into a pass or permit replay.
