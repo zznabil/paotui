@@ -1,0 +1,33 @@
+{
+ "when": "2026-12-15T11:00:09.017Z",
+ "modelCalls": 0,
+ "scope": "background AX only; fake Send updates a local counter and never sends a message",
+ "cancelReplyMs": {
+  "n": 5,
+  "first": 14.484299999999848,
+  "p50": 14.897100000000137,
+  "p95": 15.360499999999774,
+  "samples": [
+   14.484299999999848,
+   15.360499999999774,
+   14.897100000000137,
+   14.98319999999967,
+   13.974299999999857
+  ]
+ },
+ "approvalDenied": true,
+ "disabledDenied": true,
+ "ambiguityDenied": true,
+ "approvedLocalCounter": true,
+ "postconditionVerified": true,
+ "divergenceStoppedBeforeNextAction": true,
+ "cancelStoppedBeforeNextAction": true,
+ "sameTitleDifferentProcess": true,
+ "otherFixtureUntouched": true,
+ "foregroundUnchanged": true,
+ "states": [
+  "Actions 7 Sends 1",
+  "Actions 0 Sends 0"
+ ],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

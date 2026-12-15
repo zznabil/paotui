@@ -1,0 +1,9 @@
+{
+  "when": "2026-12-15T16:21:34.089Z",
+  "physicalInput": false,
+  "status": "stopped",
+  "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-37100",
+  "sandboxId": "d8f52aa5-2982-44aa-8c44-9f3db0c7e1f3",
+  "error": "Failed to start process in Windows Sandbox environment:\r\nA specified logon session does not exist. It may already have been terminated. (0x80070520)\r\n",
+  "cleaned": true
+}

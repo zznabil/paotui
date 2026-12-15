@@ -1,0 +1,29 @@
+{
+ "base": "a3b82d8479ab7c0b91c00c33a3f5a7e33cf05154",
+ "when": "2026-12-15T13:57:20.650Z",
+ "modelCalls": 0,
+ "nativeVersion": "19.4.9-paotui.3",
+ "baselineNativeSha256": "c08a0b127cb486efc9bde550a9ce45ce8a89f4bf36a64900983290d9b21db6f5",
+ "candidateNativeSha256": "f811adfaa4831c4d9719c65dcd54213682607bf83eeb7752c41d5eb00aed9438",
+ "patchSha256": "ad995393e8eace5d60de245070c9b1f05ae8e0519f58dfd7100e725e4bdaa204",
+ "serverTests": {
+  "passed": 528,
+  "total": 528
+ },
+ "selectedNativeTests": {
+  "passed": 53,
+  "available": 713
+ },
+ "foregroundActivation": {
+  "attempts": 1,
+  "refused": true,
+  "keyboardMouseInputSent": false
+ },
+ "readyTimeouts": {
+  "family": "no input",
+  "primitives": "no input"
+ },
+ "foregroundAcceptance": "awaiting owner-launched session",
+ "watchdogRestoration": "candidate compiled and unit-tested; actual wedged-provider hand-back unproven",
+ "lookupReuse": "complete fresh request-local snapshot, no cross-request first-match cache"
+}

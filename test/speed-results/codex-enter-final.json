@@ -1,0 +1,110 @@
+{
+ "wallMs": 6168,
+ "modelCalls": 0,
+ "isError": false,
+ "report": {
+  "status": "completed",
+  "target": "4196886",
+  "steps": [
+   {
+    "step": 1,
+    "action": "focus",
+    "lookup": {
+     "via": "search",
+     "ms": 173.6,
+     "waitedMs": 174.8
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 26.1,
+    "reply": "focused e1",
+    "waitMs": 2.4,
+    "observed": {
+     "title": "URL",
+     "focused": true
+    },
+    "status": "ok",
+    "ms": 713.9
+   },
+   {
+    "step": 2,
+    "action": "set_value",
+    "lookup": {
+     "via": "cache",
+     "ms": 2.7,
+     "waitedMs": 2.7
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 983.8,
+    "reply": "value set on e1; verified with a responsive renderer and a fresh UI Automation read",
+    "waitMs": 2.2,
+    "observed": {
+     "value": "https://example.test/demo",
+     "title": "URL",
+     "focused": true
+    },
+    "status": "ok",
+    "ms": 989.7,
+    "held": true
+   },
+   {
+    "step": 3,
+    "action": "keys",
+    "lookup": {
+     "via": "cache",
+     "ms": 2.3,
+     "waitedMs": 2.4
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 3636.4,
+    "reply": "element_press_keys: sent",
+    "waitMs": 56.7,
+    "observed": {
+     "found": 1
+    },
+    "status": "ok",
+    "ms": 4111.1
+   },
+   {
+    "step": 4,
+    "action": "verify",
+    "lookup": {
+     "via": "search",
+     "ms": 58.3,
+     "waitedMs": 58.7
+    },
+    "element": {
+     "ref": "e15",
+     "role": "listitem",
+     "title": "https://example.test/demo"
+    },
+    "status": "ok",
+    "ms": 59
+   }
+  ],
+  "ms": 5873.9,
+  "modelTurns": 1,
+  "cache": {
+   "hits": 2,
+   "misses": 3,
+   "stale": 0,
+   "reacquired": 0,
+   "full": 3,
+   "invalidated": 0
+  }
+ },
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged",
+ "originalReportedModelCalls": 1,
+ "harnessCorrection": "Original harness counted an estimated planner turn as a model call; this Node-only run invoked no model"
+}

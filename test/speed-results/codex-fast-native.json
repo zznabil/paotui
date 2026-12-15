@@ -1,0 +1,388 @@
+{
+ "flow": "fast",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions",
+ "reps": 3,
+ "when": "2026-12-15T10:17:36.505Z",
+ "node": "v24.16.0",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {
+  "queue": {
+   "wall": {
+    "n": 3,
+    "first": 5517.608200000001,
+    "p50": 1509.9905999999992,
+    "p95": 5517.608200000001,
+    "min": 1095.3537999999999,
+    "max": 5517.608200000001
+   },
+   "success": 2,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1
+   }
+  },
+  "draft": {
+   "wall": {
+    "n": 3,
+    "first": 3730.3776000000016,
+    "p50": 3332.687799999998,
+    "p95": 3730.3776000000016,
+    "min": 2867.1499000000003,
+    "max": 3730.3776000000016
+   },
+   "success": 3,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 1,
+    "p50": 1,
+    "p95": 1,
+    "min": 1,
+    "max": 1
+   }
+  },
+  "clock": {
+   "wall": {
+    "n": 3,
+    "first": 489.1312999999973,
+    "p50": 562.7921999999999,
+    "p95": 693.6463999999978,
+    "min": 489.1312999999973,
+    "max": 693.6463999999978
+   },
+   "success": 3,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2
+   }
+  },
+  "outline": {
+   "wall": {
+    "n": 3,
+    "first": 1857.9426999999996,
+    "p50": 1928.4506000000001,
+    "p95": 1950.5892000000022,
+    "min": 1857.9426999999996,
+    "max": 1950.5892000000022
+   },
+   "success": 3,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 3,
+    "p50": 3,
+    "p95": 3,
+    "min": 3,
+    "max": 3
+   }
+  },
+  "diagram": {
+   "wall": {
+    "n": 3,
+    "first": 1122.3453999999983,
+    "p50": 1122.3453999999983,
+    "p95": 1266.6828999999998,
+    "min": 1120.3276000000005,
+    "max": 1266.6828999999998
+   },
+   "success": 3,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2
+   }
+  },
+  "slow": {
+   "wall": {
+    "n": 3,
+    "first": 2704.7055999999975,
+    "p50": 2704.7055999999975,
+    "p95": 2794.784599999999,
+    "min": 2666.8784000000014,
+    "max": 2794.784599999999
+   },
+   "success": 3,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2
+   }
+  },
+  "parallel": {
+   "wall": {
+    "n": 3,
+    "first": 4818.356900000006,
+    "p50": 4818.356900000006,
+    "p95": 4828.066400000003,
+    "min": 4766.910899999995,
+    "max": 4828.066400000003
+   },
+   "success": 3,
+   "reps": 3,
+   "turns": {
+    "n": 3,
+    "first": 2,
+    "p50": 2,
+    "p95": 2,
+    "min": 2,
+    "max": 2
+   }
+  }
+ },
+ "tools": {
+  "list_windows": {
+   "n": 6,
+   "first": 570.6700000000001,
+   "p50": 547.8501000000033,
+   "p95": 570.6700000000001,
+   "min": 0.9891999999999825,
+   "max": 570.6700000000001
+  },
+  "ax_find": {
+   "n": 28,
+   "first": 530.1772,
+   "p50": 203.48300000000017,
+   "p95": 401.12720000000263,
+   "min": 55.00489999999991,
+   "max": 530.1772
+  },
+  "live_start": {
+   "n": 1,
+   "first": 1.1833999999998923,
+   "p50": 1.1833999999998923,
+   "p95": 1.1833999999998923,
+   "min": 1.1833999999998923,
+   "max": 1.1833999999998923
+  },
+  "run_sequence": {
+   "n": 15,
+   "first": 5517.465200000001,
+   "p50": 2074.3845,
+   "p95": 5517.465200000001,
+   "min": 1095.1055000000006,
+   "max": 5517.465200000001
+  },
+  "gesture": {
+   "n": 9,
+   "first": 330.52690000000075,
+   "p50": 646.8651000000027,
+   "p95": 1265.905200000001,
+   "min": 307.79669999999896,
+   "max": 1265.905200000001
+  },
+  "click": {
+   "n": 3,
+   "first": 207.2374000000018,
+   "p50": 207.2374000000018,
+   "p95": 209.72200000000157,
+   "min": 199.79579999999987,
+   "max": 209.72200000000157
+  },
+  "live_stop": {
+   "n": 1,
+   "first": 5.4812999999994645,
+   "p50": 5.4812999999994645,
+   "p95": 5.4812999999994645,
+   "min": 5.4812999999994645,
+   "max": 5.4812999999994645
+  }
+ },
+ "rows": {
+  "queue": [
+   {
+    "ms": 5517.608200000001,
+    "ok": false,
+    "turns": 1,
+    "calls": 1,
+    "errors": 1,
+    "detail": "run_sequence stopped: 0/3 steps ok in 5413.3 ms\nPostcondition: step 1 (set_value {\"role\":\"textfield\",\"title\":\"URL\",\"exact\":true}) did not reach {\"value\":\"https://example.test/item/0\"} within 3000 ms; observed {\"value\":\"https://exam\",\"title\":\"URL\",\"focused\":true}\nCompleted steps were not repeated and"
+   },
+   {
+    "ms": 1095.3537999999999,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:885.8ms(lookup cache 2.7, act 880.6, wait 2.1) press:ok:120.9ms(lookup search 47.7, act 70.2, wait -) verify:ok:64.9ms(lookup search 63.2, act -, wait -)"
+   },
+   {
+    "ms": 1509.9905999999992,
+    "ok": true,
+    "turns": 1,
+    "calls": 1,
+    "errors": 0,
+    "detail": "set_value:ok:839.2ms(lookup cache 2.7, act 833.9, wait 2.3) press:ok:488.1ms(lookup cache 2.4, act 81.6, wait -) verify:ok:163.1ms(lookup search 160.6, act -, wait -)"
+   }
+  ],
+  "draft": [
+   {
+    "ms": 3730.3776000000016,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:1062.8ms(lookup search 124.2, act 935.1, wait 2.5) set_value:ok:1045.7ms(lookup search 75.3, act 967.6, wait 2.1) set_value:ok:977.2ms(lookup search 64, act 910.3, wait 2) press:ok:477.2ms(lookup search 61.3, act 66.1, wait -) verify:ok:75.4ms(lookup search 73.8, act -, wait -)"
+   },
+   {
+    "ms": 3332.687799999998,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:885.6ms(lookup cache 2.4, act 880.6, wait 2.3) set_value:ok:938.9ms(lookup cache 3.1, act 933.3, wait 2.1) set_value:ok:853ms(lookup cache 2.2, act 848.1, wait 2.3) press:ok:473.5ms(lookup cache 2.9, act 70.4, wait -) verify:ok:100.1ms(lookup search 98.6, act -, wait -)"
+   },
+   {
+    "ms": 2867.1499000000003,
+    "ok": true,
+    "turns": 1,
+    "calls": 2,
+    "errors": 0,
+    "detail": "set_value:ok:873.9ms(lookup cache 2.7, act 868.6, wait 2.2) set_value:ok:852.2ms(lookup cache 2.4, act 847.4, wait 2.1) set_value:ok:866.1ms(lookup cache 2.4, act 861, wait 2.3) press:ok:78.9ms(lookup cache 2.2, act 71, wait -) verify:ok:94.1ms(lookup search 93, act -, wait -)"
+   }
+  ],
+  "clock": [
+   {
+    "ms": 489.1312999999973,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 0->12"
+   },
+   {
+    "ms": 562.7921999999999,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 12->24"
+   },
+   {
+    "ms": 693.6463999999978,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "labels 24->36"
+   }
+  ],
+  "outline": [
+   {
+    "ms": 1857.9426999999996,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":1,\"points\":36,\"labels\":36,\"fills\":1}"
+   },
+   {
+    "ms": 1950.5892000000022,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":2,\"points\":72,\"labels\":36,\"fills\":2}"
+   },
+   {
+    "ms": 1928.4506000000001,
+    "ok": true,
+    "turns": 3,
+    "calls": 4,
+    "errors": 0,
+    "detail": "{\"strokes\":3,\"points\":108,\"labels\":36,\"fills\":3}"
+   }
+  ],
+  "diagram": [
+   {
+    "ms": 1122.3453999999983,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":8,\"points\":132,\"labels\":36,\"fills\":3}"
+   },
+   {
+    "ms": 1120.3276000000005,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":13,\"points\":156,\"labels\":36,\"fills\":3}"
+   },
+   {
+    "ms": 1266.6828999999998,
+    "ok": true,
+    "turns": 2,
+    "calls": 3,
+    "errors": 0,
+    "detail": "{\"strokes\":18,\"points\":180,\"labels\":36,\"fills\":3}"
+   }
+  ],
+  "slow": [
+   {
+    "ms": 2704.7055999999975,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2666.8784000000014,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   },
+   {
+    "ms": 2794.784599999999,
+    "ok": true,
+    "turns": 2,
+    "calls": 2,
+    "errors": 0
+   }
+  ],
+  "parallel": [
+   {
+    "ms": 4818.356900000006,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:929.8ms(lookup cache 5.5, act 920.7, wait 2.6) press:ok:478.5ms(lookup cache 3.3, act 76.2, wait -) verify:ok:92ms(lookup search 90.9, act -, wait -) set_value:ok:870.2ms(lookup cache 2.8, act 865.1, wait 2) set_value:ok:911.9ms(lookup cache 2.3, act 907.3, wait 1.9) set_value:ok:867ms(lookup cache 2.1, act 862.5, wait 2) press:ok:479.6ms(lookup cache 2.3, act 76.4, wait -) verify:ok:85.4ms(lookup search 84.7, act -, wait -)"
+   },
+   {
+    "ms": 4766.910899999995,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:825ms(lookup cache 2.4, act 820.1, wait 2.1) press:ok:481.2ms(lookup cache 2, act 77.9, wait -) verify:ok:114.3ms(lookup search 113.2, act -, wait -) set_value:ok:867.1ms(lookup cache 2.5, act 862.1, wait 2.2) set_value:ok:943.7ms(lookup cache 2.3, act 939, wait 1.9) set_value:ok:852.4ms(lookup cache 2.5, act 847.4, wait 2.2) press:ok:477.6ms(lookup cache 2.1, act 76.5, wait -) verify:ok:99ms(lookup search 98.2, act -, wait -)"
+   },
+   {
+    "ms": 4828.066400000003,
+    "ok": true,
+    "turns": 2,
+    "detail": "set_value:ok:864.5ms(lookup cache 2.3, act 859.8, wait 2) press:ok:481.9ms(lookup cache 2.7, act 79.6, wait -) verify:ok:122.8ms(lookup search 122, act -, wait -) set_value:ok:871.3ms(lookup cache 2.2, act 866.6, wait 2.1) set_value:ok:939.9ms(lookup cache 2.3, act 935.2, wait 2.1) set_value:ok:866ms(lookup cache 2.5, act 861, wait 2.2) press:ok:487.1ms(lookup cache 2.8, act 76, wait -) verify:ok:83.8ms(lookup search 83.1, act -, wait -)"
+   }
+  ]
+ },
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

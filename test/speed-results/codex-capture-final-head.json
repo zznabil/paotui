@@ -1,0 +1,78 @@
+{
+ "when": "2026-12-15T10:54:49.234Z",
+ "scope": "native calls; no model or MCP round trips",
+ "window": {
+  "width": 622,
+  "height": 392
+ },
+ "printWindow": {
+  "n": 10,
+  "first": 11.587999999999965,
+  "warmP50": 8.350599999999986,
+  "p50": 8.350599999999986,
+  "p95": 11.587999999999965
+ },
+ "wgcInitialMs": 8.651699999999892,
+ "geometry": {
+  "poll": [
+   622,
+   392,
+   622,
+   392
+  ],
+  "wgc": [
+   622,
+   392,
+   622,
+   392
+  ]
+ },
+ "parity": {
+  "sameSize": true,
+  "a": [
+   622,
+   392
+  ],
+  "b": [
+   622,
+   392
+  ],
+  "changedPixels": 2082,
+  "clientChangedPixels": 0,
+  "totalPixels": 243824
+ },
+ "occlusion": {
+  "poll": {
+   "sameSize": true,
+   "a": [
+    622,
+    392
+   ],
+   "b": [
+    622,
+    392
+   ],
+   "changedPixels": 0,
+   "clientChangedPixels": 0,
+   "totalPixels": 243824
+  },
+  "wgc": {
+   "sameSize": true,
+   "a": [
+    622,
+    392
+   ],
+   "b": [
+    622,
+    392
+   ],
+   "changedPixels": 0,
+   "clientChangedPixels": 0,
+   "totalPixels": 243824
+  },
+  "pollCovered": false,
+  "wgcCovered": false
+ },
+ "foregroundUnchanged": true,
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

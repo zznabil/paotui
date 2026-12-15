@@ -1,0 +1,82 @@
+{
+ "when": "2026-12-15T17:22:42.865Z",
+ "modelCalls": 0,
+ "physicalEscape": {
+  "performed": false
+ },
+ "cases": {
+  "coldPointer": {
+   "ok": true,
+   "ms": 688.6863000000003
+  },
+  "throughput": {
+   "callMs": {
+    "n": 5,
+    "first": 315.5002999999997,
+    "p50": 248.34410000000025,
+    "p95": 315.5002999999997,
+    "samples": [
+     315.5002999999997,
+     270.5763999999999,
+     216.66409999999996,
+     218.22519999999986,
+     248.34410000000025
+    ]
+   },
+   "verifiedPlacements": 120,
+   "actionsPerSecond": {
+    "n": 5,
+    "first": 76.0696582538908,
+    "p50": 96.64010540214153,
+    "p95": 110.77054297412448,
+    "samples": [
+     76.0696582538908,
+     88.6995318143046,
+     110.77054297412448,
+     109.97813268128527,
+     96.64010540214153
+    ]
+   }
+  },
+  "syntheticCancellation": {
+   "replyMs": {
+    "n": 5,
+    "first": 4.234300000000076,
+    "p50": 4.292100000000573,
+    "p95": 5.605800000000272,
+    "samples": [
+     4.234300000000076,
+     4.292100000000573,
+     4.014900000000125,
+     5.605800000000272,
+     4.536200000000463
+    ]
+   },
+   "heldInputReleased": 5,
+   "physical": false
+  }
+ },
+ "fixture": {
+  "id": "262214",
+  "pid": 3220,
+  "title": "paotui-owned-primitives-7808"
+ },
+ "unattended": true,
+ "status": "stopped",
+ "error": "run_sequence stopped: 2/3 steps ok in 309.8 ms\nInputFailed: the exact target lost foreground; stopped sending takeover input\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 262214. Audit pixels do not replace the input coordinate frame.\nInput verification after: 262214. Audit pixels do not replace the input coordinate frame.",
+ "stopState": {
+  "type": "state",
+  "physical": 0,
+  "escapes": 0,
+  "injectedKeys": 71,
+  "idleMs": 156,
+  "foreground": "262214",
+  "pid": 3220,
+  "held": [],
+  "image": "PaotuiOwnedFixture",
+  "started": "639329521630222675",
+  "root": "262214",
+  "rootPid": 3220,
+  "nativeRoot": "262214"
+ }
+}

@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- Owned, disposable speed fixture. Nothing leaves this page: no network, no storage.
+     Modes (location.hash): #queue, #draft, #canvas, #slow-<ms>, #tick, #tick-<gap ms>. -->
+<meta charset="utf-8">
+<title>speed fixture</title>
+<style>
+	body { font: 14px system-ui, sans-serif; margin: 8px; background: #fff; }
+	section { display: none; }
+	section.on { display: block; }
+	input, textarea { font: inherit; width: 300px; }
+	canvas { border: 1px solid #333; background: #fff; touch-action: none; display: block; }
+	#spinner { width: 40px; height: 40px; background: #36c; animation: spin 0.6s linear infinite; }
+	@keyframes spin { to { transform: rotate(360deg); } }
+	#tlog { position: absolute; left: -10000px; top: 0; }
+</style>
+<section id="queue">
+	<label>URL <input id="url" aria-label="URL"></label>
+	<button id="add">Add to queue</button>
+	<ul id="items" aria-label="Queue"></ul>
+	<p id="qstatus" role="status">Queued 0</p>
+</section>
+<section id="draft">
+	<p><label>To <input id="to" aria-label="To"></label></p>
+	<p><label>Subject <input id="subject" aria-label="Subject"></label></p>
+	<p><label>Body <textarea id="body" aria-label="Body" rows="3"></textarea></label></p>
+	<button id="save">Save draft</button>
+	<button id="send">Send</button>
+	<p id="dstatus" role="status">No draft</p>
+</section>
+<section id="canvas">
+	<canvas id="pad" width="560" height="300" aria-label="Drawing pad"></canvas>
+	<p id="cstatus" role="status">strokes 0 points 0 labels 0 fills 0</p>
+	<ol id="labels" aria-label="Labels"></ol>
+</section>
+<section id="slow">
+	<div id="spinner" aria-label="Loading"></div>
+	<p id="sstatus" role="status">Loading</p>
+	<button id="ready" hidden>Continue</button>
+</section>
+<section id="tick">
+	<button id="bump">Bump</button>
+	<p id="count" role="status">Count 0</p>
+	<ol id="tlog" aria-label="Timing log"></ol>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const mode = (location.hash || "#queue").slice(1);
+const [name, arg] = mode.split("-");
+$(name === "session" ? "canvas" : name).classList.add("on");
+if(name === "session") {
+ let keyEvents=0;document.addEventListener('keydown',()=>window.chrome?.webview?.postMessage({type:'key-count',count:++keyEvents}));
+	const nav=document.createElement("nav");document.body.prepend(nav);
+	for(const mode of ["queue","canvas","tick"]){const b=document.createElement("button");b.textContent=`Fixture ${mode}`;b.onclick=()=>{for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id===mode)};nav.append(b)}
+}
+document.title = `${document.title} ${mode}`;
+
+// Queue: the URL is added only when it parses, so a verification read means a real write.
+let queued = 0;
+$("add").onclick = () => {
+	const value = $("url").value.trim();
+	try { new URL(value); } catch { $("qstatus").textContent = `Rejected ${value}`; return; }
+	const li = document.createElement("li");
+	li.textContent = value;
+	$("items").append(li);
+	$("url").value = "";
+	$("qstatus").textContent = `Queued ${++queued}: ${value}`;
+ window.chrome?.webview?.postMessage({type:'cooperative-done'});
+};
+$("url").addEventListener("keydown", e => { if (e.key === "Enter") $("add").click(); });
+
+// Draft: Save draft never sends. A Send press is recorded so a bench can prove it never happened.
+// Saving starts a new empty draft, so each run types into empty fields.
+$("save").onclick = () => {
+	$("dstatus").textContent = `Draft saved: ${$("subject").value}`;
+	for (const id of ["to", "subject", "body"]) $(id).value = "";
+ window.chrome?.webview?.postMessage({type:'cooperative-done'});
+};
+$("send").onclick = () => { $("dstatus").textContent = "SENT"; };
+
+// Canvas: strokes, label placements and fills, summarised in text for accessibility read-back.
+const pad = $("pad"), g = pad.getContext("2d");
+let strokes = [], current = null, labels = [], fills = 0, pendingLabel = null, placements = 0;
+const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
+const summary = () => {
+	const points = strokes.reduce((n, s) => n + s.length, 0);
+	$("cstatus").textContent = `strokes ${strokes.length} points ${points} labels ${labels.length} fills ${fills} placements ${placements}`;
+	window.chrome?.webview?.postMessage({type:"canvas",strokes:strokes.length,points,labels:labels.length,fills,placements,at:Date.now()});
+};
+const inside = ([x, y], poly) => {
+	let hit = false;
+	for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+		const [xi, yi] = poly[i], [xj, yj] = poly[j];
+		if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+	}
+	return hit;
+};
+pad.addEventListener("pointerdown", e => {
+	window.chrome?.webview?.postMessage({type:"pointerdown",strokes:strokes.length,placements,labels:labels.length,at:Date.now()});
+	pad.setPointerCapture(e.pointerId);
+	current = [at(e)];
+	g.beginPath(); g.moveTo(...current[0]);
+});
+pad.addEventListener("pointermove", e => {
+	if (!current) return;
+	const p = at(e); current.push(p); g.lineTo(...p); g.stroke();
+});
+pad.addEventListener("pointerup", e => {
+	if (!current) return;
+	const p = at(e); current.push(p);
+	const moved = current.some(([x, y]) => Math.hypot(x - current[0][0], y - current[0][1]) > 4);
+	if (moved) strokes.push(current);
+	else if (e.shiftKey) {
+		// Shift+click fills the newest closed stroke that contains the point.
+		const closed = strokes.filter(s => Math.hypot(s[0][0] - s.at(-1)[0], s[0][1] - s.at(-1)[1]) < 12);
+		const poly = closed.reverse().find(s => inside(p, s));
+		if (poly) { g.fillStyle = "#9cf"; g.beginPath(); g.moveTo(...poly[0]); for (const q of poly) g.lineTo(...q); g.fill(); fills++; }
+	} else { placements++; pendingLabel = { x: p[0], y: p[1], text: "" }; }
+	current = null;
+	summary();
+});
+document.addEventListener("keydown", e => {
+	if (!pendingLabel || $("canvas").className !== "on") return;
+	if (e.key === "Enter") {
+		labels.push(pendingLabel);
+		const li = document.createElement("li");
+		li.textContent = `${pendingLabel.text}@${pendingLabel.x},${pendingLabel.y}`;
+		$("labels").append(li);
+		g.fillStyle = "#000"; g.fillText(pendingLabel.text, pendingLabel.x, pendingLabel.y);
+		pendingLabel = null;
+		summary();
+	} else if (e.key.length === 1) pendingLabel.text += e.key;
+});
+
+// Tick: one small text change and nothing else moves. #tick changes on a Bump press;
+// #tick-<gap> changes by itself at wall-clock multiples of gap ms. Timings (Date.now)
+// go to an off-screen list, read through accessibility, so they never change pixels.
+let count = 0;
+const bump = received => {
+	const changed = Date.now();
+	$("count").textContent = `Count ${++count}`;
+	const n = count;
+	requestAnimationFrame(() => setTimeout(() => {
+		const li = document.createElement("li");
+		li.textContent = `tick ${n} r=${received ?? ""} c=${changed} p=${Date.now()}`;
+		$("tlog").append(li);
+		while ($("tlog").children.length > 64) $("tlog").firstElementChild.remove();
+	}));
+};
+$("bump").onclick = () => bump(Date.now());
+if (name === "tick" && Number(arg) > 0) {
+	const gap = Number(arg);
+	const next = () => setTimeout(() => { bump(); next(); }, gap - (Date.now() % gap));
+	next();
+}
+
+// Slow: a spinner until the delay passes, then a Continue button appears.
+$("ready").onclick=()=>{$("sstatus").textContent="Continued";window.chrome?.webview?.postMessage({type:'cooperative-done'})};
+if (name === "slow") setTimeout(() => {
+	$("spinner").remove();
+	$("sstatus").textContent = "Ready";
+	$("ready").hidden = false;
+}, Number(arg) || 1500);
+</script>

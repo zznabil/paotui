@@ -1,0 +1,158 @@
+{
+ "reps": 10,
+ "when": "2026-12-15T10:31:44.936Z",
+ "lookup": {
+  "full": {
+   "n": 10,
+   "first": 66.8914000000002,
+   "p50": 64.33629999999994,
+   "p95": 73.46470000000022,
+   "min": 63.453700000000026,
+   "max": 73.46470000000022
+  },
+  "cached": {
+   "n": 9,
+   "first": 3.00649999999996,
+   "p50": 2.8180999999999585,
+   "p95": 4.230000000000018,
+   "min": 2.4430999999999585,
+   "max": 4.230000000000018
+  },
+  "firstCachedCall": 3.171600000000126,
+  "via": [
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache"
+  ]
+ },
+ "resources": {
+  "withoutLive": {
+   "cpuPct": 0,
+   "wsMiB": 136.4,
+   "handles": 580,
+   "processes": 2
+  },
+  "liveIdle": {
+   "cpuPct": 5.6,
+   "wsMiB": 304.7,
+   "handles": 1821,
+   "processes": 4
+  },
+  "liveActive": {
+   "wsMiB": 379.7,
+   "handles": 2072,
+   "processes": 5
+  },
+  "afterStop": {
+   "wsMiB": 206.8,
+   "handles": 833,
+   "processes": 3
+  }
+ },
+ "live": {
+  "gestureCall": {
+   "n": 10,
+   "first": 1599.313000000002,
+   "p50": 269.21410000000105,
+   "p95": 1599.313000000002,
+   "min": 260.3260999999984,
+   "max": 1599.313000000002
+  },
+  "deltaAfterReply": {
+   "n": 10,
+   "first": 18.143599999999424,
+   "p50": 5.821400000000722,
+   "p95": 18.143599999999424,
+   "min": 4.183899999999994,
+   "max": 18.143599999999424
+  },
+  "freshReadAfterInput": {
+   "n": 10,
+   "first": 18.33850000000166,
+   "p50": 5.950399999997899,
+   "p95": 18.33850000000166,
+   "min": 4.307799999998679,
+   "max": 18.33850000000166
+  },
+  "metadataRead": {
+   "n": 10,
+   "first": 0.26700000000346336,
+   "p50": 0.2956000000012864,
+   "p95": 0.47290000000066357,
+   "min": 0.2511999999987893,
+   "max": 0.47290000000066357
+  },
+  "captureMsAvg": 3,
+  "decodeMsAvg": 2.3,
+  "ticks": 45,
+  "changes": 28,
+  "prepares": 1,
+  "prepareMsAvg": 215.1,
+  "focusChanges": 0,
+  "framesOverPipe": 28
+ },
+ "invalidation": {
+  "reasons": [
+   "moved"
+  ],
+  "epochBefore": 1,
+  "epochAfter": 2,
+  "lookupAfterMove": "search"
+ },
+ "interruption": {
+  "cancelToReply": {
+   "n": 5,
+   "first": 16.760000000002037,
+   "p50": 15.240900000000693,
+   "p95": 16.760000000002037,
+   "min": 14.106100000000879,
+   "max": 16.760000000002037
+  },
+  "cancelToPixelsStop": {
+   "n": 5,
+   "first": 38.94850000000224,
+   "p50": 76.96740000000136,
+   "p95": 93.1704000000027,
+   "min": 38.94850000000224,
+   "max": 93.1704000000027
+  },
+  "released": 5,
+  "of": 5,
+  "replies": [
+   "Cancelled: desktop operation cancelled; input may be partial; inspect before retrying",
+   "Cancelled: desktop operation cancelled; input may be partial; inspect before retrying",
+   "Cancelled: desktop operation cancelled; input may be partial; inspect before retrying",
+   "Cancelled: desktop operation cancelled; input may be partial; inspect before retrying",
+   "Cancelled: desktop operation cancelled; input may be partial; inspect before retrying"
+  ]
+ },
+ "background": {
+  "callMs": 21.118800000000192,
+  "error": "BackgroundUnavailable: window 3017008 (WindowsForms10.Window.8.app.0.d1e667_r8_ad1) drops background mouse_drag events: its embedded Chromium renderer takes drags, wheel, and modifier chords only from",
+  "strokeLanded": false
+ },
+ "throughput": {
+  "placements": 24,
+  "verifiedPlacements": 24,
+  "callMs": 310.2554999999993,
+  "actionsPerSecond": 83.2,
+  "stepMs": {
+   "p50": 4.2,
+   "max": 5.2
+  },
+  "takeover": true,
+  "labelsUnchanged": true
+ },
+ "overlap": {
+  "framesWhileCovered": 0,
+  "covered": false
+ },
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

@@ -1,0 +1,32 @@
+{
+ "when": "2026-12-15T10:23:44.834Z",
+ "modelCalls": 0,
+ "policy": "same non-activating owned fixtures, window-only capture adapter on every arm; no installations",
+ "runs": [
+  {
+   "name": "baseline-c2bef51",
+   "flow": "tools",
+   "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\.native-build\\baseline-c2bef51",
+   "nativeSha256": "82941380ed02dc54778dcb276e1fc96c24de372e7c49165ebfca3e9f90ceab99",
+   "exitCode": 0,
+   "output": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\test\\speed-results\\codex-baseline-c2bef51.json"
+  },
+  {
+   "name": "first-turn-7c9ee84",
+   "flow": "fast",
+   "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\.native-build\\baseline-7c9ee84",
+   "nativeSha256": "82941380ed02dc54778dcb276e1fc96c24de372e7c49165ebfca3e9f90ceab99",
+   "exitCode": 0,
+   "output": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\test\\speed-results\\codex-first-turn-7c9ee84.json"
+  },
+  {
+   "name": "candidate",
+   "flow": "fast",
+   "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions",
+   "nativeSha256": "dfcf51bf81ccc592fc1d5cc300c574e927e3c25c3ceabe7b8bdfdce11200562b",
+   "exitCode": 1,
+   "output": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\test\\speed-results\\codex-candidate.json"
+  }
+ ],
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

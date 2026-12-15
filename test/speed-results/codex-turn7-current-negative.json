@@ -1,0 +1,413 @@
+{
+ "expectedRefusal": true,
+ "activationRequests": 0,
+ "summary": {
+  "flow": "fast",
+  "root": "C:\\paotui",
+  "reps": 5,
+  "when": "2026-12-15T21:05:02.676Z",
+  "node": "v24.16.0",
+  "modelCalls": 0,
+  "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+  "ownerAttended": false,
+  "unattended": true,
+  "requireForeground": true,
+  "finalState": {
+   "type": "state",
+   "physical": 0,
+   "escapes": 0,
+   "injectedKeys": 0,
+   "idleMs": 69969,
+   "foreground": "196916",
+   "pid": 9092,
+   "held": [],
+   "image": "PaotuiOwnedFixture",
+   "started": "639329654939242696",
+   "root": "196916",
+   "rootPid": 9092,
+   "nativeRoot": "196916"
+  },
+  "cooperativeFixtureReturn": false,
+  "cooperativeResults": [],
+  "stopped": "Task failed or refused; no automatic retry",
+  "machine": {
+   "cpus": 20,
+   "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+   "ramGiB": 4
+  },
+  "tasks": {
+   "slow": {
+    "wall": {
+     "n": 1,
+     "first": 3223.452799999999,
+     "p50": 3223.452799999999,
+     "p95": 3223.452799999999,
+     "min": 3223.452799999999,
+     "max": 3223.452799999999,
+     "warm": {
+      "n": 0
+     }
+    },
+    "success": 0,
+    "reps": 5,
+    "turns": {
+     "n": 1,
+     "first": 2,
+     "p50": 2,
+     "p95": 2,
+     "min": 2,
+     "max": 2,
+     "warm": {
+      "n": 0
+     }
+    }
+   }
+  },
+  "tools": {
+   "list_windows": {
+    "n": 10,
+    "first": 9.12900000000036,
+    "p50": 1.0054000000000087,
+    "p95": 447.884,
+    "min": 0.6786000000001877,
+    "max": 447.884,
+    "warm": {
+     "n": 9,
+     "p50": 1.0054000000000087,
+     "p95": 447.884
+    }
+   },
+   "ax_find": {
+    "n": 25,
+    "first": 696.6502999999998,
+    "p50": 30.874699999999848,
+    "p95": 406.2541000000001,
+    "min": 18.92360000000008,
+    "max": 696.6502999999998,
+    "warm": {
+     "n": 24,
+     "p50": 23.875199999999495,
+     "p95": 99.87870000000021
+    }
+   },
+   "live_start": {
+    "n": 1,
+    "first": 2.8029999999998836,
+    "p50": 2.8029999999998836,
+    "p95": 2.8029999999998836,
+    "min": 2.8029999999998836,
+    "max": 2.8029999999998836,
+    "warm": {
+     "n": 0
+    }
+   },
+   "run_sequence": {
+    "n": 1,
+    "first": 2553.418099999999,
+    "p50": 2553.418099999999,
+    "p95": 2553.418099999999,
+    "min": 2553.418099999999,
+    "max": 2553.418099999999,
+    "warm": {
+     "n": 0
+    }
+   }
+  },
+  "rows": {
+   "slow": [
+    {
+     "ms": 3223.452799999999,
+     "ok": false,
+     "turns": 2,
+     "calls": 3,
+     "errors": 1,
+     "detail": "run_sequence stopped: 0/1 steps ok in 969.7 ms\nInputFailed: ForegroundRequired: the target must already hold foreground; no input or activation was sent\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture exceeded 750"
+    }
+   ]
+  },
+  "failures": [
+   {
+    "name": "run_sequence",
+    "ms": 2553.418099999999,
+    "at": 1797368699207,
+    "end": 1797368701761,
+    "error": true,
+    "errorText": "run_sequence stopped: 0/1 steps ok in 969.7 ms\nInputFailed: ForegroundRequired: the target must already hold foreground; no input or activation was sent\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nVerification warning: before capture exceeded 750 ms; capture and display fallback remain unconfirmed.\nVerification warning: after capture of 66388: capture is covered, locked or empty"
+   }
+  ],
+  "foregroundTransitions": {
+   "type": "transitions",
+   "count": 3,
+   "now": 1797368701849.9,
+   "rows": [
+    {
+     "seq": 1,
+     "source": "sampled",
+     "at": 1797368693769.5,
+     "eventTick": 0,
+     "hwnd": "131162",
+     "pid": 7268,
+     "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+     "rootOwner": "131162",
+     "style": 382664704,
+     "exStyle": 327936,
+     "current": "131162",
+     "image": "PaotuiOwnedFixture"
+    },
+    {
+     "seq": 2,
+     "source": "event",
+     "at": 1797368694495.6,
+     "eventTick": 85078,
+     "hwnd": "196916",
+     "pid": 9092,
+     "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+     "rootOwner": "196916",
+     "style": 382664704,
+     "exStyle": 327936,
+     "current": "196916",
+     "image": "PaotuiOwnedFixture"
+    },
+    {
+     "seq": 3,
+     "source": "sampled",
+     "at": 1797368694509.5,
+     "eventTick": 0,
+     "hwnd": "196916",
+     "pid": 9092,
+     "class": "WindowsForms10.Window.8.app.0.34f5582_r6_ad1",
+     "rootOwner": "196916",
+     "style": 382664704,
+     "exStyle": 327936,
+     "current": "196916",
+     "image": "PaotuiOwnedFixture"
+    }
+   ]
+  },
+  "timeline": [
+   {
+    "name": "list_windows",
+    "at": 1797368693939,
+    "end": 1797368693948,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694058,
+    "end": 1797368694059,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694169,
+    "end": 1797368694169,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694280,
+    "end": 1797368694281,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694391,
+    "end": 1797368694392,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694502,
+    "end": 1797368694513,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694513,
+    "end": 1797368694514,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368694514,
+    "end": 1797368694515,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368694515,
+    "end": 1797368695212,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368695319,
+    "end": 1797368695353,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368695461,
+    "end": 1797368695492,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368695604,
+    "end": 1797368695623,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368695729,
+    "end": 1797368695748,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368695855,
+    "end": 1797368695874,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368695981,
+    "end": 1797368696017,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696123,
+    "end": 1797368696144,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696249,
+    "end": 1797368696270,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696375,
+    "end": 1797368696395,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696501,
+    "end": 1797368696521,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696626,
+    "end": 1797368696646,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696752,
+    "end": 1797368696772,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368696877,
+    "end": 1797368696897,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368697002,
+    "end": 1797368697021,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368697128,
+    "end": 1797368697151,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368697254,
+    "end": 1797368697287,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368697396,
+    "end": 1797368697803,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368697914,
+    "end": 1797368697969,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368698071,
+    "end": 1797368698157,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368698271,
+    "end": 1797368698367,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368698367,
+    "end": 1797368698467,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368698467,
+    "end": 1797368698502,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368698502,
+    "end": 1797368698539,
+    "error": false
+   },
+   {
+    "name": "ax_find",
+    "at": 1797368698539,
+    "end": 1797368698609,
+    "error": false
+   },
+   {
+    "name": "live_start",
+    "at": 1797368698614,
+    "end": 1797368698617,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368698636,
+    "end": 1797368699084,
+    "error": false
+   },
+   {
+    "name": "list_windows",
+    "at": 1797368699199,
+    "end": 1797368699205,
+    "error": false
+   },
+   {
+    "name": "run_sequence",
+    "at": 1797368699207,
+    "end": 1797368701761,
+    "error": true
+   }
+  ]
+ },
+ "nativeTrace": []
+}

@@ -1,0 +1,3486 @@
+{
+ "when": "2026-12-15T19:48:22.183Z",
+ "modelCalls": 0,
+ "hardwareEvidence": false,
+ "guest": "Windows Sandbox, 4 GiB RAM, software graphics, networking/clipboard/vGPU disabled",
+ "baselineNative": "claude-turn3-stamped.node c08a0b127cb486efc9bde550a9ce45ce8a89f4bf36a64900983290d9b21db6f5",
+ "cases": [
+  {
+   "profile": "baseline",
+   "family": "clock",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-hBmnP9",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "52bad281928d9f60c57beac64fb75d2a18c83327c8e6d5f475f55936b80f4e2f",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 3,
+    "events": 1,
+    "embeddedChildEvents": 0
+   },
+   "tasks": {
+    "clock": {
+     "wall": {
+      "n": 5,
+      "first": 2737.4111000000003,
+      "p50": 1600.4370999999992,
+      "p95": 2737.4111000000003,
+      "min": 1076.5872,
+      "max": 2737.4111000000003,
+      "warm": {
+       "n": 4,
+       "p50": 1328.2803000000004,
+       "p95": 1766.8215999999993
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 2,
+      "p50": 2,
+      "p95": 2,
+      "min": 2,
+      "max": 2,
+      "warm": {
+       "n": 4,
+       "p50": 2,
+       "p95": 2
+      }
+     }
+    }
+   },
+   "rows": {
+    "clock": [
+     {
+      "ms": 2737.4111000000003,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 0->12"
+     },
+     {
+      "ms": 1076.5872,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 12->24"
+     },
+     {
+      "ms": 1328.2803000000004,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 24->36"
+     },
+     {
+      "ms": 1600.4370999999992,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 36->48"
+     },
+     {
+      "ms": 1766.8215999999993,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 48->60"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 13.270899999999983,
+     "p50": 0.7264999999997599,
+     "p95": 13.270899999999983,
+     "min": 0.6712999999999738,
+     "max": 13.270899999999983,
+     "warm": {
+      "n": 7,
+      "p50": 0.7264999999997599,
+      "p95": 12.229100000000017
+     }
+    },
+    "ax_find": {
+     "n": 33,
+     "first": 744.2442000000001,
+     "p50": 81.33420000000024,
+     "p95": 650.8997999999992,
+     "min": 21.24459999999999,
+     "max": 744.2442000000001,
+     "warm": {
+      "n": 32,
+      "p50": 74.8741,
+      "p95": 603.3582999999999
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.6779999999998836,
+     "p50": 2.6779999999998836,
+     "p95": 2.6779999999998836,
+     "min": 2.6779999999998836,
+     "max": 2.6779999999998836,
+     "warm": {
+      "n": 0
+     }
+    },
+    "gesture": {
+     "n": 5,
+     "first": 2086.6669,
+     "p50": 571.9683999999997,
+     "p95": 2086.6669,
+     "min": 553.2672000000002,
+     "max": 2086.6669,
+     "warm": {
+      "n": 4,
+      "p50": 565.8298999999988,
+      "p95": 574.2444000000014
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 46.552200000000084,
+     "p50": 46.552200000000084,
+     "p95": 46.552200000000084,
+     "min": 46.552200000000084,
+     "max": 46.552200000000084,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "clock",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-ffKYEi",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "aa47b83eba31ccdb414848b74bfdae9df903e8d0a4fc26978a3bdbfcf61d15da",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 3,
+    "events": 1,
+    "embeddedChildEvents": 0
+   },
+   "tasks": {
+    "clock": {
+     "wall": {
+      "n": 5,
+      "first": 1757.4620000000004,
+      "p50": 681.4740000000002,
+      "p95": 1757.4620000000004,
+      "min": 658.2419999999984,
+      "max": 1757.4620000000004,
+      "warm": {
+       "n": 4,
+       "p50": 662.237799999999,
+       "p95": 1111.4943000000003
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 2,
+      "p50": 2,
+      "p95": 2,
+      "min": 2,
+      "max": 2,
+      "warm": {
+       "n": 4,
+       "p50": 2,
+       "p95": 2
+      }
+     }
+    }
+   },
+   "rows": {
+    "clock": [
+     {
+      "ms": 1757.4620000000004,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 0->12"
+     },
+     {
+      "ms": 1111.4943000000003,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 12->24"
+     },
+     {
+      "ms": 658.2419999999984,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 24->36"
+     },
+     {
+      "ms": 662.237799999999,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 36->48"
+     },
+     {
+      "ms": 681.4740000000002,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "labels 48->60"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 9.789899999999989,
+     "p50": 0.8393999999998414,
+     "p95": 9.789899999999989,
+     "min": 0.6698999999998705,
+     "max": 9.789899999999989,
+     "warm": {
+      "n": 7,
+      "p50": 0.8393999999998414,
+      "p95": 8.780900000000202
+     }
+    },
+    "ax_find": {
+     "n": 36,
+     "first": 648.252,
+     "p50": 35.54989999999998,
+     "p95": 506.354800000001,
+     "min": 16.82390000000032,
+     "max": 648.252,
+     "warm": {
+      "n": 35,
+      "p50": 35.54989999999998,
+      "p95": 480.21749999999975
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.364400000000387,
+     "p50": 2.364400000000387,
+     "p95": 2.364400000000387,
+     "min": 2.364400000000387,
+     "max": 2.364400000000387,
+     "warm": {
+      "n": 0
+     }
+    },
+    "gesture": {
+     "n": 5,
+     "first": 1188.9177000000009,
+     "p50": 570.2517000000007,
+     "p95": 1188.9177000000009,
+     "min": 553.5635999999995,
+     "max": 1188.9177000000009,
+     "warm": {
+      "n": 4,
+      "p50": 568.4686000000002,
+      "p95": 589.5421999999999
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 5.861300000000483,
+     "p50": 5.861300000000483,
+     "p95": 5.861300000000483,
+     "min": 5.861300000000483,
+     "max": 5.861300000000483,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "baseline",
+   "family": "outline",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-5TtPe6",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "5dd3bf7f8cc5a6a92cfa4742a9c4785d813c5980059a40157a82295bbe6573f6",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 3,
+    "events": 1,
+    "embeddedChildEvents": 0
+   },
+   "tasks": {
+    "outline": {
+     "wall": {
+      "n": 5,
+      "first": 3504.5977000000003,
+      "p50": 1588.6868999999988,
+      "p95": 3504.5977000000003,
+      "min": 1558.0700000000015,
+      "max": 3504.5977000000003,
+      "warm": {
+       "n": 4,
+       "p50": 1560.584499999999,
+       "p95": 1634.1227999999992
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 3,
+      "p50": 3,
+      "p95": 3,
+      "min": 3,
+      "max": 3,
+      "warm": {
+       "n": 4,
+       "p50": 3,
+       "p95": 3
+      }
+     }
+    }
+   },
+   "rows": {
+    "outline": [
+     {
+      "ms": 3504.5977000000003,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":1,\"points\":36,\"labels\":0,\"fills\":1}"
+     },
+     {
+      "ms": 1634.1227999999992,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":2,\"points\":72,\"labels\":0,\"fills\":2}"
+     },
+     {
+      "ms": 1588.6868999999988,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":3,\"points\":107,\"labels\":0,\"fills\":3}"
+     },
+     {
+      "ms": 1558.0700000000015,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":4,\"points\":141,\"labels\":0,\"fills\":4}"
+     },
+     {
+      "ms": 1560.584499999999,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":5,\"points\":176,\"labels\":0,\"fills\":5}"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 9,
+     "first": 10.158999999999878,
+     "p50": 0.7527000000000044,
+     "p95": 10.158999999999878,
+     "min": 0.6278999999999542,
+     "max": 10.158999999999878,
+     "warm": {
+      "n": 8,
+      "p50": 0.7050999999996748,
+      "p95": 8.122200000000248
+     }
+    },
+    "ax_find": {
+     "n": 32,
+     "first": 666.5461,
+     "p50": 67.71419999999853,
+     "p95": 470.5641000000005,
+     "min": 21.6233000000002,
+     "max": 666.5461,
+     "warm": {
+      "n": 31,
+      "p50": 67.71419999999853,
+      "p95": 350.77379999999994
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.428899999999885,
+     "p50": 2.428899999999885,
+     "p95": 2.428899999999885,
+     "min": 2.428899999999885,
+     "max": 2.428899999999885,
+     "warm": {
+      "n": 0
+     }
+    },
+    "gesture": {
+     "n": 5,
+     "first": 2738.2555999999995,
+     "p50": 1191.1383000000005,
+     "p95": 2738.2555999999995,
+     "min": 1165.0398000000005,
+     "max": 2738.2555999999995,
+     "warm": {
+      "n": 4,
+      "p50": 1170.4392000000007,
+      "p95": 1229.3946000000014
+     }
+    },
+    "click": {
+     "n": 5,
+     "first": 217.27669999999853,
+     "p50": 247.57320000000072,
+     "p95": 248.0684000000001,
+     "min": 217.27669999999853,
+     "max": 248.0684000000001,
+     "warm": {
+      "n": 4,
+      "p50": 247.57320000000072,
+      "p95": 248.0684000000001
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 6.974099999999453,
+     "p50": 6.974099999999453,
+     "p95": 6.974099999999453,
+     "min": 6.974099999999453,
+     "max": 6.974099999999453,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "outline",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-OvRMs8",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "3d5e8545891df364a7a2974727f1496ed47749e99ee6bb23a9e1c8d5f7396cf4",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 3,
+    "events": 1,
+    "embeddedChildEvents": 0
+   },
+   "tasks": {
+    "outline": {
+     "wall": {
+      "n": 5,
+      "first": 2526.181300000001,
+      "p50": 1532.5815000000002,
+      "p95": 2526.181300000001,
+      "min": 1437.6219999999994,
+      "max": 2526.181300000001,
+      "warm": {
+       "n": 4,
+       "p50": 1468.7873999999993,
+       "p95": 1798.1195000000007
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 3,
+      "p50": 3,
+      "p95": 3,
+      "min": 3,
+      "max": 3,
+      "warm": {
+       "n": 4,
+       "p50": 3,
+       "p95": 3
+      }
+     }
+    }
+   },
+   "rows": {
+    "outline": [
+     {
+      "ms": 2526.181300000001,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":1,\"points\":33,\"labels\":0,\"fills\":1}"
+     },
+     {
+      "ms": 1798.1195000000007,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":2,\"points\":66,\"labels\":0,\"fills\":2}"
+     },
+     {
+      "ms": 1437.6219999999994,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":3,\"points\":99,\"labels\":0,\"fills\":3}"
+     },
+     {
+      "ms": 1532.5815000000002,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":4,\"points\":134,\"labels\":0,\"fills\":4}"
+     },
+     {
+      "ms": 1468.7873999999993,
+      "ok": true,
+      "turns": 3,
+      "calls": 4,
+      "errors": 0,
+      "detail": "{\"strokes\":5,\"points\":168,\"labels\":0,\"fills\":5}"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 8.87059999999974,
+     "p50": 0.7830000000003565,
+     "p95": 10.430699999999888,
+     "min": 0.5075999999999112,
+     "max": 10.430699999999888,
+     "warm": {
+      "n": 7,
+      "p50": 0.7830000000003565,
+      "p95": 10.430699999999888
+     }
+    },
+    "ax_find": {
+     "n": 35,
+     "first": 657.991,
+     "p50": 33.228000000000065,
+     "p95": 450.33449999999993,
+     "min": 18.14390000000003,
+     "max": 657.991,
+     "warm": {
+      "n": 34,
+      "p50": 33.19579999999951,
+      "p95": 167.5095999999994
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.3499000000001615,
+     "p50": 2.3499000000001615,
+     "p95": 2.3499000000001615,
+     "min": 2.3499000000001615,
+     "max": 2.3499000000001615,
+     "warm": {
+      "n": 0
+     }
+    },
+    "gesture": {
+     "n": 5,
+     "first": 1651.3329999999996,
+     "p50": 1240.6311999999998,
+     "p95": 1651.3329999999996,
+     "min": 1119.7929000000004,
+     "max": 1651.3329999999996,
+     "warm": {
+      "n": 4,
+      "p50": 1147.8635999999988,
+      "p95": 1441.4069000000018
+     }
+    },
+    "click": {
+     "n": 5,
+     "first": 252.46420000000035,
+     "p50": 247.28049999999894,
+     "p95": 279.28349999999955,
+     "min": 216.40189999999893,
+     "max": 279.28349999999955,
+     "warm": {
+      "n": 4,
+      "p50": 246.8737999999994,
+      "p95": 279.28349999999955
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 5.256100000000515,
+     "p50": 5.256100000000515,
+     "p95": 5.256100000000515,
+     "min": 5.256100000000515,
+     "max": 5.256100000000515,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "baseline",
+   "family": "diagram",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-jZT0Q1",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "76c04d7e6df506abba8d9f53a601b67ac8114d95732dc5e0e9a7e361faf6c2bd",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 3,
+    "events": 1,
+    "embeddedChildEvents": 0
+   },
+   "tasks": {
+    "diagram": {
+     "wall": {
+      "n": 5,
+      "first": 2767.9303,
+      "p50": 830.9712,
+      "p95": 2767.9303,
+      "min": 810.6758000000009,
+      "max": 2767.9303,
+      "warm": {
+       "n": 4,
+       "p50": 821.209499999999,
+       "p95": 903.9282999999996
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 2,
+      "p50": 2,
+      "p95": 2,
+      "min": 2,
+      "max": 2,
+      "warm": {
+       "n": 4,
+       "p50": 2,
+       "p95": 2
+      }
+     }
+    }
+   },
+   "rows": {
+    "diagram": [
+     {
+      "ms": 2767.9303,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":5,\"points\":21,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 830.9712,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":10,\"points\":44,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 821.209499999999,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":15,\"points\":67,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 810.6758000000009,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":20,\"points\":91,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 903.9282999999996,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":25,\"points\":115,\"labels\":0,\"fills\":0}"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 12.531300000000101,
+     "p50": 0.89449999999988,
+     "p95": 12.531300000000101,
+     "min": 0.7066999999997279,
+     "max": 12.531300000000101,
+     "warm": {
+      "n": 7,
+      "p50": 0.89449999999988,
+      "p95": 6.839899999999943
+     }
+    },
+    "ax_find": {
+     "n": 32,
+     "first": 671.4701,
+     "p50": 72.79190000000017,
+     "p95": 539.6853000000001,
+     "min": 22.362800000000334,
+     "max": 671.4701,
+     "warm": {
+      "n": 31,
+      "p50": 72.79190000000017,
+      "p95": 402.6186000000007
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.523200000000543,
+     "p50": 2.523200000000543,
+     "p95": 2.523200000000543,
+     "min": 2.523200000000543,
+     "max": 2.523200000000543,
+     "warm": {
+      "n": 0
+     }
+    },
+    "gesture": {
+     "n": 5,
+     "first": 2137.5994999999994,
+     "p50": 673.2019,
+     "p95": 2137.5994999999994,
+     "min": 650.1121999999996,
+     "max": 2137.5994999999994,
+     "warm": {
+      "n": 4,
+      "p50": 661.5100000000002,
+      "p95": 750.3333000000002
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 7.392299999999523,
+     "p50": 7.392299999999523,
+     "p95": 7.392299999999523,
+     "min": 7.392299999999523,
+     "max": 7.392299999999523,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "diagram",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-lQwURp",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "eb7e719fab122b1630ee2f1ed93b4765202d48bc5dfc8a51eb8ad6b2d134e395",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 3,
+    "events": 1,
+    "embeddedChildEvents": 0
+   },
+   "tasks": {
+    "diagram": {
+     "wall": {
+      "n": 5,
+      "first": 1694.3399000000009,
+      "p50": 816.6147000000001,
+      "p95": 1694.3399000000009,
+      "min": 749.0738000000001,
+      "max": 1694.3399000000009,
+      "warm": {
+       "n": 4,
+       "p50": 813.7559999999994,
+       "p95": 1294.7181999999993
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 2,
+      "p50": 2,
+      "p95": 2,
+      "min": 2,
+      "max": 2,
+      "warm": {
+       "n": 4,
+       "p50": 2,
+       "p95": 2
+      }
+     }
+    }
+   },
+   "rows": {
+    "diagram": [
+     {
+      "ms": 1694.3399000000009,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":5,\"points\":24,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 1294.7181999999993,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":10,\"points\":48,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 813.7559999999994,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":15,\"points\":72,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 816.6147000000001,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":20,\"points\":96,\"labels\":0,\"fills\":0}"
+     },
+     {
+      "ms": 749.0738000000001,
+      "ok": true,
+      "turns": 2,
+      "calls": 3,
+      "errors": 0,
+      "detail": "{\"strokes\":25,\"points\":119,\"labels\":0,\"fills\":0}"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 8.940499999999702,
+     "p50": 0.760899999999765,
+     "p95": 8.940499999999702,
+     "min": 0.5942000000000007,
+     "max": 8.940499999999702,
+     "warm": {
+      "n": 7,
+      "p50": 0.760899999999765,
+      "p95": 8.580899999999929
+     }
+    },
+    "ax_find": {
+     "n": 35,
+     "first": 681.7143999999998,
+     "p50": 35.309299999998984,
+     "p95": 505.553899999999,
+     "min": 17.955699999999524,
+     "max": 681.7143999999998,
+     "warm": {
+      "n": 34,
+      "p50": 34.12070000000131,
+      "p95": 416.4386000000004
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.542199999999866,
+     "p50": 2.542199999999866,
+     "p95": 2.542199999999866,
+     "min": 2.542199999999866,
+     "max": 2.542199999999866,
+     "warm": {
+      "n": 0
+     }
+    },
+    "gesture": {
+     "n": 5,
+     "first": 1179.385799999999,
+     "p50": 743.8860999999997,
+     "p95": 1179.385799999999,
+     "min": 672.3491000000013,
+     "max": 1179.385799999999,
+     "warm": {
+      "n": 4,
+      "p50": 742.7219000000005,
+      "p95": 748.9151000000002
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 8.369599999999991,
+     "p50": 8.369599999999991,
+     "p95": 8.369599999999991,
+     "min": 8.369599999999991,
+     "max": 8.369599999999991,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "baseline",
+   "family": "slow",
+   "status": "stopped",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-vMozrK",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "74e18b0de375a5d6e975d76d7dac8d8c55b89bf61f9f78c1ea052871b818b289",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 9,
+    "events": 5,
+    "embeddedChildEvents": 1
+   },
+   "stopped": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 197194/2464, after 66386/9980)",
+   "tasks": {
+    "slow": {
+     "wall": {
+      "n": 1,
+      "first": 4055.5316000000003,
+      "p50": 4055.5316000000003,
+      "p95": 4055.5316000000003,
+      "min": 4055.5316000000003,
+      "max": 4055.5316000000003,
+      "warm": {
+       "n": 0
+      }
+     },
+     "success": 0,
+     "reps": 5,
+     "turns": {
+      "n": 1,
+      "first": null,
+      "p50": null,
+      "p95": null,
+      "min": null,
+      "max": null,
+      "warm": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "rows": {
+    "slow": [
+     {
+      "ms": 4055.5316000000003,
+      "ok": false,
+      "turns": null,
+      "calls": 4,
+      "errors": 1,
+      "detail": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 197194/2464, after 66386/9980)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 11,
+     "first": 9.525100000000066,
+     "p50": 2.8344999999999345,
+     "p95": 452.5497999999998,
+     "min": 0.664299999999912,
+     "max": 452.5497999999998,
+     "warm": {
+      "n": 10,
+      "p50": 1.5581999999999425,
+      "p95": 452.5497999999998
+     }
+    },
+    "ax_find": {
+     "n": 22,
+     "first": 730.7830000000004,
+     "p50": 31.26240000000007,
+     "p95": 503.0544,
+     "min": 22.902199999999993,
+     "max": 730.7830000000004,
+     "warm": {
+      "n": 21,
+      "p50": 31.26240000000007,
+      "p95": 200.34690000000046
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.366800000000694,
+     "p50": 2.366800000000694,
+     "p95": 2.366800000000694,
+     "min": 2.366800000000694,
+     "max": 2.366800000000694,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 1,
+     "first": 3278.302100000001,
+     "p50": 3278.302100000001,
+     "p95": 3278.302100000001,
+     "min": 3278.302100000001,
+     "max": 3278.302100000001,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 3278.302100000001,
+     "errorText": "run_sequence stopped: 1/1 steps ok in 2022.3 ms\nFocusRestore: input completed but lease cleanup could not be confirmed: InputFailed: Windows refused to restore the previous foreground window; inspect the foreground before continuing\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification after: 66386. Audit pixels do not replace the input coordinate frame.\nVerification warning: before capture exceeded 750 ms; capture and display fallback remain unconfirmed.",
+     "handBack": {
+      "before": {
+       "foreground": "197194",
+       "pid": 2464
+      },
+      "after": {
+       "foreground": "66386",
+       "pid": 9980,
+       "root": "66386",
+       "rootPid": 9980
+      }
+     }
+    }
+   ]
+  },
+  {
+   "profile": "candidate",
+   "family": "slow",
+   "status": "stopped",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-F6uj9s",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "48d01973846423cc8976e7e2e20e505bf7d36151c104b68f6dc9d91f61988a9b",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 8,
+    "events": 5,
+    "embeddedChildEvents": 1
+   },
+   "stopped": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 197082/1516, after 66382/9824)",
+   "tasks": {
+    "slow": {
+     "wall": {
+      "n": 1,
+      "first": 4090.8989,
+      "p50": 4090.8989,
+      "p95": 4090.8989,
+      "min": 4090.8989,
+      "max": 4090.8989,
+      "warm": {
+       "n": 0
+      }
+     },
+     "success": 0,
+     "reps": 5,
+     "turns": {
+      "n": 1,
+      "first": null,
+      "p50": null,
+      "p95": null,
+      "min": null,
+      "max": null,
+      "warm": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "rows": {
+    "slow": [
+     {
+      "ms": 4090.8989,
+      "ok": false,
+      "turns": null,
+      "calls": 4,
+      "errors": 1,
+      "detail": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 197082/1516, after 66382/9824)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 11,
+     "first": 8.36620000000039,
+     "p50": 1.347700000000259,
+     "p95": 537.0523999999996,
+     "min": 0.5789999999997235,
+     "max": 537.0523999999996,
+     "warm": {
+      "n": 10,
+      "p50": 0.9230999999999767,
+      "p95": 537.0523999999996
+     }
+    },
+    "ax_find": {
+     "n": 25,
+     "first": 709.9930999999997,
+     "p50": 22.441200000000208,
+     "p95": 410.16789999999946,
+     "min": 15.413900000000012,
+     "max": 709.9930999999997,
+     "warm": {
+      "n": 24,
+      "p50": 21.52520000000004,
+      "p95": 190.5077999999994
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 3.3908000000001266,
+     "p50": 3.3908000000001266,
+     "p95": 3.3908000000001266,
+     "min": 3.3908000000001266,
+     "max": 3.3908000000001266,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 1,
+     "first": 3211.8652,
+     "p50": 3211.8652,
+     "p95": 3211.8652,
+     "min": 3211.8652,
+     "max": 3211.8652,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 3211.8652,
+     "errorText": "run_sequence stopped: 1/1 steps ok in 1913.2 ms\nFocusRestore: input completed but lease cleanup could not be confirmed: InputFailed: Windows refused to restore the previous foreground window; inspect the foreground before continuing\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification after: 66382. Audit pixels do not replace the input coordinate frame.\nVerification warning: before capture exceeded 750 ms; capture and display fallback remain unconfirmed.",
+     "handBack": {
+      "before": {
+       "foreground": "197082",
+       "pid": 1516
+      },
+      "after": {
+       "foreground": "66382",
+       "pid": 9824,
+       "root": "66382",
+       "rootPid": 9824
+      }
+     }
+    }
+   ]
+  },
+  {
+   "profile": "baseline",
+   "family": "queue",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-Mc0f1J",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "3a9bf1a3fb26b101abbe24c04d43c202a91876a099f397eb354f079e3540c0e6",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 39,
+    "events": 25,
+    "embeddedChildEvents": 18
+   },
+   "coldInput": {
+    "ms": 1363.4001999999991,
+    "ok": true,
+    "detail": "focus:ok:125ms(lookup search 72.7, act 41.6, wait 5) type:ok:381.8ms(lookup search 116.5, act 220, wait 44.5) press:ok:361.4ms(lookup search 167, act 43.8, wait 149.5)"
+   },
+   "tasks": {
+    "queue": {
+     "wall": {
+      "n": 5,
+      "first": 2743.8786,
+      "p50": 1656.6935999999987,
+      "p95": 2743.8786,
+      "min": 1405.2480000000014,
+      "max": 2743.8786,
+      "warm": {
+       "n": 4,
+       "p50": 1625.4534999999996,
+       "p95": 1687.5097999999998
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "queue": [
+     {
+      "ms": 2743.8786,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1769.1ms(lookup search 105, act 1660.1, wait 3.3) press:ok:455.1ms(lookup search 114.5, act 35.6, wait -) verify:ok:153ms(lookup search 150.9, act -, wait -)"
+     },
+     {
+      "ms": 1687.5097999999998,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1083.4ms(lookup search 99.7, act 979.9, wait 3.4) press:ok:430.5ms(lookup search 93, act 25.1, wait -) verify:ok:119.5ms(lookup search 116.9, act -, wait -)"
+     },
+     {
+      "ms": 1656.6935999999987,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1018.9ms(lookup search 109.6, act 904.4, wait 4.2) press:ok:446.6ms(lookup search 107.8, act 29.1, wait -) verify:ok:132.1ms(lookup search 130.4, act -, wait -)"
+     },
+     {
+      "ms": 1625.4534999999996,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:990.4ms(lookup search 111, act 875.4, wait 3.1) press:ok:447.6ms(lookup search 112.9, act 29.9, wait -) verify:ok:125.7ms(lookup search 123.5, act -, wait -)"
+     },
+     {
+      "ms": 1405.2480000000014,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1056.4ms(lookup search 125.8, act 925.2, wait 5) press:ok:153.4ms(lookup search 121, act 28.5, wait -) verify:ok:138.9ms(lookup search 136.3, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 9,
+     "first": 10.266200000000026,
+     "p50": 0.8275000000003274,
+     "p95": 10.266200000000026,
+     "min": 0.6610000000000582,
+     "max": 10.266200000000026,
+     "warm": {
+      "n": 8,
+      "p50": 0.6979999999998654,
+      "p95": 7.749400000000151
+     }
+    },
+    "ax_find": {
+     "n": 23,
+     "first": 699.2260000000001,
+     "p50": 34.34569999999985,
+     "p95": 434.8822,
+     "min": 23.441499999999905,
+     "max": 699.2260000000001,
+     "warm": {
+      "n": 22,
+      "p50": 32.265499999999975,
+      "p95": 238.3735999999999
+     }
+    },
+    "run_sequence": {
+     "n": 6,
+     "first": 1363.4001999999991,
+     "p50": 1623.918099999999,
+     "p95": 2742.3140999999996,
+     "min": 1363.4001999999991,
+     "max": 2742.3140999999996,
+     "warm": {
+      "n": 5,
+      "p50": 1655.1208000000006,
+      "p95": 2742.3140999999996
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.8713000000007014,
+     "p50": 2.8713000000007014,
+     "p95": 2.8713000000007014,
+     "min": 2.8713000000007014,
+     "max": 2.8713000000007014,
+     "warm": {
+      "n": 0
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 5.0495000000009895,
+     "p50": 5.0495000000009895,
+     "p95": 5.0495000000009895,
+     "min": 5.0495000000009895,
+     "max": 5.0495000000009895,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "queue",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-w7cQtv",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "27c125ea2342a8b0b09e3f8b6f5b4ca63cead9faf04847a6f51d4f80d37a7eed",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 34,
+    "events": 25,
+    "embeddedChildEvents": 15
+   },
+   "coldInput": {
+    "ms": 969.0073000000002,
+    "ok": true,
+    "detail": "focus:ok:70.9ms(lookup search 32.4, act 30.3, wait 5.3) type:ok:185.4ms(lookup search 33.6, act 122, wait 29.2) press:ok:176.8ms(lookup search 49.6, act 48.8, wait 77.4)"
+   },
+   "tasks": {
+    "queue": {
+     "wall": {
+      "n": 5,
+      "first": 3336.2952999999998,
+      "p50": 1499.9066999999977,
+      "p95": 3336.2952999999998,
+      "min": 1156.3899999999994,
+      "max": 3336.2952999999998,
+      "warm": {
+       "n": 4,
+       "p50": 1499.6936000000005,
+       "p95": 1561.2221000000009
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "queue": [
+     {
+      "ms": 3336.2952999999998,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:2274.7ms(lookup search 52.5, act 2217.6, wait 3.9) press:ok:448ms(lookup search 32.2, act 37.4, wait -) verify:ok:95.1ms(lookup search 92, act -, wait -)"
+     },
+     {
+      "ms": 1561.2221000000009,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:990.8ms(lookup search 40.8, act 945.7, wait 3.7) press:ok:461.9ms(lookup search 31.5, act 29.3, wait -) verify:ok:47.8ms(lookup search 44.9, act -, wait -)"
+     },
+     {
+      "ms": 1156.3899999999994,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:953.9ms(lookup search 32.4, act 917.4, wait 3.5) press:ok:62.6ms(lookup search 31, act 28, wait -) verify:ok:52ms(lookup search 49.3, act -, wait -)"
+     },
+     {
+      "ms": 1499.6936000000005,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:959.4ms(lookup search 38.1, act 917.5, wait 3.5) press:ok:445.4ms(lookup search 34.9, act 39, wait -) verify:ok:41.2ms(lookup search 39.8, act -, wait -)"
+     },
+     {
+      "ms": 1499.9066999999977,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:955.3ms(lookup search 39.6, act 911.5, wait 3.6) press:ok:441.3ms(lookup search 36.4, act 28.9, wait -) verify:ok:46.1ms(lookup search 43.6, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 13.167199999999866,
+     "p50": 1.106999999999971,
+     "p95": 13.167199999999866,
+     "min": 0.5626999999999498,
+     "max": 13.167199999999866,
+     "warm": {
+      "n": 7,
+      "p50": 1.106999999999971,
+      "p95": 8.790300000000116
+     }
+    },
+    "ax_find": {
+     "n": 24,
+     "first": 715.5227,
+     "p50": 26.508400000000165,
+     "p95": 402.1985999999997,
+     "min": 17.078599999999824,
+     "max": 715.5227,
+     "warm": {
+      "n": 23,
+      "p50": 26.508400000000165,
+      "p95": 195.59889999999996
+     }
+    },
+    "run_sequence": {
+     "n": 6,
+     "first": 969.0073000000002,
+     "p50": 1497.8799,
+     "p95": 3334.2292000000007,
+     "min": 969.0073000000002,
+     "max": 3334.2292000000007,
+     "warm": {
+      "n": 5,
+      "p50": 1498.5750000000007,
+      "p95": 3334.2292000000007
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 3.4031999999997424,
+     "p50": 3.4031999999997424,
+     "p95": 3.4031999999997424,
+     "min": 3.4031999999997424,
+     "max": 3.4031999999997424,
+     "warm": {
+      "n": 0
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 5.581699999998818,
+     "p50": 5.581699999998818,
+     "p95": 5.581699999998818,
+     "min": 5.581699999998818,
+     "max": 5.581699999998818,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "baseline",
+   "family": "draft",
+   "status": "passed",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-5Ha2fi",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "2ae4fc4b8f8f13b693182462125d2fc158dac4c5e09c34919021ca579546ca3a",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 50,
+    "events": 39,
+    "embeddedChildEvents": 23
+   },
+   "tasks": {
+    "draft": {
+     "wall": {
+      "n": 5,
+      "first": 6227.6255,
+      "p50": 3993.6620000000003,
+      "p95": 6227.6255,
+      "min": 3787.9086000000007,
+      "max": 6227.6255,
+      "warm": {
+       "n": 4,
+       "p50": 3931.4388,
+       "p95": 4094.5635999999977
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "draft": [
+     {
+      "ms": 6227.6255,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:2408.7ms(lookup search 172.2, act 2231.4, wait 3.8) set_value:ok:1119.3ms(lookup search 146.6, act 968.3, wait 3.7) set_value:ok:969.2ms(lookup search 107.7, act 857.2, wait 3.8) press:ok:442.2ms(lookup search 111.2, act 32.6, wait -) verify:ok:126.6ms(lookup search 124.3, act -, wait -)"
+     },
+     {
+      "ms": 3787.9086000000007,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:988.5ms(lookup search 106.8, act 876.5, wait 4.2) set_value:ok:1026ms(lookup search 116.5, act 905.4, wait 3.5) set_value:ok:1007.1ms(lookup search 113.8, act 887.7, wait 5.1) press:ok:453.5ms(lookup search 116.9, act 33, wait -) verify:ok:119ms(lookup search 115.9, act -, wait -)"
+     },
+     {
+      "ms": 3931.4388,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1111.3ms(lookup search 113.4, act 993.7, wait 3.8) set_value:ok:1033.5ms(lookup search 108.9, act 919.6, wait 4.7) set_value:ok:1033.4ms(lookup search 111.6, act 917.8, wait 3.5) press:ok:453ms(lookup search 115.1, act 33.2, wait -) verify:ok:124ms(lookup search 122.6, act -, wait -)"
+     },
+     {
+      "ms": 4094.5635999999977,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1175.9ms(lookup search 114.4, act 1057.5, wait 3.6) set_value:ok:1059.2ms(lookup search 121.6, act 933.4, wait 3.7) set_value:ok:1095.1ms(lookup search 125.4, act 965.1, wait 4) press:ok:444.9ms(lookup search 116.8, act 37, wait -) verify:ok:133.1ms(lookup search 128.1, act -, wait -)"
+     },
+     {
+      "ms": 3993.6620000000003,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1053.1ms(lookup search 116.9, act 931, wait 4.4) set_value:ok:1121ms(lookup search 116.9, act 999.7, wait 3.8) set_value:ok:1090ms(lookup search 106.9, act 979, wait 3.6) press:ok:434.4ms(lookup search 111.6, act 28.3, wait -) verify:ok:124.8ms(lookup search 124.4, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 10.978500000000167,
+     "p50": 0.6756000000000313,
+     "p95": 10.978500000000167,
+     "min": 0.6006999999999607,
+     "max": 10.978500000000167,
+     "warm": {
+      "n": 7,
+      "p50": 0.6756000000000313,
+      "p95": 6.949699999999666
+     }
+    },
+    "ax_find": {
+     "n": 28,
+     "first": 703.9428000000003,
+     "p50": 40.20510000000013,
+     "p95": 536.8676999999998,
+     "min": 24.003899999999703,
+     "max": 703.9428000000003,
+     "warm": {
+      "n": 27,
+      "p50": 40.20510000000013,
+      "p95": 274.66589999999997
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.674199999999473,
+     "p50": 2.674199999999473,
+     "p95": 2.674199999999473,
+     "min": 2.674199999999473,
+     "max": 2.674199999999473,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 5,
+     "first": 6108.851999999999,
+     "p50": 3878.578300000001,
+     "p95": 6108.851999999999,
+     "min": 3662.915499999999,
+     "max": 6108.851999999999,
+     "warm": {
+      "n": 4,
+      "p50": 3812.0842999999986,
+      "p95": 3973.153699999999
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 7.416099999998551,
+     "p50": 7.416099999998551,
+     "p95": 7.416099999998551,
+     "min": 7.416099999998551,
+     "max": 7.416099999998551,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "draft",
+   "status": "stopped",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-nu8X46",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "5ca80693f6d714dc42a40b865a5cd7900f5682660fadd5673373fc312927d443",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 27,
+    "events": 25,
+    "embeddedChildEvents": 12
+   },
+   "stopped": "Task failed or refused; no automatic retry",
+   "tasks": {
+    "draft": {
+     "wall": {
+      "n": 3,
+      "first": 6173.696599999999,
+      "p50": 3532.5123000000003,
+      "p95": 6173.696599999999,
+      "min": 3375.743599999998,
+      "max": 6173.696599999999,
+      "warm": {
+       "n": 2,
+       "p50": 3375.743599999998,
+       "p95": 3532.5123000000003
+      }
+     },
+     "success": 2,
+     "reps": 5,
+     "turns": {
+      "n": 3,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 2,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "draft": [
+     {
+      "ms": 6173.696599999999,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:2557.8ms(lookup search 57.2, act 2495.9, wait 3.6) set_value:ok:946.3ms(lookup search 29, act 912.3, wait 4.4) set_value:ok:912.6ms(lookup search 30, act 878.8, wait 3.3) press:ok:451ms(lookup search 31.2, act 32.8, wait -) verify:ok:40.8ms(lookup search 38.6, act -, wait -)"
+     },
+     {
+      "ms": 3532.5123000000003,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:955.9ms(lookup search 32.9, act 918.9, wait 3.4) set_value:ok:937.5ms(lookup search 31.5, act 902.4, wait 3.2) set_value:ok:1032.3ms(lookup search 28.7, act 999.8, wait 3.4) press:ok:442.7ms(lookup search 31.6, act 26, wait -) verify:ok:42.1ms(lookup search 40.5, act -, wait -)"
+     },
+     {
+      "ms": 3375.743599999998,
+      "ok": false,
+      "turns": 1,
+      "calls": 2,
+      "errors": 1,
+      "detail": "run_sequence stopped: 4/5 steps ok in 3290.6 ms\nPostcondition: nothing matching {\"title\":\"Draft saved: Draft 2\",\"exact\":true} appeared within 0 ms\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 131678. Audit pixels do not "
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 9,
+     "first": 17.16210000000001,
+     "p50": 0.8544000000001688,
+     "p95": 17.16210000000001,
+     "min": 0.7370999999998276,
+     "max": 17.16210000000001,
+     "warm": {
+      "n": 8,
+      "p50": 0.8123999999997977,
+      "p95": 14.580799999999726
+     }
+    },
+    "ax_find": {
+     "n": 38,
+     "first": 620.8260999999998,
+     "p50": 25.898200000000543,
+     "p95": 219.51720000000023,
+     "min": 13.975900000000365,
+     "max": 620.8260999999998,
+     "warm": {
+      "n": 37,
+      "p50": 25.898200000000543,
+      "p95": 133.9258000000009
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.658100000000559,
+     "p50": 2.658100000000559,
+     "p95": 2.658100000000559,
+     "min": 2.658100000000559,
+     "max": 2.658100000000559,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 3,
+     "first": 6134.3061,
+     "p50": 3493.622300000001,
+     "p95": 6134.3061,
+     "min": 3336.6630000000005,
+     "max": 6134.3061,
+     "warm": {
+      "n": 2,
+      "p50": 3336.6630000000005,
+      "p95": 3493.622300000001
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 3336.6630000000005,
+     "errorText": "run_sequence stopped: 4/5 steps ok in 3290.6 ms\nPostcondition: nothing matching {\"title\":\"Draft saved: Draft 2\",\"exact\":true} appeared within 0 ms\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 131678. Audit pixels do not replace the input coordinate frame.\nInput verification after: 131678. Audit pixels do not replace the input coordinate frame."
+    }
+   ]
+  },
+  {
+   "profile": "baseline",
+   "family": "parallel",
+   "status": "stopped",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-EBH9Uq",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "ad1034adf23c062534443240928746c77db6a256d99ab07f511def352a726964",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 20,
+    "events": 15,
+    "embeddedChildEvents": 7
+   },
+   "stopped": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 131400/3220, after 131672/7164)",
+   "tasks": {
+    "parallel": {
+     "wall": {
+      "n": 1,
+      "first": 8682.214500000002,
+      "p50": 8682.214500000002,
+      "p95": 8682.214500000002,
+      "min": 8682.214500000002,
+      "max": 8682.214500000002,
+      "warm": {
+       "n": 0
+      }
+     },
+     "success": 0,
+     "reps": 5,
+     "turns": {
+      "n": 1,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "rows": {
+    "parallel": [
+     {
+      "ms": 8682.214500000002,
+      "ok": false,
+      "turns": 1,
+      "detail": "set_value:ok:2568.5ms(lookup search 152.6, act 2410.2, wait 4.3) press:ok:462.3ms(lookup search 89.9, act 45.6, wait -) verify:ok:168.2ms(lookup search 165.4, act -, wait -) Unexpected focus or failed hand-back after run_sequence; validation stopped (before 131400/3220, after 131672/7164)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 9,
+     "first": 10.970800000000054,
+     "p50": 0.7550000000001091,
+     "p95": 10.970800000000054,
+     "min": 0.5792000000001281,
+     "max": 10.970800000000054,
+     "warm": {
+      "n": 8,
+      "p50": 0.6862999999998465,
+      "p95": 7.9112999999997555
+     }
+    },
+    "ax_find": {
+     "n": 22,
+     "first": 612.5490999999997,
+     "p50": 28.308899999999994,
+     "p95": 352.8894,
+     "min": 21.6570999999999,
+     "max": 612.5490999999997,
+     "warm": {
+      "n": 21,
+      "p50": 28.308899999999994,
+      "p95": 248.98230000000058
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 3.334000000000742,
+     "p50": 3.334000000000742,
+     "p95": 3.334000000000742,
+     "min": 3.334000000000742,
+     "max": 3.334000000000742,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 2,
+     "first": 4242.0209,
+     "p50": 4242.0209,
+     "p95": 8679.1165,
+     "min": 4242.0209,
+     "max": 8679.1165,
+     "warm": {
+      "n": 1,
+      "p50": 8679.1165,
+      "p95": 8679.1165
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 8679.1165,
+     "errorText": "run_sequence stopped: 5/5 steps ok in 4367 ms\nFocusRestore: input completed but lease cleanup could not be confirmed: InputFailed: Windows refused to restore the previous foreground window; inspect the foreground before continuing\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification after: 131672. Audit pixels do not replace the input coordinate frame.\nVerification warning: before capture of 131672: capture is covered, locked or empty",
+     "handBack": {
+      "before": {
+       "foreground": "131400",
+       "pid": 3220
+      },
+      "after": {
+       "foreground": "131672",
+       "pid": 7164,
+       "root": "131672",
+       "rootPid": 7164
+      }
+     }
+    }
+   ]
+  },
+  {
+   "profile": "candidate",
+   "family": "parallel",
+   "status": "stopped",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-yNYt60",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "0e904eb172269bded14e4f874be769be8205f27f33957dbcb37712fdf8152bdc",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 20,
+    "events": 15,
+    "embeddedChildEvents": 7
+   },
+   "stopped": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 262648/1808, after 197114/2456)",
+   "tasks": {
+    "parallel": {
+     "wall": {
+      "n": 1,
+      "first": 8465.0632,
+      "p50": 8465.0632,
+      "p95": 8465.0632,
+      "min": 8465.0632,
+      "max": 8465.0632,
+      "warm": {
+       "n": 0
+      }
+     },
+     "success": 0,
+     "reps": 5,
+     "turns": {
+      "n": 1,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "rows": {
+    "parallel": [
+     {
+      "ms": 8465.0632,
+      "ok": false,
+      "turns": 1,
+      "detail": "set_value:ok:3006.2ms(lookup search 69.5, act 2929.7, wait 5.2) press:ok:446ms(lookup search 34.5, act 40, wait -) verify:ok:56.8ms(lookup search 54, act -, wait -) Unexpected focus or failed hand-back after run_sequence; validation stopped (before 262648/1808, after 197114/2456)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 9.90059999999994,
+     "p50": 0.7053999999998268,
+     "p95": 9.90059999999994,
+     "min": 0.6165000000000873,
+     "max": 9.90059999999994,
+     "warm": {
+      "n": 7,
+      "p50": 0.7053999999998268,
+      "p95": 9.56750000000011
+     }
+    },
+    "ax_find": {
+     "n": 24,
+     "first": 729.0403000000001,
+     "p50": 24.45560000000023,
+     "p95": 413.04069999999956,
+     "min": 18.930599999999686,
+     "max": 729.0403000000001,
+     "warm": {
+      "n": 23,
+      "p50": 24.45560000000023,
+      "p95": 147.8179
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.5083999999997104,
+     "p50": 2.5083999999997104,
+     "p95": 2.5083999999997104,
+     "min": 2.5083999999997104,
+     "max": 2.5083999999997104,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 2,
+     "first": 4495.9278,
+     "p50": 4495.9278,
+     "p95": 8462.6967,
+     "min": 4495.9278,
+     "max": 8462.6967,
+     "warm": {
+      "n": 1,
+      "p50": 8462.6967,
+      "p95": 8462.6967
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 8462.6967,
+     "errorText": "run_sequence stopped: 5/5 steps ok in 3880.3 ms\nFocusRestore: input completed but lease cleanup could not be confirmed: InputFailed: Windows refused to restore the previous foreground window; inspect the foreground before continuing\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification after: 197114. Audit pixels do not replace the input coordinate frame.\nVerification warning: before capture of 197114: capture is covered, locked or empty",
+     "handBack": {
+      "before": {
+       "foreground": "262648",
+       "pid": 1808
+      },
+      "after": {
+       "foreground": "197114",
+       "pid": 2456,
+       "root": "197114",
+       "rootPid": 2456
+      }
+     }
+    }
+   ]
+  },
+  {
+   "profile": "candidate",
+   "family": "primitives",
+   "status": "stopped",
+   "log": "claude-t6-final.log",
+   "stage": "turn5-sandbox-fbFj3v",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "e278fe24ba657c63a412198c9326fe524f5016117af9591215661745b3ae0ece",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 43,
+    "events": 35,
+    "embeddedChildEvents": 20
+   },
+   "result": "stopped",
+   "error": "no new frame during silence\n\n8 !== 7\n",
+   "cases": {
+    "coldPointer": {
+     "ok": true,
+     "ms": 747.4426000000003
+    },
+    "throughput": {
+     "callMs": {
+      "n": 5,
+      "first": 404.39919999999984,
+      "p50": 249.33339999999953,
+      "p95": 404.39919999999984,
+      "samples": [
+       404.39919999999984,
+       249.33339999999953,
+       216.67270000000008,
+       277.8755999999994,
+       219.07830000000013
+      ]
+     },
+     "verifiedPlacements": 120,
+     "actionsPerSecond": {
+      "n": 5,
+      "first": 59.34729841206414,
+      "p50": 96.25665875490427,
+      "p95": 110.7661463580783,
+      "samples": [
+       59.34729841206414,
+       96.25665875490427,
+       110.7661463580783,
+       86.36958408726801,
+       109.5498732644903
+      ]
+     }
+    },
+    "syntheticCancellation": {
+     "replyMs": {
+      "n": 5,
+      "first": 6.16819999999916,
+      "p50": 5.1098000000001775,
+      "p95": 6.16819999999916,
+      "samples": [
+       6.16819999999916,
+       5.1098000000001775,
+       4.174600000000282,
+       5.105499999999665,
+       5.145500000000538
+      ]
+     },
+     "heldCleanupObservedMs": {
+      "n": 5,
+      "first": 7.5208999999995285,
+      "p50": 6.369499999999789,
+      "p95": 7.5208999999995285,
+      "samples": [
+       7.5208999999995285,
+       6.369499999999789,
+       5.3781000000008135,
+       6.484300000000076,
+       6.368900000001304
+      ]
+     },
+     "heldInputReleased": 5,
+     "physical": false
+    },
+    "enter": {
+     "sequenceMs": {
+      "n": 5,
+      "first": 466.42529999999897,
+      "p50": 425.84130000000005,
+      "p95": 466.42529999999897,
+      "samples": [
+       466.42529999999897,
+       450.92159999999967,
+       423.3673999999992,
+       424.3147000000008,
+       425.84130000000005
+      ]
+     },
+     "enterStepMs": {
+      "n": 5,
+      "first": 109.6,
+      "p50": 118.7,
+      "p95": 132.8,
+      "samples": [
+       109.6,
+       132.8,
+       122.9,
+       115,
+       118.7
+      ]
+     },
+     "verified": 5,
+     "seed": "typed into initially empty fixture field; no value-write retry"
+    }
+   },
+   "physicalEscape": {
+    "performed": false
+   }
+  },
+  {
+   "profile": "baseline",
+   "family": "queue",
+   "status": "passed",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-49cfe9",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "6851e78e77017885278a142855949cb4c828ebc88e32ddf06cf184c8e35c7bea",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 27,
+    "events": 23,
+    "embeddedChildEvents": 12
+   },
+   "coldInput": {
+    "ms": 1372.5157,
+    "ok": true,
+    "detail": "focus:ok:159.3ms(lookup search 103.7, act 42.3, wait 6.6) type:ok:487.5ms(lookup search 156.1, act 321.1, wait 9.2) press:ok:262.3ms(lookup search 106.7, act 34.1, wait 120.6)"
+   },
+   "tasks": {
+    "queue": {
+     "wall": {
+      "n": 5,
+      "first": 2840.933499999999,
+      "p50": 1656.7975999999999,
+      "p95": 2840.933499999999,
+      "min": 1312.1069000000007,
+      "max": 2840.933499999999,
+      "warm": {
+       "n": 4,
+       "p50": 1655.9662000000008,
+       "p95": 1749.9433000000008
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "queue": [
+     {
+      "ms": 2840.933499999999,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1864ms(lookup search 107.1, act 1752.4, wait 3.7) press:ok:449.7ms(lookup search 116.2, act 29.9, wait -) verify:ok:172.3ms(lookup search 169, act -, wait -)"
+     },
+     {
+      "ms": 1749.9433000000008,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1141.7ms(lookup search 101, act 1036.5, wait 3.8) press:ok:429.4ms(lookup search 111.2, act 21.2, wait -) verify:ok:122.9ms(lookup search 122, act -, wait -)"
+     },
+     {
+      "ms": 1312.1069000000007,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:985.4ms(lookup search 128.9, act 852.5, wait 3.4) press:ok:140.2ms(lookup search 108.6, act 27.4, wait -) verify:ok:133.9ms(lookup search 130.4, act -, wait -)"
+     },
+     {
+      "ms": 1656.7975999999999,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1016ms(lookup search 116.5, act 895.6, wait 3.5) press:ok:438.4ms(lookup search 122.6, act 28.8, wait -) verify:ok:143.8ms(lookup search 141.3, act -, wait -)"
+     },
+     {
+      "ms": 1655.9662000000008,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1019.7ms(lookup search 130.4, act 885.7, wait 3.3) press:ok:432.3ms(lookup search 124.4, act 26.2, wait -) verify:ok:161.5ms(lookup search 157.8, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 10.40020000000004,
+     "p50": 0.871599999999944,
+     "p95": 18.559700000000248,
+     "min": 0.5837000000001353,
+     "max": 18.559700000000248,
+     "warm": {
+      "n": 7,
+      "p50": 0.871599999999944,
+      "p95": 18.559700000000248
+     }
+    },
+    "ax_find": {
+     "n": 22,
+     "first": 724.9044000000004,
+     "p50": 30.905399999999645,
+     "p95": 429.6093000000001,
+     "min": 21.304700000000594,
+     "max": 724.9044000000004,
+     "warm": {
+      "n": 21,
+      "p50": 30.905399999999645,
+      "p95": 236.2494999999999
+     }
+    },
+    "run_sequence": {
+     "n": 6,
+     "first": 1372.5157,
+     "p50": 1654.6188000000002,
+     "p95": 2839.5639999999994,
+     "min": 1309.9704000000002,
+     "max": 2839.5639999999994,
+     "warm": {
+      "n": 5,
+      "p50": 1655.3796999999995,
+      "p95": 2839.5639999999994
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.178399999999783,
+     "p50": 2.178399999999783,
+     "p95": 2.178399999999783,
+     "min": 2.178399999999783,
+     "max": 2.178399999999783,
+     "warm": {
+      "n": 0
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 6.757599999997183,
+     "p50": 6.757599999997183,
+     "p95": 6.757599999997183,
+     "min": 6.757599999997183,
+     "max": 6.757599999997183,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "queue",
+   "status": "passed",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-wqWZfr",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "4d92254ee82c27779b9097c8c61d46d143c8db6080f7fe887f66d737fdae79f6",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 27,
+    "events": 23,
+    "embeddedChildEvents": 12
+   },
+   "coldInput": {
+    "ms": 964.5738000000001,
+    "ok": true,
+    "detail": "focus:ok:86.5ms(lookup search 33.2, act 32.2, wait 18) type:ok:201.5ms(lookup search 37.8, act 127.2, wait 36) press:ok:151.7ms(lookup search 40.9, act 44.6, wait 65.1)"
+   },
+   "tasks": {
+    "queue": {
+     "wall": {
+      "n": 5,
+      "first": 3275.2996000000003,
+      "p50": 1561.6740999999984,
+      "p95": 3275.2996000000003,
+      "min": 1156.3379999999997,
+      "max": 3275.2996000000003,
+      "warm": {
+       "n": 4,
+       "p50": 1501.5049,
+       "p95": 1562.720299999999
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "queue": [
+     {
+      "ms": 3275.2996000000003,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:2308.6ms(lookup search 79.5, act 2222.7, wait 5.5) press:ok:457.8ms(lookup search 33.5, act 44.3, wait -) verify:ok:57.8ms(lookup search 56.8, act -, wait -)"
+     },
+     {
+      "ms": 1501.5049,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:953.3ms(lookup search 39.5, act 909.9, wait 3.4) press:ok:430.8ms(lookup search 30.3, act 21.6, wait -) verify:ok:48.8ms(lookup search 46.4, act -, wait -)"
+     },
+     {
+      "ms": 1561.6740999999984,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:959.3ms(lookup search 35.1, act 920.2, wait 3.4) press:ok:472.2ms(lookup search 31.3, act 39.8, wait -) verify:ok:46ms(lookup search 41.9, act -, wait -)"
+     },
+     {
+      "ms": 1156.3379999999997,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:955.3ms(lookup search 32.5, act 918.1, wait 4.2) press:ok:68.3ms(lookup search 35.4, act 28.8, wait -) verify:ok:50.4ms(lookup search 46.7, act -, wait -)"
+     },
+     {
+      "ms": 1562.720299999999,
+      "ok": true,
+      "turns": 1,
+      "calls": 1,
+      "errors": 0,
+      "detail": "set_value:ok:1032.9ms(lookup search 40.6, act 988.4, wait 3.4) press:ok:439.6ms(lookup search 32.7, act 36.1, wait -) verify:ok:44.8ms(lookup search 38.6, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 12.136199999999917,
+     "p50": 0.857300000000123,
+     "p95": 12.136199999999917,
+     "min": 0.6367000000000189,
+     "max": 12.136199999999917,
+     "warm": {
+      "n": 7,
+      "p50": 0.857300000000123,
+      "p95": 9.729499999999916
+     }
+    },
+    "ax_find": {
+     "n": 24,
+     "first": 610.6309999999999,
+     "p50": 27.190300000000207,
+     "p95": 380.97949999999946,
+     "min": 19.813100000000304,
+     "max": 610.6309999999999,
+     "warm": {
+      "n": 23,
+      "p50": 27.190300000000207,
+      "p95": 143.38889999999992
+     }
+    },
+    "run_sequence": {
+     "n": 6,
+     "first": 964.5738000000001,
+     "p50": 1499.7832999999991,
+     "p95": 3273.5771000000013,
+     "min": 964.5738000000001,
+     "max": 3273.5771000000013,
+     "warm": {
+      "n": 5,
+      "p50": 1560.2335999999996,
+      "p95": 3273.5771000000013
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.853399999999965,
+     "p50": 2.853399999999965,
+     "p95": 2.853399999999965,
+     "min": 2.853399999999965,
+     "max": 2.853399999999965,
+     "warm": {
+      "n": 0
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 6.556899999999587,
+     "p50": 6.556899999999587,
+     "p95": 6.556899999999587,
+     "min": 6.556899999999587,
+     "max": 6.556899999999587,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "baseline",
+   "family": "draft",
+   "status": "passed",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-zuLxjY",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "f71330f9a420dcffc3f8ad05e644f097f2167cc82bbee4248fb002bae357569d",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 45,
+    "events": 37,
+    "embeddedChildEvents": 21
+   },
+   "tasks": {
+    "draft": {
+     "wall": {
+      "n": 5,
+      "first": 6723.9448,
+      "p50": 4034.9901000000027,
+      "p95": 6723.9448,
+      "min": 3904.4526000000005,
+      "max": 6723.9448,
+      "warm": {
+       "n": 4,
+       "p50": 3936.732400000001,
+       "p95": 4093.5992000000006
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "draft": [
+     {
+      "ms": 6723.9448,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:2570.5ms(lookup search 157.9, act 2407.8, wait 3.8) set_value:ok:1089.5ms(lookup search 117.2, act 967.3, wait 4.1) set_value:ok:1089.4ms(lookup search 118.9, act 965.8, wait 4.1) press:ok:445.4ms(lookup search 124.8, act 38.7, wait -) verify:ok:138.9ms(lookup search 136, act -, wait -)"
+     },
+     {
+      "ms": 3904.4526000000005,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1050.6ms(lookup search 116.7, act 929.9, wait 3.5) set_value:ok:1067ms(lookup search 120.1, act 942, wait 4.2) set_value:ok:1024.1ms(lookup search 135, act 884.8, wait 3.7) press:ok:447.7ms(lookup search 124.6, act 35.3, wait -) verify:ok:133.2ms(lookup search 129.7, act -, wait -)"
+     },
+     {
+      "ms": 4093.5992000000006,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1234.7ms(lookup search 120.6, act 1109.8, wait 3.7) set_value:ok:1017ms(lookup search 120.9, act 891.8, wait 3.8) set_value:ok:1077.3ms(lookup search 116.1, act 957.1, wait 3.7) press:ok:439.8ms(lookup search 115.8, act 29.8, wait -) verify:ok:132.3ms(lookup search 130.1, act -, wait -)"
+     },
+     {
+      "ms": 3936.732400000001,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1021.5ms(lookup search 113.4, act 903.7, wait 3.9) set_value:ok:1135.7ms(lookup search 117.3, act 1014.3, wait 3.7) set_value:ok:1019.8ms(lookup search 119.2, act 896.2, wait 3.8) press:ok:441.4ms(lookup search 128.9, act 36.7, wait -) verify:ok:131.5ms(lookup search 129.9, act -, wait -)"
+     },
+     {
+      "ms": 4034.9901000000027,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:993.1ms(lookup search 118.6, act 870.6, wait 3.5) set_value:ok:1122.2ms(lookup search 122.8, act 995.1, wait 3.9) set_value:ok:1130.2ms(lookup search 121.8, act 1004, wait 4) press:ok:458ms(lookup search 132.4, act 31.4, wait -) verify:ok:135.6ms(lookup search 132.7, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 7.992399999999861,
+     "p50": 0.7876999999998588,
+     "p95": 10.064699999999903,
+     "min": 0.6090999999996711,
+     "max": 10.064699999999903,
+     "warm": {
+      "n": 7,
+      "p50": 0.7876999999998588,
+      "p95": 10.064699999999903
+     }
+    },
+    "ax_find": {
+     "n": 27,
+     "first": 710.8773000000001,
+     "p50": 74.48879999999917,
+     "p95": 406.46230000000014,
+     "min": 26.716100000000097,
+     "max": 710.8773000000001,
+     "warm": {
+      "n": 26,
+      "p50": 54.417199999999866,
+      "p95": 216.51969999999983
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 3.073199999999815,
+     "p50": 3.073199999999815,
+     "p95": 3.073199999999815,
+     "min": 3.073199999999815,
+     "max": 3.073199999999815,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 5,
+     "first": 6587.64,
+     "p50": 3897.524500000003,
+     "p95": 6587.64,
+     "min": 3769.702400000002,
+     "max": 6587.64,
+     "warm": {
+      "n": 4,
+      "p50": 3804.7403999999988,
+      "p95": 3960.9232999999986
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 5.228699999999662,
+     "p50": 5.228699999999662,
+     "p95": 5.228699999999662,
+     "min": 5.228699999999662,
+     "max": 5.228699999999662,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "candidate",
+   "family": "draft",
+   "status": "passed",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-9Xdkq0",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "f0cfaebafcd35e160ef884fb27d974a666fc01cfb63bf82e9069938d437a7fd8",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 47,
+    "events": 41,
+    "embeddedChildEvents": 22
+   },
+   "tasks": {
+    "draft": {
+     "wall": {
+      "n": 5,
+      "first": 6379.9659,
+      "p50": 3621.963899999999,
+      "p95": 6379.9659,
+      "min": 3469.0373999999974,
+      "max": 6379.9659,
+      "warm": {
+       "n": 4,
+       "p50": 3469.5339999999997,
+       "p95": 3655.2787999999982
+      }
+     },
+     "success": 5,
+     "reps": 5,
+     "turns": {
+      "n": 5,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 4,
+       "p50": 1,
+       "p95": 1
+      }
+     }
+    }
+   },
+   "rows": {
+    "draft": [
+     {
+      "ms": 6379.9659,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:2884ms(lookup search 67.3, act 2810.4, wait 4.8) set_value:ok:1062.3ms(lookup search 37.5, act 1020, wait 4.1) set_value:ok:934ms(lookup search 35.9, act 893.8, wait 3.6) press:ok:441.6ms(lookup search 37.9, act 29, wait -) verify:ok:36.5ms(lookup search 35.3, act -, wait -)"
+     },
+     {
+      "ms": 3655.2787999999982,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:1048.2ms(lookup search 34.3, act 1009.5, wait 4) set_value:ok:1068.1ms(lookup search 36, act 1027.8, wait 3.8) set_value:ok:963.6ms(lookup search 37.4, act 921.5, wait 4.2) press:ok:440.5ms(lookup search 33.9, act 31.9, wait -) verify:ok:44.2ms(lookup search 41.2, act -, wait -)"
+     },
+     {
+      "ms": 3621.963899999999,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:958.9ms(lookup search 36.2, act 918.3, wait 3.9) set_value:ok:1000.9ms(lookup search 36.6, act 959.8, wait 4) set_value:ok:1060.7ms(lookup search 35.6, act 1021, wait 3.6) press:ok:456.9ms(lookup search 42.1, act 36.3, wait -) verify:ok:45.4ms(lookup search 42.4, act -, wait -)"
+     },
+     {
+      "ms": 3469.0373999999974,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:959.2ms(lookup search 38.5, act 916.5, wait 3.7) set_value:ok:934ms(lookup search 35.6, act 894.2, wait 3.6) set_value:ok:1003.5ms(lookup search 36, act 963.4, wait 3.6) press:ok:436.5ms(lookup search 36.9, act 30.6, wait -) verify:ok:45ms(lookup search 42.2, act -, wait -)"
+     },
+     {
+      "ms": 3469.5339999999997,
+      "ok": true,
+      "turns": 1,
+      "calls": 2,
+      "errors": 0,
+      "detail": "set_value:ok:958.7ms(lookup search 36.3, act 918.5, wait 3.5) set_value:ok:968.6ms(lookup search 37.4, act 927.1, wait 3.5) set_value:ok:964.8ms(lookup search 36.1, act 924.5, wait 3.7) press:ok:444.6ms(lookup search 36.7, act 36.7, wait -) verify:ok:47.2ms(lookup search 43, act -, wait -)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 10,
+     "first": 9.859500000000025,
+     "p50": 0.9100000000003092,
+     "p95": 12.966300000000047,
+     "min": 0.6776999999997315,
+     "max": 12.966300000000047,
+     "warm": {
+      "n": 9,
+      "p50": 0.9100000000003092,
+      "p95": 12.966300000000047
+     }
+    },
+    "ax_find": {
+     "n": 29,
+     "first": 616.9826000000003,
+     "p50": 40.34070000000065,
+     "p95": 310.3129000000008,
+     "min": 15.061100000000351,
+     "max": 616.9826000000003,
+     "warm": {
+      "n": 28,
+      "p50": 40.29449999999997,
+      "p95": 134.97609999999986
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 3.0727999999999156,
+     "p50": 3.0727999999999156,
+     "p95": 3.0727999999999156,
+     "min": 3.0727999999999156,
+     "max": 3.0727999999999156,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 5,
+     "first": 6331.8297999999995,
+     "p50": 3577.642499999998,
+     "p95": 6331.8297999999995,
+     "min": 3423.9966999999997,
+     "max": 6331.8297999999995,
+     "warm": {
+      "n": 4,
+      "p50": 3424.498599999999,
+      "p95": 3609.444700000002
+     }
+    },
+    "live_stop": {
+     "n": 1,
+     "first": 5.495300000002317,
+     "p50": 5.495300000002317,
+     "p95": 5.495300000002317,
+     "min": 5.495300000002317,
+     "max": 5.495300000002317,
+     "warm": {
+      "n": 0
+     }
+    }
+   },
+   "failures": []
+  },
+  {
+   "profile": "baseline",
+   "family": "parallel",
+   "status": "stopped",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-BH2RJW",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "9a43359442a33726ffa633695484956c41ec69c49488de3fbbde8aa0ee5e2e2f",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 20,
+    "events": 13,
+    "embeddedChildEvents": 7
+   },
+   "stopped": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 262268/4832, after 197056/4856)",
+   "tasks": {
+    "parallel": {
+     "wall": {
+      "n": 1,
+      "first": 8641.4545,
+      "p50": 8641.4545,
+      "p95": 8641.4545,
+      "min": 8641.4545,
+      "max": 8641.4545,
+      "warm": {
+       "n": 0
+      }
+     },
+     "success": 0,
+     "reps": 5,
+     "turns": {
+      "n": 1,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "rows": {
+    "parallel": [
+     {
+      "ms": 8641.4545,
+      "ok": false,
+      "turns": 1,
+      "detail": "set_value:ok:2654.9ms(lookup search 238.7, act 2410.5, wait 3.8) press:ok:459.9ms(lookup search 96.2, act 39.9, wait -) verify:ok:142.3ms(lookup search 141.8, act -, wait -) Unexpected focus or failed hand-back after run_sequence; validation stopped (before 262268/4832, after 197056/4856)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 8,
+     "first": 9.89689999999996,
+     "p50": 0.7638000000001739,
+     "p95": 9.89689999999996,
+     "min": 0.5898999999999432,
+     "max": 9.89689999999996,
+     "warm": {
+      "n": 7,
+      "p50": 0.7638000000001739,
+      "p95": 7.675000000000182
+     }
+    },
+    "ax_find": {
+     "n": 23,
+     "first": 599.5618,
+     "p50": 32.17460000000028,
+     "p95": 389.1309999999994,
+     "min": 23.619500000000244,
+     "max": 599.5618,
+     "warm": {
+      "n": 22,
+      "p50": 30.20179999999982,
+      "p95": 217.10930000000008
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 2.5731000000005224,
+     "p50": 2.5731000000005224,
+     "p95": 2.5731000000005224,
+     "min": 2.5731000000005224,
+     "max": 2.5731000000005224,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 2,
+     "first": 4295.211799999999,
+     "p50": 4295.211799999999,
+     "p95": 8639.1201,
+     "min": 4295.211799999999,
+     "max": 8639.1201,
+     "warm": {
+      "n": 1,
+      "p50": 8639.1201,
+      "p95": 8639.1201
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 8639.1201,
+     "errorText": "run_sequence stopped: 5/5 steps ok in 4289.1 ms\nFocusRestore: input completed but lease cleanup could not be confirmed: InputFailed: Windows refused to restore the previous foreground window; inspect the foreground before continuing\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification after: 197056. Audit pixels do not replace the input coordinate frame.\nVerification warning: before capture of 197056: capture is covered, locked or empty",
+     "handBack": {
+      "before": {
+       "foreground": "262268",
+       "pid": 4832
+      },
+      "after": {
+       "foreground": "197056",
+       "pid": 4856,
+       "root": "197056",
+       "rootPid": 4856
+      }
+     }
+    }
+   ]
+  },
+  {
+   "profile": "candidate",
+   "family": "parallel",
+   "status": "stopped",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-Qcwl9W",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "07678196d915236c1eb76e7549b36d93981ebeee3332cde925de5593e2356726",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 15,
+    "events": 9,
+    "embeddedChildEvents": 4
+   },
+   "stopped": "Unexpected focus or failed hand-back after run_sequence; validation stopped (before 131412/1708, after 131156/1516)",
+   "tasks": {
+    "parallel": {
+     "wall": {
+      "n": 1,
+      "first": 6810.6050000000005,
+      "p50": 6810.6050000000005,
+      "p95": 6810.6050000000005,
+      "min": 6810.6050000000005,
+      "max": 6810.6050000000005,
+      "warm": {
+       "n": 0
+      }
+     },
+     "success": 0,
+     "reps": 5,
+     "turns": {
+      "n": 1,
+      "first": 1,
+      "p50": 1,
+      "p95": 1,
+      "min": 1,
+      "max": 1,
+      "warm": {
+       "n": 0
+      }
+     }
+    }
+   },
+   "rows": {
+    "parallel": [
+     {
+      "ms": 6810.6050000000005,
+      "ok": false,
+      "turns": 1,
+      "detail": "set_value:ok:2844.3ms(lookup search 62.9, act 2776, wait 3.9) press:ok:454.2ms(lookup search 35.7, act 45.4, wait -) verify:ok:49.9ms(lookup search 47.4, act -, wait -) Unexpected focus or failed hand-back after run_sequence; validation stopped (before 131412/1708, after 131156/1516)"
+     }
+    ]
+   },
+   "tools": {
+    "list_windows": {
+     "n": 9,
+     "first": 9.878199999999879,
+     "p50": 0.7529000000004089,
+     "p95": 11.477600000000166,
+     "min": 0.6559000000002015,
+     "max": 11.477600000000166,
+     "warm": {
+      "n": 8,
+      "p50": 0.7021999999997206,
+      "p95": 11.477600000000166
+     }
+    },
+    "ax_find": {
+     "n": 25,
+     "first": 675.4403000000002,
+     "p50": 23.171900000000278,
+     "p95": 299.97559999999976,
+     "min": 16.052999999999884,
+     "max": 675.4403000000002,
+     "warm": {
+      "n": 24,
+      "p50": 22.347200000000157,
+      "p95": 135.5030999999999
+     }
+    },
+    "live_start": {
+     "n": 1,
+     "first": 6.293399999999565,
+     "p50": 6.293399999999565,
+     "p95": 6.293399999999565,
+     "min": 6.293399999999565,
+     "max": 6.293399999999565,
+     "warm": {
+      "n": 0
+     }
+    },
+    "run_sequence": {
+     "n": 2,
+     "first": 4307.958100000001,
+     "p50": 4307.958100000001,
+     "p95": 6807.888099999999,
+     "min": 4307.958100000001,
+     "max": 6807.888099999999,
+     "warm": {
+      "n": 1,
+      "p50": 6807.888099999999,
+      "p95": 6807.888099999999
+     }
+    }
+   },
+   "failures": [
+    {
+     "name": "run_sequence",
+     "ms": 6807.888099999999,
+     "errorText": "run_sequence stopped: 1/5 steps ok in 2405.2 ms\nValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt (check: renderer-unidentified-not-quiet-after, readyMs 21, verifyMs 45). The write may have landed. Re-read the intended field before retrying.\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification after: 131156. Audit pixels do not replace the input coordinate frame.\nVerification warning: before capture of 131156: capture is covered, locked or empty",
+     "handBack": {
+      "before": {
+       "foreground": "131412",
+       "pid": 1708
+      },
+      "after": {
+       "foreground": "131156",
+       "pid": 1516,
+       "root": "131156",
+       "rootPid": 1516
+      }
+     }
+    }
+   ]
+  },
+  {
+   "profile": "candidate",
+   "family": "primitives",
+   "attempt": "1",
+   "status": "stopped",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-ca6C1d",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "fd1ee6d4175e1ff45c32b768568bec1da35630305ee2f9d62c32eb606c740ad8",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 9,
+    "events": 7,
+    "embeddedChildEvents": 3
+   },
+   "result": "stopped",
+   "error": "run_sequence stopped: 1/3 steps ok in 3275.1 ms\nPostcondition: step 2 (type {\"role\":\"textfield\",\"title\":\"URL\",\"exact\":true}) did not reach {\"value\":\"https://example.test/owned-enter/0\"} within 3000 ms; observed {\"title\":\"URL\",\"focused\":true}\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.\nInput verification before: 262748. Audit pixels do not replace the input coordinate frame.\nInput verification after: 262748. Audit pixels do not replace the input coordinate frame.",
+   "cases": {
+    "coldPointer": {
+     "ok": true,
+     "ms": 649.0018999999993
+    },
+    "throughput": {
+     "callMs": {
+      "n": 5,
+      "first": 291.9854999999998,
+      "p50": 249.55140000000029,
+      "p95": 291.9854999999998,
+      "samples": [
+       291.9854999999998,
+       290.1900999999998,
+       221.26419999999962,
+       245.22080000000005,
+       249.55140000000029
+      ]
+     },
+     "verifiedPlacements": 120,
+     "actionsPerSecond": {
+      "n": 5,
+      "first": 82.19586246577319,
+      "p50": 96.1725720633103,
+      "p95": 108.46761473387942,
+      "samples": [
+       82.19586246577319,
+       82.70440652523989,
+       108.46761473387942,
+       97.87097994949855,
+       96.1725720633103
+      ]
+     }
+    },
+    "syntheticCancellation": {
+     "replyMs": {
+      "n": 5,
+      "first": 7.110999999999876,
+      "p50": 4.783500000000458,
+      "p95": 7.110999999999876,
+      "samples": [
+       7.110999999999876,
+       4.3343000000004395,
+       4.251600000000508,
+       4.783500000000458,
+       5.652100000000246
+      ]
+     },
+     "heldCleanupObservedMs": {
+      "n": 5,
+      "first": 8.34139999999934,
+      "p50": 6.033500000000458,
+      "p95": 8.34139999999934,
+      "samples": [
+       8.34139999999934,
+       5.485800000000381,
+       5.3969999999999345,
+       6.033500000000458,
+       6.8332000000000335
+      ]
+     },
+     "heldInputReleased": 5,
+     "physical": false
+    }
+   },
+   "physicalEscape": {
+    "performed": false
+   }
+  },
+  {
+   "profile": "candidate",
+   "family": "primitives",
+   "attempt": "2",
+   "status": "passed",
+   "log": "claude-t6-final2.log",
+   "stage": "turn5-sandbox-QPZylC",
+   "provenance": {
+    "sourceHead": "d06ff2ec4a96a30e63f04c4351bde02420669006",
+    "nativeSha256": "f70717a37f111fbb09999ec8211c34739f44c970d61f199eab50068a242b0963",
+    "fixtureSha256": "c0ef012a42e439686baecddc77f3b6ab4314864518f3589d85bfe25566e2edcd",
+    "sdk": "1.0.3719.77",
+    "networking": "disabled"
+   },
+   "transitions": {
+    "total": 67,
+    "events": 49,
+    "embeddedChildEvents": 30
+   },
+   "result": "passed",
+   "cases": {
+    "coldPointer": {
+     "ok": true,
+     "ms": 691.8263000000006
+    },
+    "throughput": {
+     "callMs": {
+      "n": 5,
+      "first": 323.9526999999998,
+      "p50": 248.72879999999986,
+      "p95": 323.9526999999998,
+      "samples": [
+       323.9526999999998,
+       263.16979999999967,
+       248.01569999999992,
+       216.73289999999997,
+       248.72879999999986
+      ]
+     },
+     "verifiedPlacements": 120,
+     "actionsPerSecond": {
+      "n": 5,
+      "first": 74.08488955332064,
+      "p50": 96.49063558381664,
+      "p95": 110.73537981543181,
+      "samples": [
+       74.08488955332064,
+       91.19587429864684,
+       96.76806750540392,
+       110.73537981543181,
+       96.49063558381664
+      ]
+     }
+    },
+    "syntheticCancellation": {
+     "replyMs": {
+      "n": 5,
+      "first": 5.946199999999408,
+      "p50": 5.946199999999408,
+      "p95": 6.400499999999738,
+      "samples": [
+       5.946199999999408,
+       6.378200000000106,
+       6.400499999999738,
+       3.559900000000198,
+       3.14429999999993
+      ]
+     },
+     "heldCleanupObservedMs": {
+      "n": 5,
+      "first": 7.156199999999444,
+      "p50": 7.156199999999444,
+      "p95": 7.790600000000268,
+      "samples": [
+       7.156199999999444,
+       7.790600000000268,
+       7.508199999999306,
+       4.804699999999684,
+       4.219700000000557
+      ]
+     },
+     "heldInputReleased": 5,
+     "physical": false
+    },
+    "enter": {
+     "sequenceMs": {
+      "n": 5,
+      "first": 498.08060000000023,
+      "p50": 462.3143999999993,
+      "p95": 498.08060000000023,
+      "samples": [
+       498.08060000000023,
+       468.02659999999923,
+       424.41170000000056,
+       426.08990000000085,
+       462.3143999999993
+      ]
+     },
+     "enterStepMs": {
+      "n": 5,
+      "first": 155.1,
+      "p50": 155.1,
+      "p95": 156.3,
+      "samples": [
+       155.1,
+       156.1,
+       113.2,
+       112.1,
+       156.3
+      ]
+     },
+     "verified": 5,
+     "seed": "typed into initially empty fixture field; no value-write retry"
+    },
+    "inputDigit": {
+     "verified": 5,
+     "rows": [
+      {
+       "sent": 1797364068875,
+       "actionMs": 175.09360000000015,
+       "decisionToFreshMs": 212,
+       "pipeMs": 209,
+       "freshReadMs": 35.21479999999974,
+       "backend": "wgc",
+       "pixelProof": {
+        "width": 49,
+        "height": 19,
+        "pixelsEqual": true
+       },
+       "inputSeq": 2,
+       "confirmedInputSeq": 2,
+       "replyToFreshSeq": 6,
+       "beforeSeq": 1,
+       "silentSeq": 6
+      },
+      {
+       "sent": 1797364069926,
+       "actionMs": 189.57250000000022,
+       "decisionToFreshMs": 220,
+       "pipeMs": 158,
+       "freshReadMs": 27.98949999999968,
+       "backend": "wgc",
+       "pixelProof": {
+        "width": 49,
+        "height": 19,
+        "pixelsEqual": true
+       },
+       "inputSeq": 4,
+       "confirmedInputSeq": 4,
+       "replyToFreshSeq": 8,
+       "beforeSeq": 6,
+       "silentSeq": 8
+      },
+      {
+       "sent": 1797364070706,
+       "actionMs": 187.45659999999953,
+       "decisionToFreshMs": 225,
+       "pipeMs": 221,
+       "freshReadMs": 34.50149999999849,
+       "backend": "wgc",
+       "pixelProof": {
+        "width": 49,
+        "height": 19,
+        "pixelsEqual": true
+       },
+       "inputSeq": 6,
+       "confirmedInputSeq": 6,
+       "replyToFreshSeq": 11,
+       "beforeSeq": 8,
+       "silentSeq": 11
+      },
+      {
+       "sent": 1797364071456,
+       "actionMs": 188.07279999999992,
+       "decisionToFreshMs": 224,
+       "pipeMs": 221,
+       "freshReadMs": 33.09280000000035,
+       "backend": "wgc",
+       "pixelProof": {
+        "width": 49,
+        "height": 19,
+        "pixelsEqual": true
+       },
+       "inputSeq": 8,
+       "confirmedInputSeq": 8,
+       "replyToFreshSeq": 14,
+       "beforeSeq": 11,
+       "silentSeq": 14
+      },
+      {
+       "sent": 1797364072206,
+       "actionMs": 188.19830000000002,
+       "decisionToFreshMs": 225,
+       "pipeMs": 221,
+       "freshReadMs": 33.48710000000028,
+       "backend": "wgc",
+       "pixelProof": {
+        "width": 49,
+        "height": 19,
+        "pixelsEqual": true
+       },
+       "inputSeq": 10,
+       "confirmedInputSeq": 10,
+       "replyToFreshSeq": 17,
+       "beforeSeq": 14,
+       "silentSeq": 17
+      }
+     ],
+     "pipeFrames": 17
+    },
+    "midLeaseWedge": {
+     "handBackMs": 9978.7711,
+     "callMs": 15166.8566,
+     "heldSamples": {
+      "n": 890,
+      "beforeReturn": [],
+      "atReturn": [],
+      "afterReturn": []
+     },
+     "blockedWorkerConfirmed": true,
+     "lateAction": false,
+     "keyCounters": {
+      "mainBefore": 180,
+      "mainAfter": 180,
+      "wedge": 1,
+      "totalAtWedge": 181,
+      "totalAfter": 181
+     }
+    }
+   },
+   "injectedEscape": {
+    "performed": true,
+    "physical": false,
+    "hardwareStopSupported": false,
+    "hostCancelledCalls": 3,
+    "queuedPlacements": 0,
+    "heldInputReleased": true
+   },
+   "physicalEscape": {
+    "performed": false
+   }
+  }
+ ]
+}

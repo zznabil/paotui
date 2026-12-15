@@ -1,0 +1,33 @@
+// Prepare and validate local release bytes without merging, publishing or installing hosts.
+import {execFileSync} from 'node:child_process';
+import {mkdirSync,mkdtempSync,writeFileSync,copyFileSync,existsSync,readFileSync} from 'node:fs';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import assert from 'node:assert/strict';
+import {NATIVE_TARBALL} from '../server/platform.mjs';
+import {sha256File,checkReleaseChecksums,releaseArchiveNames} from '../.github/scripts/check-release-checksums.mjs';
+const [nativeFile,output]=process.argv.slice(2);
+assert.ok(nativeFile&&output,'Usage: node scripts/prepare-release.mjs <validated-native.tgz> <new-output-directory>');
+const root=process.cwd(),out=path.resolve(output),native=path.resolve(nativeFile);
+assert.ok(!existsSync(out),'Preserve prior release evidence: select a new output directory');
+mkdirSync(out,{recursive:true});
+const source=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const stage=mkdtempSync(path.join(tmpdir(),'paotui-release-owned-'));
+const tree=path.join(stage,'paotui'),sourceTar=path.join(stage,'source.tar');
+execFileSync('git',['archive','--format=tar','--prefix=paotui/','-o',sourceTar,source]);
+const tar=path.join(process.env.SystemRoot,'System32','tar.exe');
+execFileSync(tar,['-xf',sourceTar,'-C',stage]);
+const version=JSON.parse(readFileSync(path.join(tree,'package.json'),'utf8')).version;
+copyFileSync(native,path.join(out,NATIVE_TARBALL));
+execFileSync('npm.cmd',['install','--omit=dev','--omit=optional','--no-package-lock','--ignore-scripts','--no-audit','--no-fund'],{cwd:tree,stdio:'inherit',shell:true});
+execFileSync(process.execPath,['scripts/unpack-native.mjs',out,tree],{cwd:root,stdio:'inherit'});
+execFileSync(process.execPath,[path.join(tree,'scripts/check-manifests.mjs'),'--tag',`v${version}`,'--bundled'],{stdio:'inherit'});
+for(const [name,flags] of [[`paotui-${version}.zip`,'-acf'],[`paotui-${version}.tar.gz`,'-czf']])
+ execFileSync(tar,[flags,path.join(out,name),'-C',stage,'paotui']);
+let sums='';for(const file of releaseArchiveNames(version))sums+=`${await sha256File(path.join(out,file))}  ${file}\n`;
+writeFileSync(path.join(out,'SHA256SUMS'),sums);await checkReleaseChecksums(version,out);
+writeFileSync(path.join(out,'notes.md'),execFileSync(process.execPath,['scripts/release-notes.mjs',version],{cwd:tree}));
+execFileSync(process.execPath,['.github/scripts/stage-release-candidate.mjs','check-archives',out,version,path.join(stage,'extracted')],{stdio:'inherit'});
+for(const kind of ['zip','tar'])execFileSync(process.execPath,['--test','test/installer.test.mjs'],{env:{...process.env,PAOTUI_TEST_BUNDLE:path.join(stage,'extracted',kind,'paotui')},stdio:'inherit'});
+execFileSync(process.execPath,['.github/scripts/stage-release-candidate.mjs','check-retained',out,version],{stdio:'inherit'});
+console.log(JSON.stringify({source,version,out,stage,checksums:sums,publication:false,installedHostsTouched:false},null,2));

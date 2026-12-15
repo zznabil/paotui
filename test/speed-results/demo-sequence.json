@@ -1,0 +1,107 @@
+{
+ "wallMs": 2348,
+ "modelCalls": 1,
+ "isError": false,
+ "report": {
+  "status": "completed",
+  "target": "2625580",
+  "steps": [
+   {
+    "step": 1,
+    "action": "focus",
+    "lookup": {
+     "via": "search",
+     "ms": 188.1,
+     "waitedMs": 194.3
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 45.9,
+    "reply": "focused e1",
+    "waitMs": 5.6,
+    "observed": {
+     "title": "URL",
+     "focused": true
+    },
+    "status": "ok",
+    "ms": 253.5
+   },
+   {
+    "step": 2,
+    "action": "set_value",
+    "lookup": {
+     "via": "cache",
+     "ms": 9.8,
+     "waitedMs": 9.9
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 1211.6,
+    "reply": "value set on e1; verified with a responsive renderer and a fresh UI Automation read",
+    "waitMs": 2.1,
+    "observed": {
+     "value": "https://example.test/demo",
+     "title": "URL",
+     "focused": true
+    },
+    "status": "ok",
+    "ms": 1229.1,
+    "held": true
+   },
+   {
+    "step": 3,
+    "action": "press",
+    "lookup": {
+     "via": "search",
+     "ms": 48.9,
+     "waitedMs": 51.7
+    },
+    "element": {
+     "ref": "e14",
+     "role": "button",
+     "title": "Add to queue"
+    },
+    "actMs": 26.7,
+    "reply": "press sent on e14",
+    "waitMs": 54.9,
+    "observed": {
+     "found": 1
+    },
+    "status": "ok",
+    "ms": 494.4
+   },
+   {
+    "step": 4,
+    "action": "verify",
+    "lookup": {
+     "via": "search",
+     "ms": 62.9,
+     "waitedMs": 65.9
+    },
+    "element": {
+     "ref": "e16",
+     "role": "listitem",
+     "title": "https://example.test/demo"
+    },
+    "status": "ok",
+    "ms": 68.9
+   }
+  ],
+  "ms": 2045.9,
+  "modelTurns": 1,
+  "cache": {
+   "hits": 1,
+   "misses": 4,
+   "stale": 0,
+   "reacquired": 0,
+   "full": 4,
+   "invalidated": 0
+  }
+ }
+}

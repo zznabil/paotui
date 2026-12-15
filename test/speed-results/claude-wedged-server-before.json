@@ -1,0 +1,56 @@
+{
+ "when": "2026-12-15T11:30:59.724Z",
+ "hangMs": 25000,
+ "modelCalls": 0,
+ "scope": "background accessibility and capture only; no foreground input",
+ "before": {
+  "find": 190.7
+ },
+ "live": {
+  "started": {
+   "ws": 268.5,
+   "processes": 3,
+   "handles": 2097
+  }
+ },
+ "cancelledSequence": {
+  "replyMs": 349.2,
+  "isError": true,
+  "text": "Cancelled: run_sequence was cancelled before it started; nothing was sent"
+ },
+ "healthyFindAfterCancel": {
+  "ms": 45.6
+ },
+ "hungFind": {
+  "ms": 23913
+ },
+ "listWindowsDuringHang": {
+  "ms": 1.5
+ },
+ "healthyFindAfter": {
+  "ms": 192.7
+ },
+ "healthyLiveFrame": {
+  "ms": 86.4
+ },
+ "liveStopMs": 17,
+ "afterStop": {
+  "ws": 152.1,
+  "processes": 2,
+  "handles": 600
+ },
+ "baseline": {
+  "ws": 149.6,
+  "processes": 2,
+  "handles": 595
+ },
+ "recoveredAfterMs": 27771,
+ "hungFinalState": "awake Actions 0",
+ "healthyFinalState": "ready Actions 0",
+ "lateDelivery": false,
+ "findAfterRecovery": {
+  "ms": 101.9,
+  "found": 1
+ },
+ "foregroundUnchanged": true
+}

@@ -1,0 +1,47 @@
+{
+ "flow": "fast",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions",
+ "reps": 1,
+ "when": "2026-12-15T13:47:35.614Z",
+ "node": "v24.16.0",
+ "modelCalls": 0,
+ "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+ "ownerAttended": true,
+ "stopped": "Owner readiness timeout; nothing sent",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {},
+ "tools": {
+  "list_windows": {
+   "n": 3,
+   "first": 558.2891999999999,
+   "p50": 1.239699999999857,
+   "p95": 558.2891999999999,
+   "min": 0.9332000000001699,
+   "max": 558.2891999999999,
+   "warm": {
+    "n": 2,
+    "p50": 0.9332000000001699,
+    "p95": 1.239699999999857
+   }
+  },
+  "ax_find": {
+   "n": 5,
+   "first": 336.85360000000014,
+   "p50": 144.42049999999995,
+   "p95": 336.85360000000014,
+   "min": 78.32060000000001,
+   "max": 336.85360000000014,
+   "warm": {
+    "n": 4,
+    "p50": 105.27009999999973,
+    "p95": 214.92179999999985
+   }
+  }
+ },
+ "rows": {},
+ "failures": []
+}

@@ -1,0 +1,51 @@
+{
+ "reps": 10,
+ "when": "2026-12-15T10:42:38.226Z",
+ "lookup": {
+  "full": {
+   "n": 10,
+   "first": 62.76870000000008,
+   "p50": 59.26839999999993,
+   "p95": 65.56169999999997,
+   "min": 57.99590000000012,
+   "max": 65.56169999999997
+  },
+  "cached": {
+   "n": 9,
+   "first": 2.539600000000064,
+   "p50": 2.539600000000064,
+   "p95": 2.833299999999781,
+   "min": 2.3901999999998225,
+   "max": 2.833299999999781
+  },
+  "firstCachedCall": 3.680199999999786,
+  "via": [
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache"
+  ]
+ },
+ "resources": {
+  "withoutLive": {
+   "cpuPct": 0,
+   "wsMiB": 150.8,
+   "handles": 580,
+   "processes": 2
+  },
+  "liveIdle": {
+   "cpuPct": 0.9,
+   "wsMiB": 331.4,
+   "handles": 1821,
+   "processes": 4
+  }
+ },
+ "unavailable": "Windows refused foreground delivery; remaining input-dependent checks were not run and no workaround was used",
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

@@ -1,0 +1,73 @@
+{
+ "when": "2026-12-15T10:20:04.224Z",
+ "scope": "native calls; no model or MCP round trips",
+ "window": {
+  "width": 622,
+  "height": 392
+ },
+ "printWindow": {
+  "n": 10,
+  "first": 9.954099999999926,
+  "warmP50": 8.284799999999905,
+  "p50": 8.284799999999905,
+  "p95": 9.954099999999926
+ },
+ "wgcInitialMs": 7.146900000000187,
+ "geometry": {
+  "poll": [
+   622,
+   392,
+   622,
+   392
+  ],
+  "wgc": [
+   615,
+   392,
+   615,
+   392
+  ]
+ },
+ "parity": {
+  "sameSize": false,
+  "a": [
+   622,
+   392
+  ],
+  "b": [
+   615,
+   392
+  ]
+ },
+ "occlusion": {
+  "poll": {
+   "sameSize": true,
+   "a": [
+    622,
+    392
+   ],
+   "b": [
+    622,
+    392
+   ],
+   "changedPixels": 0,
+   "totalPixels": 243824
+  },
+  "wgc": {
+   "sameSize": true,
+   "a": [
+    615,
+    392
+   ],
+   "b": [
+    615,
+    392
+   ],
+   "changedPixels": 0,
+   "totalPixels": 241080
+  },
+  "pollCovered": false,
+  "wgcCovered": false
+ },
+ "foregroundUnchanged": true,
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

@@ -1,0 +1,56 @@
+{
+ "reps": 10,
+ "when": "2026-12-15T10:54:33.287Z",
+ "lookup": {
+  "full": {
+   "n": 10,
+   "first": 59.300700000000006,
+   "p50": 59.300700000000006,
+   "p95": 67.28290000000015,
+   "min": 58.62259999999969,
+   "max": 67.28290000000015
+  },
+  "cached": {
+   "n": 9,
+   "first": 2.4670000000000982,
+   "p50": 2.4670000000000982,
+   "p95": 2.626499999999851,
+   "min": 2.403899999999794,
+   "max": 2.626499999999851
+  },
+  "firstCachedCall": 2.9658000000003995,
+  "via": [
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache",
+   "cache"
+  ]
+ },
+ "resources": {
+  "withoutLive": {
+   "cpuPct": 0,
+   "wsMiB": 151.3,
+   "handles": 593,
+   "processes": 2
+  },
+  "liveIdle": {
+   "cpuPct": 7.2,
+   "wsMiB": 332.3,
+   "handles": 1849,
+   "processes": 4
+  },
+  "afterStop": {
+   "wsMiB": 151.3,
+   "handles": 593,
+   "processes": 2
+  }
+ },
+ "backgroundOnly": true,
+ "redaction": "Unrelated foreground titles omitted from error strings; timings, fixture identities and outcomes unchanged"
+}

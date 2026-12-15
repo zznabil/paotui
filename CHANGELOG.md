@@ -4,6 +4,40 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.16.0]
+
+### Added
+
+- `run_sequence` accepts `requireForeground: true` for an atomic native admission that requires the target already be foreground and issues no activation request. Unsupported addons refuse this mode rather than borrowing foreground.
+- Opt-in live perception: `live_start`, `live_frame` and `live_stop` watch up to four windows with adaptive capture, changed regions and fresh-frame checks. `live_frame` returns only pixels confirmed after the last input to that window and at most `maxAgeMs` (default 100) before the call, or `StaleFrame`, so a small change an idle app makes by itself is not hidden by an older confirmation. Moves, resizes, scale and title changes, process reuse and closed windows start a new epoch and drop cached refs. A separate read-only worker prepares focus, dialogue, loading and control observations.
+- Optional private live stream: a token-protected local named pipe, never a network listener. Each client holds at most one unsent frame; nothing is saved. [Client](scripts/live-client.mjs)
+- `run_sequence` runs up to 50 local steps on one window in one call with a receipt per step. It checks Escape, cancellation, window identity, foreground and new dialogues before each step, waits on real UI changes, checks postconditions and stops at the first divergence without repeating completed steps. Controls named like Send, Submit, Delete or Pay stop with `ApprovalRequired` unless the user authorised that exact action.
+- `gesture` sends paths (lines, Bézier curves, arcs), several strokes, repeated placements (points, rings, grids) and timed key sequences in one call. Each step goes out once; Escape or cancellation stops it between steps and the native layer releases held input.
+- `ax_find` `cache: true` reuses a validated ref of an earlier unique match, then hit-tests the old position, then searches the window. Input to a window drops its cached refs.
+- Event-driven window capture through Windows.Graphics.Capture where the addon supports it, with PrintWindow as the fallback. Covered windows keep their own pixels.
+- Guarded foreground input uses one bounded native takeover lease per sequence or gesture: one activation and hand-back, identity, geometry and user-activity checks before each step, and a failure fence after expiry or interruption. Older addons are refused for guarded foreground steps instead of falling back to unguarded input.
+
+### Changed
+
+- Chromium value confirmation gives its post-hit-test renderer observation a separate bounded window, so a slow provider read cannot consume that observation budget; identity and renderer-response checks remain required.
+- **Native addon:** `@oh-my-pi/pi-natives-win32-x64@19.4.9-paotui.3` replaces `19.4.9-paotui.2`.
+- `run_sequence` searches the whole window (or a `within` container) for every `find`, so a duplicate target that appeared since an earlier lookup stops the step as `Ambiguous` instead of acting on a cached ref.
+- After physical Escape, every input call already queued behind the stopped call is refused with `UserStopped`; nothing of theirs is sent.
+- A window whose UI thread does not answer within 500 ms is refused with `WindowUnavailable` before an accessibility read or action, so nothing waits for the app to recover and no posted click runs late.
+- A client cancel during an input call's audit capture replies at once and discards the capture worker.
+- Chromium value verification reuses one warm watcher process instead of starting and compiling PowerShell for every write. Standalone `element_set_value` keeps its 1.5 s revert observation.
+- Live capture of a window pauses while input to that window is in flight.
+- Measured baseline and results for this iteration: [docs/speed.md](docs/speed.md).
+
+### Fixed
+
+- Ref-based keyboard input confirms the exact focused element before sending keys and avoids redundant UIA focus changes on an already focused field. Unconfirmed focus refuses input even in advisory mode.
+- Cleanup leaves a new foreground window untouched when no window was borrowed, rather than reactivating the original target.
+
+- Guarded foreground input no longer stops when Windows briefly reports an embedded child window, such as a WebView2 renderer, as the foreground window. The child resolves to its exact top-level window; owned popups stay separate targets and are still refused.
+- Chromium value writes are confirmed when UI Automation reports the web element's process as 0: the renderer check finds the browser process from the element's host window.
+- A value watch cancelled by its startup bound no longer arms the write when the watcher becomes ready late. `ValueUnconfirmed` replies name the failed watcher check and its timings.
+
 ## [0.15.0]
 
 ### Changed

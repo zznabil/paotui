@@ -1,0 +1,48 @@
+{
+ "flow": "fast",
+ "root": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions",
+ "reps": 5,
+ "when": "2026-12-15T16:11:48.903Z",
+ "node": "v24.16.0",
+ "modelCalls": 0,
+ "turnsMeaning": "Estimated planner turns from tool-call grouping; no model was invoked",
+ "ownerAttended": false,
+ "unattended": true,
+ "stopped": "Windows refused normal fixture startup foreground; no activation retry or input sent",
+ "machine": {
+  "cpus": 20,
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13600KF",
+  "ramGiB": 32
+ },
+ "tasks": {},
+ "tools": {
+  "list_windows": {
+   "n": 8,
+   "first": 8.62239999999997,
+   "p50": 1.074700000000007,
+   "p95": 8.62239999999997,
+   "min": 0.7352000000000771,
+   "max": 8.62239999999997,
+   "warm": {
+    "n": 7,
+    "p50": 1.074700000000007,
+    "p95": 6.283999999999878
+   }
+  },
+  "ax_find": {
+   "n": 4,
+   "first": 527.9266,
+   "p50": 88.66149999999993,
+   "p95": 527.9266,
+   "min": 71.27850000000012,
+   "max": 527.9266,
+   "warm": {
+    "n": 3,
+    "p50": 88.66149999999993,
+    "p95": 159.8161
+   }
+  }
+ },
+ "rows": {},
+ "failures": []
+}

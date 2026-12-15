@@ -5,13 +5,17 @@ import { createHash } from "node:crypto";
 import { HOST, SETTING_SOURCES, SETTINGS, SETTINGS_FILE, VERSION } from "./config.mjs";
 import { dataDir } from "./settings.mjs";
 import { describeOpened, describeWindow, describeWindowMiss, openedSince, snapshotWindows } from "./windows.mjs";
-import { dropSession, getNative, getSession as openSession, onMainDropped, peekSession, setSessionLogger, useNative } from "./session.mjs";
+import { dropSession, getNative, getSession as openSession, onMainDropped, peekSession, sessionSupports, setSessionLogger, useNative } from "./session.mjs";
 import { cropScale, decodePng, encodePng, isUniform, pngDimensions } from "./blank.mjs";
 import { captureCaps, estimateImageTokens, imageCostLine } from "./image-cost.mjs";
 import { screenshotDelta } from "./delta.mjs";
 import { layoutAxFrames, renderAxFrame } from "./ax-frames.mjs";
-import { win32Values } from "./win32-value.mjs";
 import { InputAudit, inputActions } from "./input-audit.mjs";
+import { LiveHub, LIMITS as LIVE_LIMITS, cropPng } from "./live.mjs";
+import { LiveStream } from "./live-stream.mjs";
+import { AxCache, inWindowBounds, isExactMatch, nodeMatches, sameBounds, sameWindow } from "./ax-cache.mjs";
+import { dragMs, placements, samplePath, sampleStroke } from "./gesture.mjs";
+import { stopValueWatcher, warmValueWatcher, win32Values } from "./win32-value.mjs";
 
 const TAKEOVER = SETTINGS.takeover;
 const MAX_W = SETTINGS.max_width;
@@ -25,7 +29,7 @@ const AX_BOUND = new Set([
 	"element_press", "element_set_value", "element_focus", "menu_select",
 ]);
 /** Stateless reads: their own session, outside the call queue, so nothing stuck delays them. */
-const UNQUEUED = new Set(["capabilities", "list_displays", "list_windows", "list_applications", "clipboard_read", "reset_session"]);
+const UNQUEUED = new Set(["capabilities", "list_displays", "list_windows", "list_applications", "clipboard_read", "reset_session", "live_start", "live_frame", "live_stop"]);
 const BG = "BackgroundUnavailable: ";
 
 // ---------- schema helpers ----------
@@ -65,6 +69,11 @@ function tool(name, title, description, inputSchema, annotations, run) {
 
 // ---------- session ----------
 let escapeSeen;
+// Calls are numbered as they arrive. When an Escape is acknowledged, every input call
+// that arrived before that point is refused: the user stopped all of it, not one call.
+let callSeq = 0;
+let escapeFence = 0;
+const fenceEscape = () => { escapeFence = callSeq; };
 let queue = Promise.resolve();
 /** Calls queued or running, by request id, so a client cancel reaches the right one. */
 const calls = new Map();
@@ -243,7 +252,10 @@ function valueText(value) {
 function checkEscape(s, writeStarted = false, acknowledge = true) {
 	const stops = s.escapeStops;
 	if (stops > escapeSeen) {
-		if (acknowledge) escapeSeen = stops;
+		if (acknowledge) {
+			escapeSeen = stops;
+			fenceEscape();
+		}
 		throw new Error(
 			"UserStopped: the user pressed Escape to stop computer input. " +
 			(writeStarted ? "The value write may have applied. " : "Nothing was sent. ") +
@@ -296,7 +308,8 @@ const AX_FOREGROUND_REFUSED = /^BackgroundUnavailable: window (\d+)( \([^\r\n]*\
 const WPF_CLICK_REFUSED = /^BackgroundUnavailable: window (\d+)(?: \([^\r\n]*\))? drops background mouse_click events: WPF ignores posted [^\r\n]*; no input was sent$/;
 const FOREGROUND_ONLY_INPUT = /\b(?:Chrome_WidgetWin(?:_\d+)?|Chromium|WebView2)\b|Gecko element needs system keystrokes|focusing it would bring the window to the front/i;
 /** Pauses before each retry of a refused activation; two retries. */
-const ACTIVATE_RETRY_MS = [250, 750];
+const STOP_ON_REFUSAL = process.env.PAOTUI_STOP_ON_REFUSAL === "1";
+const ACTIVATE_RETRY_MS = STOP_ON_REFUSAL ? [] : [250, 750];
 const plainPrimaryClick = ({ button = "left", count = 1, modifiers }) =>
 	button === "left" && count === 1 && !modifiers?.length;
 const WAIT_FOR_ENABLED = " The target element is disabled. Wait for it to become enabled.";
@@ -432,6 +445,14 @@ async function sendActivating(s, send, opts, notes, pattern = ACTIVATE_REFUSED, 
 
 /** Prefer real input, but try background after a Windows activation failure that sent nothing. */
 async function input(ctx, s, method, target, opts, send, clickArgs) {
+	if (ctx.call?.guardedSequence) {
+		const deliver = send;
+		send = async options => {
+			if (options.takeover === true && !(await ctx.call.ensureTakeover?.()))
+				throw new Error("NativeFeatureUnavailable: guarded foreground sequences require the bundled takeover-lease addon; nothing was sent for this step");
+			return deliver(options);
+		};
+	}
 	checkEscape(s);
 	const screen = target !== "element" && isScreen(target);
 	if (TAKEOVER === "refuse") {
@@ -457,6 +478,7 @@ async function input(ctx, s, method, target, opts, send, clickArgs) {
 				backgroundReason = refusedWindow ? "Windows refused takeover"
 					: NO_FOREGROUND.test(message) ? "there was no previous foreground window to restore" : undefined;
 				if (!backgroundReason) throw error;
+				if (STOP_ON_REFUSAL) throw error;
 				checkInputReady(ctx, s);
 				const takeoverOpts = opts;
 				const backgroundStart = ctx.inputStepsSent ?? 0;
@@ -860,12 +882,15 @@ async function withExactWindow(ctx, s, label, { probe, target, owner }, takeover
 				onTakeover?.(focusReturn);
 			} catch (error) {
 				if (!RAISE_REFUSED.test(error?.message ?? "")) throw error;
+				if (ctx.call?.guardedSequence) throw error;
 				ctx.verificationWarnings.push(`Windows did not confirm activation of window ${target}; input may reach another window.`);
 			}
 		}
 		const win = window;
-		if (takeover && !exactWindow((await snapshotWindows(probe))?.find(w => w.focused), owner))
+		if (takeover && !exactWindow((await snapshotWindows(probe))?.find(w => w.focused), owner)) {
+			if (ctx.call?.guardedSequence) throw new Error(`InputFailed: ${label} lost foreground before dispatch; no input was sent`);
 			ctx.verificationWarnings.push(`${label} does not hold confirmed foreground; input may reach another window.`);
+		}
 		result = await send(target, win);
 	} finally {
 		if (focusReturn && !ctx.over) {
@@ -895,6 +920,13 @@ async function guardedAx(ctx, s, action) {
 		const windows = await snapshotWindows(probe);
 		const owner = windows?.find(w => String(w.id) === target);
 		if (owner?.pid === undefined) throw error;
+		// The native guard confirms this AX action sent nothing. A sequence may
+		// now borrow the foreground once for its remaining foreground actions.
+		if (ctx.call?.ensureTakeover) {
+			if (!(await ctx.call.ensureTakeover())) throw new Error("NativeFeatureUnavailable: guarded foreground sequences require the bundled takeover-lease addon; nothing was sent for this step");
+			checkInputReady(ctx, s);
+			return action();
+		}
 		const window = { probe, target, owner };
 		const send = () => withExactWindow(ctx, s, "the UI Automation window", window, true, () => {
 			checkInputReady(ctx, s);
@@ -997,7 +1029,10 @@ async function browserValueTarget(ctx, s, ref, attributes) {
 	const id = runtimeId(attributes);
 	if (!id || ctx.over || performance.now() >= ctx.deadline) return;
 	try {
-		const windows = await snapshotWindows(await getProbe(ctx));
+		const known = ctx.call?.knownWindow;
+		const windows = known && refTargets.get(ref) === String(known.id)
+			? [known]
+			: await snapshotWindows(await getProbe(ctx));
 		const owner = await owningAxWindow(s, { ref }, attributes, windows, { verifyPid: true });
 		checkValueWriteStop(ctx, s);
 		if (owner) return { window: owner.window, id };
@@ -1015,7 +1050,7 @@ async function compareBrowserValue(ctx, s, ref, attributes, value) {
 async function watchChromiumValue(ctx, s, ref, attributes, value) {
 	const target = await browserValueTarget(ctx, s, ref, attributes);
 	if (!target) return;
-	const watch = win32Values.watch(target.window, target.id, value, Math.floor(ctx.deadline - performance.now()));
+	const watch = win32Values.watch(target.window, target.id, value, Math.floor(ctx.deadline - performance.now()), ctx.call?.observeMs);
 	if (!watch) return;
 	ctx.stopValueWatch = watch.stop;
 	if (await watch.ready) return watch;
@@ -1053,6 +1088,7 @@ async function setBrowserValue(ctx, s, ref, value, attributes, engine) {
 	ctx.browserWriteEngine = engine;
 	try {
 		await writeAxValue(ctx, s, ref, value);
+		ctx.valueWriteAt = performance.now();
 	} catch (error) {
 		const message = error?.message ?? String(error);
 		if (INPUT_STOP.test(message)) throw error;
@@ -1082,7 +1118,7 @@ async function setBrowserValue(ctx, s, ref, value, attributes, engine) {
 			throw unconfirmedBrowserValue("the Chromium field reverted from the requested value during readback.");
 		if (result === "different")
 			throw unconfirmedBrowserValue("UI Automation observed a different value on the Chromium field after the write attempt. The page may have reverted the write.");
-		throw unconfirmedBrowserValue("UI Automation could not establish that the Chromium renderer responded after the write attempt.");
+		throw unconfirmedBrowserValue(`UI Automation could not establish that the Chromium renderer responded after the write attempt${watch.reason ? ` (check: ${watch.reason}${Object.entries(watch.timing ?? {}).map(([k, v]) => `, ${k} ${v}`).join("")})` : ""}.`);
 	}
 
 	// UI Automation can accept a setter even if a page rejects or immediately reverts it.
@@ -1578,13 +1614,652 @@ const AX_PROPS = {
 
 
 // ---------- catalogue ----------
+// ---------- live perception, cached lookups, guarded sequences and gestures ----------
+const liveHub = new LiveHub({
+	session: () => openSession("live", CALL_MS),
+	prepareSession: () => openSession("prepare", AX_MS),
+	resetPrepare: () => dropSession("prepare", 0),
+	listWindows: async () => snapshotWindows(await openSession("probe", CALL_MS)),
+	release: () => Promise.all([dropSession("live"), dropSession("prepare")]),
+});
+const axCache = new AxCache();
+let liveStream;
+liveHub.on("invalidate", (target, reasons) => {
+	axCache.invalidate(target);
+	liveStream?.publish({ type: "invalidate", target, reasons, at: Date.now() });
+});
+liveHub.on("frame", (target, f) => {
+	liveStream?.publish({
+		type: "frame", kind: "live", target, seq: f.seq, epoch: f.epoch, startedAt: f.startedAt, at: f.at, width: f.width, height: f.height,
+		regions: f.regions, blank: f.blank, covered: f.covered, window: f.window,
+	}, f.png);
+});
+onMainDropped(() => axCache.clear());
+
+const scaleOf = f => ({ x: f.window ? f.window.width / f.width : 1, y: f.window ? f.window.height / f.height : 1 });
+const toWindowRect = (r, s) => ({ x: Math.round(r.x * s.x), y: Math.round(r.y * s.y), width: Math.round(r.width * s.x), height: Math.round(r.height * s.y) });
+const unionRect = rects => {
+	const x = Math.min(...rects.map(r => r.x)), y = Math.min(...rects.map(r => r.y));
+	return { x, y, width: Math.max(...rects.map(r => r.x + r.width)) - x, height: Math.max(...rects.map(r => r.y + r.height)) - y };
+};
+
+/** The window row of a target, for identity checks without a live watcher. */
+async function windowRow(ctx, target) {
+	const list = await snapshotWindows(await getProbe(ctx));
+	return list?.find(w => String(w.id) === String(target));
+}
+
+const centre = n => ({ x: Math.round(n.x + n.width / 2), y: Math.round(n.y + n.height / 2) });
+const lookupQuery = f => pick(f, ["role", "title", "value", "exact", "within"]);
+
+/**
+ * Resolve a query to one element. By default this is a full search: only it can
+ * show that no second match (a duplicate target) or better-ranked match appeared
+ * since an earlier lookup, and UI Automation offers no change signal that proves
+ * a tree unchanged. With reuse (ax_find cache: true, an explicit opt-in) it tries
+ * a validated cache hit, then a scoped reacquisition at the old position, before
+ * searching. Returns { node, via, ms, count } or { node: undefined, ambiguous }.
+ */
+async function resolveElement(ctx, s, target, query, { nth, whole = false, reuse = false } = {}) {
+	const t0 = performance.now();
+	const q = lookupQuery(query);
+	const watcher = liveHub.get(target);
+	const entry = reuse && nth === undefined ? axCache.get(target, q) : undefined;
+	if (entry) {
+		const sameEpoch = watcher ? entry.epoch === watcher.epoch : sameWindow(entry.window, await windowRow(ctx, target));
+		if (sameEpoch) {
+			const node = await s.axNode(entry.ref).catch(() => undefined);
+			if (node && nodeMatches(node, q) && sameBounds(node, entry.node)) {
+				axCache.stats.hits++;
+				return { node: { ...node, ref: node.ref ?? entry.ref }, via: "cache", ms: performance.now() - t0, count: 1 };
+			}
+			// Scoped reacquisition: ask what is now at the old centre.
+			if (entry.node.width > 0 && entry.node.height > 0) {
+				const c = centre(entry.node);
+				const hit = await s.axElementAt(target, c.x, c.y).catch(() => undefined);
+				if (hit?.ref && nodeMatches(hit, q)) {
+					axCache.stats.reacquired++;
+					axCache.set(target, q, hit, entry.window, entry.epoch);
+					noteRefs(target, [hit.ref]);
+					return { node: hit, via: "reacquired", ms: performance.now() - t0, count: 1 };
+				}
+			}
+		}
+		axCache.stats.stale++;
+		axCache.drop(target, q);
+	} else axCache.stats.misses++;
+	axCache.stats.full++;
+	const found = q.within === undefined ? await s.axQuery(target, findQuery(q)) : await subtreeQuery(s, q.within, findQuery(q));
+	const ranked = rankFound(whole ? { ...q, limit: query.limit } : q, found);
+	noteRefs(target, ranked.map(n => n.ref));
+	// Exact matches outrank substring ones, as in ax_find; several of the best kind is ambiguous.
+	// With whole, the reply must equal ax_find's: only a one-element reply is cached.
+	const exact = n => (q.title === undefined || same(n.title, q.title)) && (q.value === undefined || same(n.value, q.value));
+	const best = whole || (q.title === undefined && q.value === undefined) ? ranked : ranked.some(exact) ? ranked.filter(exact) : ranked;
+	const ms = performance.now() - t0;
+	if (whole && best.length !== 1) return { node: undefined, list: ranked, via: "search", ms, count: best.length };
+	if (nth !== undefined) return { node: best[nth], via: "search", ms, count: best.length };
+	if (best.length > 1) return { node: undefined, ambiguous: best.slice(0, 5), via: "search", ms, count: best.length };
+	if (best.length === 1) {
+		const window = watcher ? watcher.identity : await windowRow(ctx, target);
+		axCache.set(target, q, best[0], window, watcher?.epoch, { unique: true, wasExact: !!(q.exact || isExactMatch(best[0], q)) });
+	}
+	return { node: best[0], via: "search", ms, count: best.length };
+}
+
+/**
+ * Wait for a condition: re-check after each live frame of the window (actual UI
+ * change) or, without a watcher, on a short backoff. Resolves { ok, value, ms }.
+ */
+async function waitUntil(ctx, target, check, timeoutMs) {
+	const t0 = performance.now();
+	let delay = 10;
+	for (;;) {
+		if (ctx.cancelled || ctx.over) return { ok: false, cancelled: true, ms: performance.now() - t0 };
+		const value = await check();
+		if (value) return { ok: true, value, ms: performance.now() - t0 };
+		const left = timeoutMs - (performance.now() - t0);
+		if (left <= 0) return { ok: false, ms: performance.now() - t0 };
+		const watcher = liveHub.get(target);
+		if (watcher) await liveHub.waitForChange(target, watcher.seq, Math.min(left, 250));
+		else {
+			await sleep(Math.min(left, delay));
+			delay = Math.min(100, delay * 2);
+		}
+	}
+}
+
+/** Names of controls whose press can be consequential: these need approved: true in a sequence. */
+const CONSEQUENTIAL = /\b(send|submit|post|publish|pay|purchase|buy|order|checkout|transfer|delete|remove|erase|destroy|confirm|accept|agree|install|uninstall|sign (?:in|out)|log ?(?:in|out)|share|upload)\b/i;
+
+const QUERY_SCHEMA = obj({
+	role: str("Whole role, as in ax_find."), title: str("Label (substring)."), value: str("Value (substring)."),
+	exact: bool("Whole title/value only."), within: str("Container ref to search instead of the whole window."),
+});
+const EXPECT_SCHEMA = obj({
+	dialog: bool("This step is expected to open a dialogue of the same process; later steps continue on the original window."),
+	value: { type: ["string", "number"], description: "The element's value must equal this." },
+	title: str("The element's title must equal this (case-insensitive)."),
+	focused: bool("The element must (or must not) hold keyboard focus."),
+	find: { ...QUERY_SCHEMA, description: "An element matching this query must appear." },
+	gone: { ...QUERY_SCHEMA, description: "No element may match this query." },
+});
+const POINT_SCHEMA = obj({ x: numb("x"), y: numb("y") }, ["x", "y"]);
+const SEGMENT_SCHEMA = obj({
+	type: str('"line", "quad", "bezier" or "arc".'), x: numb("End x."), y: numb("End y."),
+	c1: POINT_SCHEMA, c2: POINT_SCHEMA, cx: numb("Arc centre x."), cy: numb("Arc centre y."), r: numb("Arc radius."),
+	from: numb("Arc start angle (degrees)."), to: numb("Arc end angle (degrees)."), wobble: numb("Arc radius wobble (pixels)."), lobes: numb("Wobble lobes per turn."),
+}, ["type"]);
+
+/** Per-write Chromium observation inside a sequence; the end-of-sequence re-check covers later reverts. */
+const SEQUENCE_OBSERVE_MS = 250;
+/** A sequence's Chromium write must still read the same this long after it, before the next consuming step. */
+const SEQUENCE_HOLD_MS = 400;
+/** Steps that may legitimately change fields written earlier. */
+const CONSUMING = new Set(["press", "click", "keys", "type", "focus"]);
+
+const SEQUENCE_ACTIONS = ["focus", "set_value", "type", "press", "click", "keys", "verify", "wait"];
+
+async function sequenceDelay(ctx, ms) {
+	const until = performance.now() + ms;
+	for (;;) {
+		if (ctx.cancelled || ctx.over) throw new Error("Cancelled: run_sequence stopped during its pause; no next action was sent");
+		const left = until - performance.now();
+		if (left <= 0) return;
+		await sleep(Math.min(left, 10));
+	}
+}
+
+/** Run one inner tool on the sequence's queue slot, with the parent's cancellation. */
+async function innerTool(parent, name, rawArgs) {
+	const entry = TOOLS.find(t => t.def.name === name);
+	validate(entry.def.inputSchema, rawArgs);
+	const args = normalise(name, rawArgs);
+	// Writes inside a sequence hold for a shorter window: the sequence re-reads every written field before it reports completion.
+	const sub = { unqueued: false, cancelled: false, guardedSequence: true, ensureTakeover:parent.ensureTakeover, observeMs: SEQUENCE_OBSERVE_MS, knownWindow: parent.knownWindow, abort: () => { sub.cancelled = true; } };
+	parent.current = sub;
+	if (parent.call.cancelled) sub.cancelled = true;
+	const release = liveHub.hold(parent.target);
+	try {
+		const result = await execute(entry, name, args, sub);
+		const warnings = sub.context?.verificationWarnings ?? [];
+		return { result, warnings, valueWriteAt: sub.context?.valueWriteAt };
+	} finally {
+		release();
+		parent.current = undefined;
+	}
+}
+
+const stepLabel = (i, step) => `step ${i + 1} (${step.action}${step.find ? ` ${JSON.stringify(step.find)}` : step.ref ? ` ${step.ref}` : ""})`;
+
+class Divergence extends Error {
+	constructor(code, message, extra = {}) {
+		super(`${code}: ${message}`);
+		this.code = code;
+		Object.assign(this, extra);
+	}
+}
+
+async function runSequence(a, ctx) {
+	const call = ctx.call;
+	const s = await getSession(ctx);
+	const target = String(a.target);
+	const steps = a.steps;
+	if (!Array.isArray(steps) || !steps.length || steps.length > 50) throw new Error("InvalidArguments: steps must be an array of 1 to 50 steps; nothing was sent");
+	for (const [i, step] of steps.entries()) {
+		if (!SEQUENCE_ACTIONS.includes(step?.action)) throw new Error(`InvalidArguments: ${stepLabel(i, step ?? {})}: action must be one of ${SEQUENCE_ACTIONS.join(", ")}; nothing was sent`);
+		if (["focus", "set_value", "press", "verify"].includes(step.action) && !step.find && !step.ref) throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs find or ref; nothing was sent`);
+		if (step.action === "set_value" && step.value === undefined) throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs value; nothing was sent`);
+		if (step.action === "type" && typeof step.text !== "string") throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs text; nothing was sent`);
+		if (step.action === "keys" && step.keys === undefined) throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs keys; nothing was sent`);
+		if (step.action === "click" && !step.find && !step.ref && !(Number.isFinite(step.x) && Number.isFinite(step.y))) throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs find, ref or x,y; nothing was sent`);
+		if (step.action === "wait" && !step.find && !step.gone && !(step.ms >= 0)) throw new Error(`InvalidArguments: ${stepLabel(i, step)} needs find, gone or ms; nothing was sent`);
+	}
+	if (steps.some(step => step.action === "set_value")) warmValueWatcher();
+	if(a.requireForeground&&steps.some(step=>step.takeover===false))throw new Error("InvalidArguments: requireForeground cannot be combined with background-only steps; nothing was sent");
+	const probe = await getProbe(ctx);
+	const start = await snapshotWindows(probe);
+	const win = start?.find(w => String(w.id) === target);
+	if (!win) throw new Error(`WindowNotFound: window ${target} is not in list_windows; nothing was sent`);
+	const front0 = start.find(w => w.focused);
+	let known = start;
+	const parent = { call, target, current: undefined, knownWindow: win };
+	const abort = call.abort;
+	let leaseActive = false;
+	let leaseError;
+	let leaseRefusal;
+	let leaseSupported = TAKEOVER !== "refuse" && sessionSupports(s, "takeoverLease");
+	if (a.requireForeground && (!leaseSupported || !sessionSupports(s,"currentForegroundLease"))) throw new Error("NativeFeatureUnavailable: requireForeground needs current-foreground lease support and permitted input; nothing was sent");
+	const releaseLease = async (cancelled = false) => {
+		if (!leaseActive) return;
+		leaseActive = false;
+		try { await s.endTakeoverLease(cancelled); }
+		catch (error) { leaseError = error; }
+	};
+	const ensureLease = async step => {
+		if (leaseActive) return true;
+		if (!leaseSupported || TAKEOVER === "refuse" || step.takeover === false) return false;
+		if (!a.requireForeground && step.takeover === undefined && TAKEOVER !== "prefer" && step.action !== "focus") return false;
+		try {
+			if(a.requireForeground)await s.beginCurrentForegroundLease(target,{maxLeaseMs:10_000,withCursor:true});
+			else await s.beginTakeoverLease(target, { maxLeaseMs: 10_000, withCursor: true });
+			leaseActive = true;
+			return true;
+		} catch (error) {
+			const msg = error?.message ?? "";
+			if (ACTIVATE_REFUSED.test(msg) || NO_FOREGROUND.test(msg)) {
+				leaseSupported = false;
+				leaseRefusal = error;
+				return;
+			}
+			throw error;
+		}
+	};
+	parent.ensureTakeover = async () => {
+		const held = await ensureLease({ takeover:true });
+		if (leaseRefusal) throw leaseRefusal;
+		return held;
+	};
+	call.abort = (why, grace) => { parent.current?.abort?.(why, 0); abort(why, grace); };
+	const receipts = [];
+	const t0 = performance.now();
+	let status = "completed", stop;
+	// Chromium writes hold for SEQUENCE_OBSERVE_MS in the watcher. Each must also still
+	// read the same at least SEQUENCE_HOLD_MS after the write, checked right before the
+	// next step that may legitimately change it (or at the end), so reverts still stop the run.
+	let pending = [];
+	// After Windows refuses the foreground for an accessibility write (nothing sent), later writes type instead.
+	let axWriteRefused = false;
+	const checkWrites = async () => {
+		for (const w of pending) {
+			const left = SEQUENCE_HOLD_MS - (performance.now() - w.at);
+			if (left > 0) await sequenceDelay(ctx, left);
+			const now = await s.axNode(w.ref).catch(() => undefined);
+			if ((now?.value ?? "") !== w.value) {
+				const r = receipts[w.step - 1];
+				r.status = "diverged";
+				r.error = `Postcondition: the field now reads ${JSON.stringify(now?.value ?? null)}, not ${JSON.stringify(w.value)}; the page may have reverted it`;
+				throw new Divergence("Postcondition", `step ${w.step}: ${r.error.replace(/^Postcondition: /, "")}`);
+			}
+			receipts[w.step - 1].held = true;
+		}
+		pending = [];
+	};
+	try {
+		for (const [i, step] of steps.entries()) {
+			const r = { step: i + 1, action: step.action };
+			receipts.push(r);
+			const ts = performance.now();
+			try {
+				if (step.action === "wait") await releaseLease(false);
+				// Preconditions: no Escape, no cancel, same window and process, no foreign foreground.
+				checkInputReady(ctx, s);
+				const now = await snapshotWindows(probe);
+				const w = now?.find(x => String(x.id) === target);
+				if (!w) throw new Divergence("WindowGone", `window ${target} closed before ${stepLabel(i, step)}`);
+				if (w.pid !== win.pid) throw new Divergence("WindowReused", `window ${target} now belongs to process ${w.pid}, not ${win.pid}`);
+				parent.knownWindow = w;
+				const front = now.find(x => x.focused);
+				if (leaseActive && front && String(front.id) !== target && front.pid !== win.pid)
+					throw new Divergence("UserActivity", `the foreground moved to ${describeWindow(front)} during the sequence; stopping so the user keeps priority`);
+				if (front && front0 && String(front.id) !== String(front0.id) && front.pid !== win.pid)
+					throw new Divergence("UserActivity", `the foreground moved to ${describeWindow(front)} during the sequence; stopping so the user keeps priority`);
+				// A dialogue the app opened changes what later steps would act on.
+				const opened = openedSince(known, now, win.pid);
+				if (opened.length) {
+					if (steps[i - 1]?.expect?.dialog !== true)
+						throw new Divergence("DialogOpened", `${describeOpened(opened)} opened during the sequence; act on that window id in a new call`, { dialogs: opened.map(w => pick(w, ["id", "title", "pid"])) });
+					known = now;
+				}
+				// Resolve the element, waiting for it when asked (slow pages).
+				let node;
+				const query = step.find;
+				if (step.ref) node = await s.axNode(step.ref);
+				else if (query) {
+					const waitMs = Math.min(30_000, step.waitMs ?? 0);
+					let last;
+					const got = await waitUntil(ctx, target, async () => {
+						last = await resolveElement(ctx, s, target, query, { nth: step.nth });
+						if (last.ambiguous) return last;
+						return last.node && (step.action === "verify" || step.action === "wait" || last.node.enabled !== false) ? last : undefined;
+					}, waitMs);
+					if (got.cancelled) throw new Error(`Cancelled: run_sequence stopped before ${stepLabel(i, step)}`);
+					if (last?.ambiguous)
+						throw new Divergence("Ambiguous", `${last.count} elements match ${JSON.stringify(query)}; add exact, role, within or nth`, { candidates: last.ambiguous.map(n => pick(n, ["ref", "role", "title", "value"])) });
+					if (!got.ok) {
+						if (step.action === "verify" || step.action === "wait") throw new Divergence("Postcondition", `nothing matching ${JSON.stringify(query)} appeared within ${waitMs} ms`);
+						throw new Divergence(last?.node ? "Disabled" : "NotFound", `${last?.node ? "the element stayed disabled" : `no element matches ${JSON.stringify(query)}`}${waitMs ? ` within ${waitMs} ms` : ""}`);
+					}
+					node = got.value.node;
+					r.lookup = { via: got.value.via, ms: +got.value.ms.toFixed(1), waitedMs: +got.ms.toFixed(1) };
+				}
+				if (node) r.element = pick(node, ["ref", "role", "title"]);
+				// Approval boundary: a consequential control needs the user's explicit authority.
+				if ((step.action === "press" || step.action === "click") && node && CONSEQUENTIAL.test(`${node.title ?? ""}`) && step.approved !== true) {
+					await releaseLease(false);
+					throw new Divergence("ApprovalRequired", `${JSON.stringify(node.title)} looks consequential; nothing was sent for this step. Ask the user, then rerun the remaining steps with approved: true on this step only if they authorised this exact action`);
+				}
+				// Earlier writes must still hold before a step that may change them.
+				if (CONSUMING.has(step.action)) await checkWrites();
+				const wantsTakeover = step.action === "focus" || step.action === "click" || step.action === "type" || step.action === "keys" || (step.action === "set_value" && axWriteRefused) || (a.requireForeground && !["wait","verify"].includes(step.action));
+				if (wantsTakeover) {
+					await ensureLease(step);
+					if (leaseRefusal) throw leaseRefusal;
+					if (step.action === "focus" && !leaseActive) throw new Error("NativeFeatureUnavailable: guarded focus requires the bundled takeover-lease addon; nothing was sent for this step");
+				}
+				// Action.
+				const ta = performance.now();
+				let sent;
+				switch (step.action) {
+					case "focus": sent = await innerTool(parent, "element_focus", { ref: node.ref }); break;
+					case "press": sent = await innerTool(parent, "element_press", { ref: node.ref }); break;
+					case "set_value": {
+						const value = valueText(step.value);
+						const typed = async why => {
+							await ensureLease(step);
+							if (leaseRefusal) throw leaseRefusal;
+							const current = await s.axNode(node.ref);
+							if ((current?.value ?? "") !== "") await innerTool(parent, "element_press_keys", { ref: node.ref, keys: "ctrl+a" });
+							r.route = why;
+							return innerTool(parent, "element_type", { ref: node.ref, text: value });
+						};
+						if (axWriteRefused) {
+							sent = await typed("typed: Windows refused the foreground for an earlier accessibility write in this sequence");
+							break;
+						}
+						try {
+							sent = await innerTool(parent, "element_set_value", { ref: node.ref, value });
+						} catch (error) {
+							const msg = error?.message ?? String(error);
+							// Only a refusal that sent nothing may change route; uncertain writes are never replayed.
+							if (!/^BackgroundUnavailable: .*(?:No action was sent|nothing was sent|no input was sent)/s.test(msg)) throw error;
+							axWriteRefused = true;
+							sent = await typed("typed after the accessibility write was refused before sending");
+						}
+						break;
+					}
+					case "type": sent = node
+						? await innerTool(parent, "element_type", { ref: node.ref, text: step.text, ...pick(step, ["takeover"]) })
+						: await innerTool(parent, "type_text", { target, text: step.text, ...pick(step, ["takeover"]) }); break;
+					case "keys": sent = node
+						? await innerTool(parent, "element_press_keys", { ref: node.ref, keys: step.keys, ...pick(step, ["takeover"]) })
+						: await innerTool(parent, "press_keys", { target, keys: step.keys, ...pick(step, ["takeover"]) }); break;
+					case "click": sent = node
+						? await innerTool(parent, "element_click", { ref: node.ref, ...pick(step, ["button", "count", "modifiers", "takeover"]) })
+						: await innerTool(parent, "click", { target, ...pick(step, ["x", "y", "frame", "button", "count", "modifiers", "takeover"]) }); break;
+					case "wait":
+						if (!step.find && !step.gone) await sequenceDelay(ctx, Math.min(10_000, step.ms));
+						break;
+					default: break;
+				}
+				if (sent) {
+					liveHub.noteInput(target);
+					r.actMs = +(performance.now() - ta).toFixed(1);
+					const lines = sent.result.content.filter(c => c.type === "text").map(c => c.text).join("\n");
+					r.reply = lines.split("\n")[0];
+					if (sent.warnings.length) r.warnings = sent.warnings;
+				}
+				// Postconditions.
+				const expect = { ...(step.action === "set_value" ? { value: valueText(step.value) } : {}), ...(step.expect ?? {}) };
+				if (step.gone) expect.gone = step.gone;
+				if (Object.keys(expect).length) {
+					const timeout = Math.min(30_000, step.timeoutMs ?? 3000);
+					let observed;
+					const got = await waitUntil(ctx, target, async () => {
+						observed = {};
+						if (node && (expect.value !== undefined || expect.title !== undefined || expect.focused !== undefined)) {
+							const cur = await s.axNode(node.ref).catch(() => undefined);
+							observed.value = cur?.value;
+							observed.title = cur?.title;
+							observed.focused = cur?.focused;
+							if (expect.value !== undefined && (cur?.value ?? "") !== String(expect.value)) return false;
+							if (expect.title !== undefined && !same(cur?.title, expect.title)) return false;
+							if (expect.focused !== undefined && (cur?.focused === true) !== expect.focused) return false;
+						}
+						if (expect.find) {
+							const hit = await resolveElement(ctx, s, target, expect.find, { nth: 0 });
+							observed.found = hit.count;
+							if (!hit.node) return false;
+						}
+						if (expect.gone) {
+							const hit = await resolveElement(ctx, s, target, expect.gone, { nth: 0 });
+							observed.goneStillPresent = hit.count;
+							if (hit.node) return false;
+						}
+						return true;
+					}, timeout);
+					r.waitMs = +got.ms.toFixed(1);
+					r.observed = observed;
+					if (got.cancelled) throw new Error(`Cancelled: run_sequence stopped while checking ${stepLabel(i, step)}`);
+					if (!got.ok) throw new Divergence("Postcondition", `${stepLabel(i, step)} did not reach ${JSON.stringify(expect)} within ${timeout} ms; observed ${JSON.stringify(observed)}`);
+				}
+				if (step.action === "set_value" && node?.ref) pending.push({ ref: node.ref, value: valueText(step.value), at: sent?.valueWriteAt ?? performance.now(), step: i + 1 });
+				r.status = "ok";
+				r.ms = +(performance.now() - ts).toFixed(1);
+			} catch (error) {
+				await releaseLease(true);
+				r.ms = +(performance.now() - ts).toFixed(1);
+				const message = error?.message ?? String(error);
+				r.status = error instanceof Divergence ? "diverged" : "failed";
+				r.error = message;
+				if (error?.candidates) r.candidates = error.candidates;
+				if (error?.dialogs) r.dialogs = error.dialogs;
+				status = /^UserStopped:/.test(message) ? "user_stopped" : /^Cancelled:/.test(message) ? "cancelled"
+					: error?.code === "ApprovalRequired" ? "approval_required" : "stopped";
+				stop = error;
+				break;
+			}
+		}
+		// Writes no later step consumed must still hold at the end.
+		if (!stop) {
+			try { await checkWrites(); }
+			catch (error) {
+				await releaseLease(true);
+				stop = error;
+				status = "stopped";
+			}
+		}
+	} finally {
+		await releaseLease(status !== "completed");
+	}
+	if (leaseError && !stop) {
+		status = "stopped";
+		stop = new Divergence("FocusRestore", `input completed but lease cleanup could not be confirmed: ${leaseError.message}; inspect the foreground before continuing`);
+	}
+	for (let i = receipts.length; i < steps.length; i++) receipts.push({ step: i + 1, action: steps[i].action, status: "not_run" });
+	const report = {
+		status, target, steps: receipts, ms: +(performance.now() - t0).toFixed(1),
+		modelTurns: 1, cache: { ...axCache.stats },
+		...(leaseError ? { leaseCleanupError: leaseError.message } : {}),
+		...(stop ? { stoppedAt: receipts.find(r => r.status === "diverged" || r.status === "failed")?.step } : {}),
+	};
+	const lines = [`run_sequence ${status}: ${receipts.filter(r => r.status === "ok").length}/${steps.length} steps ok in ${report.ms} ms`];
+	if (stop) lines.push(`${stop.message}\nCompleted steps were not repeated and will not be replayed. Inspect the target before continuing.`);
+	if (status === "user_stopped") lines.push("Stop using the computer, tell the user what was done and what remains, and continue only if they ask.");
+	const content = [text(lines.join("\n")), json(report)];
+	if (!stop) return content;
+	const err = new Error(lines.join("\n"));
+	err.content = [json(report)];
+	err.structured = report;
+	throw err;
+}
+
+/** Optional inter-step delay (ms) for native takeoverBatch (tunable 0 vs 8 ms). */
+const GESTURE_STEP_DELAY_MS = Math.max(0, Math.min(250, Number(process.env.PAOTUI_GESTURE_STEP_DELAY_MS ?? 0) || 0));
+
+/** Gestures: one MCP call, one bounded takeover lease when supported, each native step sent at most once. */
+async function runGesture(a, ctx) {
+	const s = await getSession(ctx);
+	const target = String(a.target);
+	if (isScreen(target)) throw new Error("InvalidArguments: gesture needs a window id target so input stays in that window; nothing was sent");
+	const kind = a.kind;
+	const speed = a.speed;
+	const steps = [];
+	const batchSteps = [];
+	const plan = [];
+	if (kind === "path") {
+		const [start] = a.start ? await framePoints(s, ctx, a, [a.start]) : [undefined];
+		const segs = a.frame === "window" ? await scaleSegments(s, ctx, a, a.segments) : a.segments;
+		const path = samplePath(start, segs, { speed });
+		plan.push({ drag: path.length, ms: dragMs(path) });
+		steps.push(opts => s.drag(target, path, { ...opts, ...pick(a, ["button", "modifiers", "keys"]) }));
+		batchSteps.push({ kind: "drag", path, ...pick(a, ["button", "modifiers", "keys"]) });
+	} else if (kind === "strokes") {
+		if (!Array.isArray(a.strokes) || !a.strokes.length || a.strokes.length > 100) throw new Error("InvalidArguments: strokes must hold 1 to 100 point lists; nothing was sent");
+		for (const stroke of a.strokes) {
+			const pts = await framePoints(s, ctx, a, stroke);
+			const path = sampleStroke(pts, { speed });
+			plan.push({ drag: path.length, ms: dragMs(path) });
+			steps.push(opts => s.drag(target, path, { ...opts, ...pick(a, ["button", "modifiers", "keys"]) }));
+			batchSteps.push({ kind: "drag", path, ...pick(a, ["button", "modifiers", "keys"]) });
+		}
+	} else if (kind === "place") {
+		const raw = placements(a);
+		if (raw.length > 200) throw new Error("InvalidArguments: at most 200 placements; nothing was sent");
+		const pts = await framePoints(s, ctx, a, raw);
+		const texts = Array.isArray(a.text) ? a.text : a.text === undefined ? [] : pts.map(() => a.text);
+		const click = pick(a, ["button", "count", "modifiers"]);
+		pts.forEach((p, i) => {
+			steps.push(opts => s.click(target, p.x, p.y, { ...opts, ...click }));
+			batchSteps.push({ kind: "click", x: p.x, y: p.y, ...click });
+			const t = texts[i];
+			// typeText presses Enter for "\n" itself, so a label and its Enter are one step.
+			if (typeof t === "string" && t.length) {
+				steps.push(opts => s.typeText(target, t, opts));
+				batchSteps.push({ kind: "type_text", text: t });
+			}
+		});
+		plan.push({ placements: pts.length, steps: steps.length });
+	} else if (kind === "keys") {
+		if (!Array.isArray(a.sequence) || !a.sequence.length || a.sequence.length > 200) throw new Error("InvalidArguments: sequence must hold 1 to 200 items; nothing was sent");
+		for (const item of a.sequence) {
+			if (item.keys !== undefined) {
+				const k = chord(item.keys);
+				steps.push(opts => s.keyChord(target, k, opts));
+				batchSteps.push({ kind: "key_chord", keys: k });
+			} else if (typeof item.text === "string") {
+				steps.push(opts => s.typeText(target, item.text, opts));
+				batchSteps.push({ kind: "type_text", text: item.text });
+			} else if (item.waitMs >= 0 && item.waitMs <= 5000) {
+				steps.push(async () => { await sleep(item.waitMs); });
+				batchSteps.push({ kind: "wait", waitMs: item.waitMs });
+			} else throw new Error("InvalidArguments: each sequence item needs keys, text or waitMs 0..5000; nothing was sent");
+		}
+		plan.push({ keySteps: steps.length });
+	} else throw new Error('InvalidArguments: kind must be "path", "strokes", "place" or "keys"; nothing was sent');
+	const t0 = performance.now();
+	let tookOver = false;
+	const timings = [];
+	const fallbackSend = stepped(ctx, steps.map(step => async opts => {
+		checkInputReady(ctx, s);
+		const t = performance.now();
+		const result = await step(opts);
+		timings.push(performance.now() - t);
+		if (opts.takeover === true) tookOver = true;
+		liveHub.noteInput(target);
+		return result;
+	}));
+	const batchSupported = batchSteps.length === steps.length && sessionSupports(s, "takeoverBatch");
+	const send = async opts => {
+		if (opts.takeover === true && !batchSupported) throw new Error("NativeFeatureUnavailable: guarded foreground gestures require the bundled batch addon; nothing was sent");
+		if (opts.takeover === true && batchSupported) {
+			if (ctx.inputStepsSent > 0) throw new Error("PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture");
+			checkInputReady(ctx, s);
+			const plannedMs = batchSteps.reduce((sum, step) => sum + (step.kind === "drag"
+				? Math.max(0, step.path.length - 1) * 16
+				: step.kind === "wait" ? Math.min(5000, step.waitMs ?? 0) : 200), 0);
+			const maxLeaseMs = Math.min(30_000, Math.max(5_000, plannedMs + 1000));
+			const res = await s.takeoverBatch(target, batchSteps, { maxLeaseMs, stepDelayMs: GESTURE_STEP_DELAY_MS });
+			if (res.completed > 0) {
+				ctx.inputStepsSent = (ctx.inputStepsSent ?? 0) + res.completed;
+				ctx.inputStepsRemaining = Math.max(0, res.total - res.completed);
+				tookOver = true;
+				for (const ms of res.stepMs ?? []) timings.push(ms);
+				liveHub.noteInput(target);
+			}
+			if (res.error) {
+				const prefix = res.errorCode ? `${res.errorCode}: ` : "";
+				throw new Error(res.error.startsWith(prefix) ? res.error : `${prefix}${res.error}`);
+			}
+			return { focusReturn: res.focusReturn, unconfirmed: res.textUnconfirmed };
+		}
+		return fallbackSend(opts);
+	};
+	const reply = await input(ctx, s, "gesture", target, pick(a, ["takeover"]), send);
+	const total = performance.now() - t0;
+	const sorted = [...timings].sort((x, y) => x - y);
+	const summary = {
+		kind, steps: steps.length, ms: +total.toFixed(1), plan,
+		stepMs: sorted.length ? { p50: +sorted[Math.floor((sorted.length - 1) / 2)].toFixed(1), max: +sorted.at(-1).toFixed(1) } : undefined,
+		actionsPerSecond: kind === "place" || kind === "keys" ? +((steps.length * 1000) / total).toFixed(1) : undefined,
+		takeover: tookOver,
+	};
+	return [...reply, json(summary)];
+}
+
+/** Path segments given in window pixels, scaled into the screenshot frame like framePoints. */
+async function scaleSegments(s, ctx, a, segments) {
+	if (!Array.isArray(segments)) return segments;
+	const probePoints = [{ x: 1, y: 1 }];
+	const [unit] = await framePoints(s, ctx, a, probePoints);
+	const sx = unit.x, sy = unit.y;
+	const p = q => q && { ...q, x: q.x * sx, y: q.y * sy };
+	return segments.map(seg => seg.type === "arc"
+		? { ...seg, cx: seg.cx * sx, cy: seg.cy * sy, r: seg.r * Math.min(sx, sy), wobble: (seg.wobble ?? 0) * Math.min(sx, sy) }
+		: { ...seg, x: seg.x * sx, y: seg.y * sy, c1: p(seg.c1), c2: p(seg.c2) });
+}
+
+async function liveFrameContent(a) {
+	const target = String(a.target);
+	const fresh = a.fresh !== false;
+	const w = fresh ? await liveHub.freshFrame(target, { timeoutMs: Math.min(5000, a.timeoutMs ?? 1000), maxAgeMs: a.maxAgeMs }) : liveHub.get(target);
+	if (!w) throw new Error(`LiveNotStarted: live perception is not watching window ${target}; call live_start first`);
+	const f = w.frame;
+	if (!f) throw new Error(`StaleFrame: window ${target} has no live frame yet`);
+	const scale = scaleOf(f);
+	const now = performance.now();
+	const meta = {
+		target, seq: f.seq, epoch: w.epoch, kind: "live", backend: f.backend ?? w.backend,
+		capturedAgoMs: Math.round(now - f.capturedAt), confirmedAgoMs: Math.round(now - w.confirmedAt),
+		freshSinceInput: w.confirmedInputSeq >= w.inputSeq && w.confirmedAt >= w.lastInputAt,
+		inputSeq: w.inputSeq, confirmedInputSeq: w.confirmedInputSeq,
+		width: f.width, height: f.height, windowScale: scale, window: f.window,
+		changedSincePrevious: f.regions, changedWindowRects: f.regions.map(r => toWindowRect(r, scale)),
+		loading: w.loading(), blank: f.blank, covered: f.covered, screenLocked: f.screenLocked,
+		invalidations: w.invalidations.filter(x => a.sinceEpoch === undefined || x.epoch > a.sinceEpoch),
+		prepared: w.prepared && w.prepared.epoch === w.epoch ? w.prepared : null,
+	};
+	const notes = ["Live frame (perception only): it never replaces the input coordinate frame. For input use frame: \"window\" with x,y = live pixels × windowScale."];
+	if (f.blank) notes.push("blank-uncertain: this window captured as one flat colour (GPU composition). Do not read state from it; take a screenshot, which falls back to display pixels.");
+	if (f.covered) notes.push("covered: the window was fully covered; the frame may be stale.");
+	if (meta.invalidations.length) notes.push(`The window changed identity or geometry (${meta.invalidations.map(x => x.reasons.join("+")).join(", ")}): earlier refs and live pixels of older epochs are invalid.`);
+	const image = a.image ?? "changes";
+	const content = [text(notes.join("\n")), json(meta)];
+	if (image === "none" || f.blank) return content;
+	if (image === "changes" && a.sinceSeq !== undefined) {
+		if (a.sinceSeq === f.seq) {
+			content.push(text(`no change since seq ${f.seq}`));
+			return content;
+		}
+		if (a.sinceSeq === f.seq - 1 && f.regions.length && !f.full) {
+			const rect = unionRect(f.regions);
+			content.push(text(`changes crop ${JSON.stringify(rect)} of live seq ${f.seq} (add the crop's x,y; then × windowScale for frame: "window")\n${imageCostLine(rect.width, rect.height)}`));
+			content.push({ type: "image", mimeType: "image/png", data: cropPng(f.img, rect).toString("base64") });
+			return content;
+		}
+	}
+	content.push(text(`full live frame seq ${f.seq} ${f.width}x${f.height}\n${imageCostLine(f.width, f.height)}`));
+	content.push({ type: "image", mimeType: "image/png", data: f.png.toString("base64") });
+	return content;
+}
+
 const TOOLS = [
 	// ----- inspection (read-only) -----
 	tool("capabilities", "Computer capabilities", "Backend, permissions, display count, lock state, takeover setting, and running server and tool schema versions.", obj({}), RO, async (a, ctx) => {
 		const s = await getProbe(ctx);
 		const stops = (peekSession("main") ?? s).escapeStops;
 		return [json({ ...s.capabilities, screenState: s.screenState, serverVersion: VERSION, toolSchemaVersion: TOOL_SCHEMA_VERSION, takeoverSetting: TAKEOVER, escapeStops: stops, host: HOST, dataDir: dataDir(), settings: SETTINGS, settingSources: SETTING_SOURCES, settingsFile: SETTINGS_FILE, platform: "win32-x64",
-			inputVerification: { blocking: false, capture: "before-after" } })];
+			inputVerification: { blocking: false, capture: "before-after" }, live: liveHub.status(), axCache: axCache.stats, liveStream: liveStream ? { clients: liveStream.info().clients } : null })];
 	}),
 	tool("list_displays", "List displays", "Monitors with global logical geometry and pixel size.", obj({}), RO, async (a, ctx) => [json(await (await getProbe(ctx)).listDisplays())]),
 	tool(
@@ -1701,12 +2376,22 @@ const TOOLS = [
 				exact: bool("Only elements whose whole title/value equals the given text (case-insensitive, trimmed)."),
 				limit: int("Max results."),
 				within: str("Ref of a container (from ax_tree/ax_find) to search instead of the whole window. Much faster in big windows: cost grows with the container's size, not the window's."),
+				cache: bool("Reuse the ref of an earlier unique match of the same query after checking that it still matches with the same bounds in the same window (default false). On a miss it looks at the old position, then searches the whole window. Queries with several matches are never cached, and input to the window drops its cached refs. A reused reply does not show a second match that appeared elsewhere since; omit cache when that matters."),
 			},
 			["target"],
 		),
 		RO,
 		async (a, ctx) => {
 			const s = await getSession(ctx);
+			if (a.cache && !isScreen(a.target) && !(a.limit <= 0)) {
+				// Same reply as an uncached ax_find; only a single-element reply is cached and reused.
+				const hit = await resolveElement(ctx, s, String(a.target), a, { whole: true, reuse: true });
+				const nodes = hit.list ?? (hit.node ? [hit.node] : []);
+				if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
+				return [json(nodes), hint(`cache: ${hit.via} in ${hit.ms.toFixed(1)} ms`)];
+			}
+			// Do not auto-scope a default query: validating an old ref cannot
+			// exclude a new, higher-ranked match elsewhere in the window.
 			const q = findQuery(a);
 			const query = () => (a.within === undefined ? s.axQuery(a.target, q) : subtreeQuery(s, a.within, q));
 			const t0 = Date.now();
@@ -1717,8 +2402,20 @@ const TOOLS = [
 				await sleep(100);
 				found = await query();
 			}
-			const nodes = rankFound(a, found);
+			const rankedAll = rankFound({ ...a, limit: undefined }, found);
+			const nodes = a.limit === undefined ? rankedAll : rankedAll.slice(0, Math.max(0, a.limit));
 			noteRefs(a.target, nodes.map(n => n.ref));
+			if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
+			const watcher = a.cache !== false && !isScreen(a.target) && a.within === undefined && rankedAll.length === 1
+				? liveHub.get(String(a.target)) : undefined;
+			if (a.cache !== false && !isScreen(a.target) && a.within === undefined && rankedAll.length === 1) {
+				const win = watcher ? watcher.identity : await windowRow(ctx, String(a.target)).catch(() => undefined);
+				if (inWindowBounds(win, rankedAll[0])) {
+					axCache.set(a.target, lookupQuery(a), rankedAll[0], win, watcher?.epoch, {
+						unique: true, wasExact: !!(a.exact || isExactMatch(rankedAll[0], a)),
+					});
+				}
+			}
 			const ms = Date.now() - t0;
 			const others = nodes.length || isScreen(a.target) ? [] : await siblingWindows(ctx, a.target);
 			// The text stays pure JSON (clients parse it); hints are separate, non-text items.
@@ -1964,8 +2661,10 @@ const TOOLS = [
 			const attributes = await s.axAttributes(a.ref);
 			checkValueWriteStop(ctx, s);
 			if (isGecko(attributes)) return setBrowserValue(ctx, s, a.ref, value, attributes, "Gecko");
-			if (axAttribute(attributes, "FrameworkId") === "STRING(Chrome)")
+			if (axAttribute(attributes, "FrameworkId") === "STRING(Chrome)") {
+				warmValueWatcher();
 				return setBrowserValue(ctx, s, a.ref, value, attributes, "Chromium");
+			}
 			try {
 				await writeAxValue(ctx, s, a.ref, value);
 				return [text(`value set on ${a.ref}; verify with ax_element`)];
@@ -2182,6 +2881,131 @@ const TOOLS = [
 			return [text(main ? `session closed\nwarning: the old native worker was abandoned because ${main}; a call stuck inside it may still take effect. The next call opens a fresh session.` : "session closed")];
 		},
 	),
+	// ----- live perception, guarded sequences and gestures (opt-in) -----
+	tool(
+		"live_start",
+		"Start live perception",
+		"Opt in to live perception of one window: a bounded background capture loop (at most 4 windows) that keeps only the newest frame, the regions that changed, and prepared observations (focus, dialogs, loading state, visible controls). It reads only; it never sends input. With stream: true it also opens a private local pipe that pushes frames to a client holding the returned token. Frames stay in memory and are never saved. Stop with live_stop.",
+		obj({
+			target: str("Window id from list_windows."),
+			fps: numb("Fastest capture rate after input or change, 1 to 60 (default 30). It backs off while the window is idle."),
+			idleMs: int("Slowest capture interval while idle, 100 to 5000 ms (default 500)."),
+			prepare: bool("Prepare likely next observations when the window settles (default true). Read-only."),
+			stream: bool("Also push frames over a private, token-protected local named pipe (no network listener). Default false."),
+			detail: str('"full" (default) or "low" for a smaller live frame.'),
+		}, ["target"]),
+		RO,
+		async (a, ctx) => {
+			if (isScreen(a.target)) throw new Error("InvalidArguments: live perception watches one window id; nothing was started");
+			const row = await windowRow(ctx, a.target);
+			if (!row) throw new Error(`WindowNotFound: window ${a.target} is not in list_windows; nothing was started`);
+			const fps = a.fps === undefined ? 30 : Math.min(60, Math.max(1, a.fps));
+			const idle = a.idleMs === undefined ? undefined : Math.min(5000, Math.max(100, a.idleMs));
+			const options = { caps: caps(a), fastIntervalMs: Math.round(1000 / fps), idleIntervalMs: idle, prepare: a.prepare !== false };
+			liveHub.start(String(a.target), options);
+			const out = { started: String(a.target), window: describeWindow(row), fps, idleMs: idle ?? LIVE_LIMITS.idleIntervalMs, limits: LIVE_LIMITS };
+			if (a.stream) {
+				liveStream ??= await new LiveStream().listen();
+				out.stream = { pipe: liveStream.pipe, token: liveStream.token, format: "u32le header length, JSON header, u32le payload length, PNG payload; send the token and a newline first", client: "node scripts/live-client.mjs <pipe> <token>" };
+			}
+			return [text("Live perception started. Read it with live_frame; it never replaces screenshots as the input coordinate frame."), json(out)];
+		},
+	),
+	tool(
+		"live_frame",
+		"Live frame",
+		'The newest live frame of a watched window: metadata, changed regions, prepared observations and (by default) pixels. fresh: true (default) waits for pixels confirmed after the last input to that window and at most maxAgeMs (default 100) before the call, capturing again when needed, and fails with StaleFrame rather than return older pixels. image: "changes" with sinceSeq returns only the changed crop when exactly one frame passed, else the full frame; "none" returns metadata only.',
+		obj({
+			target: str("Watched window id."),
+			fresh: bool("Require pixels confirmed after the last input to this window (default true)."),
+			maxAgeMs: int("With fresh, the oldest pixel confirmation accepted, in ms before the call (default 100; 0 forces a new capture)."),
+			timeoutMs: int("How long to wait for a fresh frame, up to 5000 ms (default 1000)."),
+			image: str('"changes" (default), "full" or "none".'),
+			sinceSeq: int("The seq of the last live frame you saw, for a changes-only image."),
+			sinceEpoch: int("Only list invalidations after this epoch."),
+		}, ["target"]),
+		RO,
+		async a => liveFrameContent(a),
+	),
+	tool(
+		"live_stop",
+		"Stop live perception",
+		"Stop watching one window (or all with no target), free its frames, and close the live pipe when nothing is watched.",
+		obj({ target: str("Watched window id; omit to stop all.") }),
+		RO,
+		async a => {
+			const status = liveHub.status();
+			const stopped = liveHub.stop(a.target);
+			await liveHub.drain();
+			if (!liveHub.status().watching.length && liveStream) {
+				await liveStream.close();
+				liveStream = undefined;
+			}
+			return [json({ stopped, before: status.watching.map(w => ({ target: w.target, seq: w.seq, epoch: w.epoch, stats: w.stats })) })];
+		},
+	),
+	tool(
+		"run_sequence",
+		"Run guarded sequence",
+		'Run up to 50 local steps on one window in a single call, with a receipt per step. Before each step it checks Escape, cancellation, the window and its process, and that the user did not move to another app. It resolves each element by a fresh search of the window (or a within container), so a duplicate stops the step as Ambiguous; it waits for real UI changes instead of fixed sleeps, checks postconditions and stops at the first divergence. Completed steps are never repeated. Actions: focus, set_value, type, press, click, keys, verify, wait. A press or click on a control named like Send, Submit, Delete, Pay or Confirm stops with ApprovalRequired unless the step has approved: true, which you may set only when the user authorised that exact action.',
+		obj({
+			target: str("Window id from list_windows."),
+			requireForeground: bool("Require the target already be foreground. Never activate another window; refusal sends nothing. Useful when Windows cannot guarantee hand-back."),
+			steps: {
+				type: "array",
+				description: 'Steps in order, e.g. [{"action":"set_value","find":{"role":"textfield","title":"URL","exact":true},"value":"https://example.test"},{"action":"press","find":{"role":"button","title":"Add"}},{"action":"verify","find":{"title":"Queued 1"}}].',
+				items: {
+					type: "object",
+					properties: {
+						action: str(SEQUENCE_ACTIONS.join(", ")),
+						find: QUERY_SCHEMA,
+						nth: int("Pick the nth (0-based) of several matches instead of stopping as ambiguous."),
+						ref: str("Element ref instead of find."),
+						value: { type: ["string", "number"], description: "set_value: the new value (also checked afterwards)." },
+						text: str("type: text to type."),
+						keys: KEYS,
+						x: numb("click without find: x."), y: numb("click without find: y."),
+						frame: FRAME,
+						button: POINTER.button, count: POINTER.count, modifiers: POINTER.modifiers,
+						takeover: TAKEOVER_OPT,
+						waitMs: int("Wait up to this long for the element to appear and be enabled (default 0, max 30000)."),
+						expect: EXPECT_SCHEMA,
+						gone: { ...QUERY_SCHEMA, description: "wait: an ax_find query that must disappear." },
+						ms: int("wait: fixed pause when no find or gone is given (max 10000)."),
+						timeoutMs: int("Postcondition timeout (default 3000, max 30000)."),
+						approved: bool("Only when the user authorised this exact consequential action."),
+					},
+					required: ["action"],
+				},
+			},
+		}, ["target", "steps"]),
+		ACT,
+		async (a, ctx) => runSequence(a, ctx),
+	),
+	tool(
+		"gesture",
+		"Gesture",
+		'Native gestures in one call, in the window\'s frame or screenshot pixels: "path" (one drag along lines, quad/bezier curves and arcs, sampled for the pointer speed), "strokes" (several drags), "place" (click at points, a ring or a grid, optionally typing a label at each; "\\n" presses Enter) and "keys" (timed key chords, text and pauses). Each step goes out once; takeover steps hand focus back as single calls do. Escape or cancel stops it between steps, and the native layer releases held buttons and keys.',
+		obj({
+			target: str("Window id from list_windows."),
+			kind: str('"path", "strokes", "place" or "keys".'),
+			frame: FRAME,
+			start: { ...obj({ x: numb("x"), y: numb("y") }, ["x", "y"]), description: "path: start point (optional when the path begins with an arc)." },
+			segments: { type: "array", items: SEGMENT_SCHEMA, description: 'path: [{type:"line",x,y} | {type:"quad",c1,x,y} | {type:"bezier",c1,c2,x,y} | {type:"arc",cx,cy,r,from,to,wobble?,lobes?}] (degrees).' },
+			strokes: { type: "array", items: { type: "array", items: obj({ x: numb("x"), y: numb("y") }, ["x", "y"]) }, description: "strokes: point lists, one drag each." },
+			speed: numb("Pointer speed in pixels per second along a path (default 1800)."),
+			points: { type: "array", items: obj({ x: numb("x"), y: numb("y") }, ["x", "y"]), description: "place: explicit points." },
+			ring: { ...obj({ cx: numb("Centre x."), cy: numb("Centre y."), r: numb("Radius."), count: int("Points, 1 to 200."), startDeg: numb("Angle of the first point in degrees, 0 = 3 o'clock, -90 = 12 o'clock (default one step clockwise from 12 o'clock).") }, ["cx", "cy", "r", "count"]), description: "place: points on a circle." },
+			grid: { ...obj({ x: numb("First x."), y: numb("First y."), cols: int("Columns."), rows: int("Rows."), dx: numb("Column step."), dy: numb("Row step.") }, ["x", "y", "cols", "rows", "dx", "dy"]), description: "place: points on a grid (at most 200)." },
+			text: { anyOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: "place: text typed after each click (one per point, or one for all)." },
+			sequence: { type: "array", items: obj({ keys: KEYS, text: str("Text to type."), waitMs: int("Pause, 0 to 5000 ms.") }), description: 'keys: [{keys:"ctrl+s"} | {text:"abc"} | {waitMs:100}].' },
+			button: POINTER.button, count: POINTER.count, modifiers: POINTER.modifiers,
+			keys: strs("Keys held during path/strokes drags."),
+			takeover: TAKEOVER_OPT,
+		}, ["target", "kind"]),
+		ACT,
+		async (a, ctx) => runGesture(a, ctx),
+	),
 ];
 
 // ---------- validation ----------
@@ -2270,6 +3094,7 @@ async function execute(entry, name, args, call) {
 	const ctx = { name, budget, deadline: performance.now() + budget, used: new Set(), over: false,
 		verificationWarnings: [], get cancelled() { return call.cancelled; } };
 	ctx.actionArgs = args;
+	ctx.call = call;
 	call.context = ctx;
 	const after = entry.def.annotations.readOnlyHint
 		? "It only reads, so nothing was sent."
@@ -2307,6 +3132,7 @@ async function execute(entry, name, args, call) {
 		}, budget + Math.min(1000, Math.ceil(base / 10)));
 		call.abort = (why, graceMs = 0) => {
 			call.cancelled = true;
+			call.skipAudit?.();
 			for (const kind of ctx.used) peekSession(kind)?.cancel();
 			const give = () => {
 				const checkWriteStop = !!ctx.valueWriteSession;
@@ -2349,6 +3175,7 @@ async function execute(entry, name, args, call) {
 			if (recycleWrite) note = recycle(ctx);
 			if (/^UserStopped:/.test(message)) {
 				if (writer.escapeStops > escapeSeen) escapeSeen = writer.escapeStops;
+				fenceEscape();
 				throw error;
 			}
 			checkEscape(writer, !!ctx.valueWriteStarted);
@@ -2389,8 +3216,10 @@ async function execute(entry, name, args, call) {
 		clearTimeout(timer);
 		clearTimeout(graceTimer);
 		call.active = false;
+		// Late cancels (during the after-input audit) end the capture rather than wait for it.
 		call.abort = () => {
 			call.cancelled = true;
+			call.skipAudit?.();
 		};
 	}
 }
@@ -2400,19 +3229,41 @@ async function executeWithAudit(entry, name, rawArgs, call) {
 	validate(entry.def.inputSchema, rawArgs ?? {});
 	const args = normalise(name, rawArgs);
 	if (!inputActions.has(name)) return execute(entry, name, args, call);
+	if (call.seq <= escapeFence)
+		throw new Error(`UserStopped: the user pressed Escape while ${name} was waiting in the queue; nothing was sent. Stop using the computer, tell the user what you did and what remains, and continue only if they ask.`);
 	await getNative();
 	const target = name === "open_application" ? "desktop" : args.target ?? args.id ?? refTargets.get(args.ref);
 	const audit = new InputAudit(() => openSession("audit", 750), () => dropSession("audit", 0));
+	call.skipAudit = () => audit.skip();
+	if (call.cancelled) audit.skip();
 	await audit.capture("before", target);
 	let result, failure;
+	const liveTarget = target === "desktop" || target === undefined ? undefined : String(target);
+	// A sequence pauses capture only around its own input steps: its waits need live frames.
+	const release = name === "run_sequence" ? () => {} : liveHub.hold(liveTarget);
+	// A cancel resumes capture at once, so live frames show when the input stopped.
+	call.releaseLive = release;
 	try { result = await execute(entry, name, args, call); }
 	catch (error) { failure = error; }
+	finally { release(); }
+	if (/^UserStopped:/.test(failure?.message ?? "")) {
+		// This reply already tells the agent to stop: acknowledge the Escape and refuse what queued behind it.
+		const stops = call.context?.mainSession?.escapeStops;
+		if (Number.isFinite(stops) && stops > (escapeSeen ?? 0)) escapeSeen = stops;
+		fenceEscape();
+	}
+	// Live frames confirmed before this point no longer count as fresh for the target.
+	liveHub.noteInput(liveTarget);
+	// Input can add, remove or rename controls: refs cached for the window are no longer trusted.
+	if (liveTarget) axCache.invalidate(liveTarget);
+	else axCache.clear();
 	const warnings = call.context?.verificationWarnings ?? [];
 	warnings.push(...(call.context?.mainSession?.verificationWarnings ?? []));
 	const report = failure ? { content: [], structuredContent: failure.structured } : result;
 	report.structuredContent = { ...report.structuredContent, verificationWarnings: warnings };
 	if (warnings.length) report.content.push(text(warnings.map(warning => `Verification warning: ${warning}`).join("\n")));
-	await audit.capture("after", target);
+	if (call.cancelled || /^(?:UserStopped|Cancelled):/.test(failure?.message ?? "")) audit.skip();
+	else await audit.capture("after", target);
 	audit.attach(report);
 	if (!failure) return report;
 	failure.content = report.content;
@@ -2425,10 +3276,13 @@ export function callTool(name, args, { requestId }) {
 	const unqueued = UNQUEUED.has(name);
 	const key = requestId ?? Symbol(name);
 	const call = {
+		seq: ++callSeq,
 		unqueued,
 		cancelled: false,
+		// Early cancels (queued, or during the before-input audit) end the capture rather than wait for it.
 		abort: () => {
 			call.cancelled = true;
+			call.skipAudit?.();
 		},
 	};
 	calls.set(key, call);
@@ -2460,9 +3314,13 @@ export function callTool(name, args, { requestId }) {
 
 /** Cancel queued native work and close the sessions, bounded so shutdown never hangs. */
 export async function shutdown(ms = 2000) {
-	await Promise.all([dropSession("main", ms), dropSession("probe", ms), dropSession("audit", ms)]);
+	liveHub.stop();
+	stopValueWatcher();
+	await Promise.all([liveStream?.close(), dropSession("main", ms), dropSession("probe", ms), dropSession("audit", ms), dropSession("live", ms), dropSession("prepare", ms)]);
 }
 
 export function cancelRequest(requestId) {
-	calls.get(requestId)?.abort("the client cancelled the request", CANCEL_GRACE_MS);
+	const call = calls.get(requestId);
+	call?.releaseLive?.();
+	call?.abort("the client cancelled the request", CANCEL_GRACE_MS);
 }

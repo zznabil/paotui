@@ -1,0 +1,18 @@
+{
+ "when": "2026-12-15T12:42:53.749Z",
+ "head": "a3b82d8479ab7c0b91c00c33a3f5a7e33cf05154",
+ "native": "19.4.9-paotui.3",
+ "modelCalls": 0,
+ "attempts": 1,
+ "precondition": {
+  "held": [],
+  "idleMs": 7731906
+ },
+ "fixture": {
+  "id": "7670358",
+  "pid": 13528,
+  "title": "paotui-turn4-permit-31044"
+ },
+ "activated": false,
+ "error": "InputFailed: Windows refused to raise window 7670358 (foreground lock)"
+}

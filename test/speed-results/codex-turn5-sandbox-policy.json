@@ -1,0 +1,9 @@
+{
+  "when": "2026-12-15T16:25:48.382Z",
+  "physicalInput": false,
+  "status": "stopped",
+  "stage": "D:\\OrcaWorkspaces\\paotui\\paotui-live-perception-and-fast-actions\\scratch\\turn5-sandbox-10984",
+  "sandboxId": "959c1693-0a39-4699-a919-6d90de4ab6fa",
+  "error": "File C:\\input\\run.ps1 cannot be loaded because running scripts is disabled on \r\nthis system. For more information, see about_Execution_Policies at \r\nhttps:/go.microsoft.com/fwlink/?LinkID=135170.\r\n    + CategoryInfo          : SecurityError: (:) [], ParentContainsErrorRecord \r\n   Exception\r\n    + FullyQualifiedErrorId : UnauthorizedAccess\r\n",
+  "cleaned": true
+}

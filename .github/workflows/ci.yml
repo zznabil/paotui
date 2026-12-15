@@ -36,6 +36,11 @@ jobs:
           path: .native-build/dist
       - run: node scripts/unpack-native.mjs .native-build/dist .
       - run: npm test
+      # Keep the original uncached PowerShell path covered, without parallel compiler contention.
+      - name: Check uncached observer startup and cleanup
+        env:
+          PAOTUI_OBSERVER_UNCACHED: "1"
+        run: node --test test/input-observer.test.mjs
 
   manifests:
     name: Manifests (Claude Code + Antigravity)
