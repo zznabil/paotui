@@ -266,7 +266,7 @@ beforeEach(async () => {
 		nodes,
 		listWindows: async () => [WIN],
 		axAttributes: async () => [["FrameworkId", "STRING(WinForm)"], ["IsEnabled", "BOOL(true)"]],
-		axQuery: async (target, q) => Object.values(nodes).filter(n => nodeMatches(n, { ...q, exact: false })),
+		axQuery: async (target, q) => Object.values(nodes).filter(n => nodeMatches(n, { ...q, exact: false })).map(n => ({ ...n })),
 		axNode: async ref => ({ ...nodes[ref] }),
 		axSetValue: async (ref, value) => { nodes[ref].value = value; },
 		axPerform: async ref => {
@@ -364,10 +364,9 @@ test("gesture places a clock ring with labels in one call", async () => {
 	const r = await call("gesture", { target: "9", kind: "place", ring: { cx: 200, cy: 150, r: 100, count: 12 }, text: Array.from({ length: 12 }, (_, i) => `${i + 1}\n`), takeover: false });
 	assert.equal(called("click").length, 12);
 	assert.equal(called("typeText").length, 12);
-	assert.deepEqual(called("keyChord").map(c => c[2]), Array(12).fill(["enter"]));
-	assert.deepEqual(called("typeText").slice(0, 2).map(c => c[2]), ["1", "2"]);
+	assert.deepEqual(called("typeText").slice(0, 2).map(c => c[2]), ["1\n", "2\n"]);
 	const summary = JSON.parse(r.content.filter(c => c.type === "text").map(c => c.text).find(t => t.startsWith("{")));
-	assert.equal(summary.steps, 36);
+	assert.equal(summary.steps, 24);
 	assert.equal(summary.takeover, false);
 });
 
@@ -390,4 +389,64 @@ test("a cancelled gesture stops between steps and reports partial delivery", asy
 	await assert.rejects(running, /Cancelled/);
 	assert.ok(performance.now() - t0 < 1500);
 	assert.ok(called("click").length < 10, `stopped after ${called("click").length} clicks`);
+});
+
+test("run_sequence stops when the app opens a dialogue, unless the step expected it", async () => {
+	const dialog = { id: "31", pid: 4, title: "Confirm", app: "Fixture", focused: false };
+	let open = false;
+	impl.listWindows = async () => (open ? [WIN, dialog] : [WIN]);
+	impl.axPerform = async () => { open = true; };
+	await assert.rejects(call("run_sequence", { target: "9", steps: [
+		{ action: "press", find: { role: "button", title: "Add" } },
+		{ action: "press", find: { role: "button", title: "Add" } },
+	] }), error => {
+		assert.match(error.message, /DialogOpened: id 31 "Confirm"/);
+		assert.deepEqual(error.structured.steps.map(s => s.status), ["ok", "diverged"]);
+		assert.deepEqual(error.structured.steps[1].dialogs, [{ id: "31", title: "Confirm", pid: 4 }]);
+		return true;
+	});
+	assert.equal(called("axPerform").length, 1);
+	open = false;
+	const ok = reportOf(await call("run_sequence", { target: "9", steps: [
+		{ action: "press", find: { role: "button", title: "Add" }, expect: { dialog: true } },
+		{ action: "verify", find: { role: "button", title: "Add" } },
+	] }));
+	assert.equal(ok.status, "completed");
+});
+
+test("a sequence cancelled between steps sends nothing more", async () => {
+	impl.axPerform = async () => { await sleep(150); };
+	const id = ++nextId;
+	const running = callTool("run_sequence", { target: "9", steps: [
+		{ action: "press", find: { role: "button", title: "Add" } },
+		{ action: "press", find: { role: "button", title: "Add" } },
+		{ action: "press", find: { role: "button", title: "Add" } },
+	] }, { requestId: id });
+	await sleep(60);
+	cancelRequest(id);
+	await assert.rejects(running, /Cancelled/);
+	await sleep(400);
+	assert.ok(called("axPerform").length <= 1, `sent ${called("axPerform").length} presses after cancel`);
+	// A cancel that arrives before the call starts sends nothing.
+	const early = ++nextId;
+	const queued = callTool("run_sequence", { target: "9", steps: [{ action: "press", find: { role: "button", title: "Add" } }] }, { requestId: early });
+	cancelRequest(early);
+	await assert.rejects(queued, /Cancelled/);
+	assert.ok(called("axPerform").length <= 1);
+});
+
+test("ax_find cache: true replies exactly as ax_find and reuses only single-element replies", async () => {
+	const plain = async q => JSON.parse((await call("ax_find", { target: "9", ...q })).content[0].text);
+	const cached = async q => {
+		const r = await call("ax_find", { target: "9", ...q, cache: true });
+		return { nodes: JSON.parse(r.content[0].text), via: /cache: (\w+)/.exec(r.content[1].resource.text)[1] };
+	};
+	for (const q of [{ role: "button" }, { title: "Add" }, { title: "Queued" }, { role: "button", title: "Nope" }]) {
+		const a = await plain(q), b = await cached(q);
+		assert.deepEqual(b.nodes.map(n => n.ref), a.map(n => n.ref), JSON.stringify(q));
+	}
+	assert.equal((await cached({ title: "Add" })).via, "cache", "a single-element reply is reused");
+	assert.equal((await cached({ role: "button" })).via, "search", "several matches are never cached");
+	impl.nodes.e2.x = 500; // the control moved: the cached ref is not trusted
+	assert.notEqual((await cached({ title: "Add" })).via, "cache");
 });

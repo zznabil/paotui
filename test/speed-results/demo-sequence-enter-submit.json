@@ -1,0 +1,97 @@
+{
+ "wallMs": 5726,
+ "modelCalls": 1,
+ "isError": false,
+ "report": {
+  "status": "completed",
+  "target": "3344566",
+  "steps": [
+   {
+    "step": 1,
+    "action": "focus",
+    "lookup": {
+     "via": "search",
+     "ms": 194.4,
+     "waitedMs": 201.8
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 43.4,
+    "reply": "focused e1",
+    "waitMs": 6.2,
+    "observed": {
+     "title": "URL",
+     "focused": true
+    },
+    "status": "ok",
+    "ms": 261.1
+   },
+   {
+    "step": 2,
+    "action": "set_value",
+    "lookup": {
+     "via": "cache",
+     "ms": 12.1,
+     "waitedMs": 12.1
+    },
+    "element": {
+     "ref": "e1",
+     "role": "textfield",
+     "title": "URL"
+    },
+    "actMs": 1156.1,
+    "reply": "value set on e1; verified with a responsive renderer and a fresh UI Automation read",
+    "waitMs": 2.2,
+    "observed": {
+     "value": "https://example.test/demo",
+     "title": "URL",
+     "focused": true
+    },
+    "status": "ok",
+    "ms": 1175.7,
+    "held": true
+   },
+   {
+    "step": 3,
+    "action": "keys",
+    "actMs": 3420.1,
+    "reply": "press_keys: sent",
+    "waitMs": 61.7,
+    "observed": {
+     "found": 1
+    },
+    "status": "ok",
+    "ms": 3893.7
+   },
+   {
+    "step": 4,
+    "action": "verify",
+    "lookup": {
+     "via": "search",
+     "ms": 52.7,
+     "waitedMs": 55.5
+    },
+    "element": {
+     "ref": "e15",
+     "role": "listitem",
+     "title": "https://example.test/demo"
+    },
+    "status": "ok",
+    "ms": 58.3
+   }
+  ],
+  "ms": 5388.8,
+  "modelTurns": 1,
+  "cache": {
+   "hits": 1,
+   "misses": 3,
+   "stale": 0,
+   "reacquired": 0,
+   "full": 3,
+   "invalidated": 0
+  }
+ }
+}

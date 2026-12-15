@@ -21,7 +21,7 @@ const TAKEOVER_REQUIRED = "Unsupported desktop addon: paotui requires Windows ta
 
 let native;
 let mocked = false;
-const live = { main: undefined, probe: undefined, audit: undefined };
+const live = { main: undefined, probe: undefined, audit: undefined, live: undefined, prepare: undefined };
 const listeners = [];
 let log = () => {};
 
@@ -160,7 +160,7 @@ export function createWorkerSession() {
 /** The "main" session holds screenshot frames and element refs; "probe" serves stateless reads. */
 export async function getSession(kind, runMs) {
 	await getNative();
-	if (kind === "audit" && live.audit?.exited === true) live.audit = undefined;
+	if ((kind === "audit" || kind === "live" || kind === "prepare") && live[kind]?.exited === true) live[kind] = undefined;
 	if (!live[kind]) {
 		if (kind !== "probe" && !mocked) live[kind] = createWorkerSession();
 		else {

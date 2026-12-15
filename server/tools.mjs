@@ -1585,8 +1585,10 @@ const AX_PROPS = {
 // ---------- live perception, cached lookups, guarded sequences and gestures ----------
 const liveHub = new LiveHub({
 	session: () => openSession("live", CALL_MS),
+	prepareSession: () => openSession("prepare", AX_MS),
+	resetPrepare: () => dropSession("prepare", 0),
 	listWindows: async () => snapshotWindows(await openSession("probe", CALL_MS)),
-	release: () => dropSession("live"),
+	release: () => Promise.all([dropSession("live"), dropSession("prepare")]),
 });
 const axCache = new AxCache();
 let liveStream;
@@ -1623,7 +1625,7 @@ const lookupQuery = f => pick(f, ["role", "title", "value", "exact", "within"]);
  * at the old position, or a full search. Returns { node, via, ms, count } or
  * { node: undefined, ambiguous } with the candidates.
  */
-async function resolveElement(ctx, s, target, query, { nth } = {}) {
+async function resolveElement(ctx, s, target, query, { nth, whole = false } = {}) {
 	const t0 = performance.now();
 	const q = lookupQuery(query);
 	const watcher = liveHub.get(target);
@@ -1653,12 +1655,14 @@ async function resolveElement(ctx, s, target, query, { nth } = {}) {
 	} else axCache.stats.misses++;
 	axCache.stats.full++;
 	const found = q.within === undefined ? await s.axQuery(target, findQuery(q)) : await subtreeQuery(s, q.within, findQuery(q));
-	const ranked = rankFound(q, found);
+	const ranked = rankFound(whole ? { ...q, limit: query.limit } : q, found);
 	noteRefs(target, ranked.map(n => n.ref));
 	// Exact matches outrank substring ones, as in ax_find; several of the best kind is ambiguous.
+	// With whole, the reply must equal ax_find's: only a one-element reply is cached.
 	const exact = n => (q.title === undefined || same(n.title, q.title)) && (q.value === undefined || same(n.value, q.value));
-	const best = q.title === undefined && q.value === undefined ? ranked : ranked.some(exact) ? ranked.filter(exact) : ranked;
+	const best = whole || (q.title === undefined && q.value === undefined) ? ranked : ranked.some(exact) ? ranked.filter(exact) : ranked;
 	const ms = performance.now() - t0;
+	if (whole && best.length !== 1) return { node: undefined, list: ranked, via: "search", ms, count: best.length };
 	if (nth !== undefined) return { node: best[nth], via: "search", ms, count: best.length };
 	if (best.length > 1) return { node: undefined, ambiguous: best.slice(0, 5), via: "search", ms, count: best.length };
 	if (best.length === 1) {
@@ -1698,6 +1702,7 @@ const QUERY_SCHEMA = obj({
 	exact: bool("Whole title/value only."), within: str("Container ref to search instead of the whole window."),
 });
 const EXPECT_SCHEMA = obj({
+	dialog: bool("This step is expected to open a dialogue of the same process; later steps continue on the original window."),
 	value: { type: ["string", "number"], description: "The element's value must equal this." },
 	title: str("The element's title must equal this (case-insensitive)."),
 	focused: bool("The element must (or must not) hold keyboard focus."),
@@ -1729,11 +1734,13 @@ async function innerTool(parent, name, rawArgs) {
 	const sub = { unqueued: false, cancelled: false, observeMs: SEQUENCE_OBSERVE_MS, abort: () => { sub.cancelled = true; } };
 	parent.current = sub;
 	if (parent.call.cancelled) sub.cancelled = true;
+	const release = liveHub.hold(parent.target);
 	try {
 		const result = await execute(entry, name, args, sub);
 		const warnings = sub.context?.verificationWarnings ?? [];
 		return { result, warnings, ctx: sub.context };
 	} finally {
+		release();
 		parent.current = undefined;
 	}
 }
@@ -1769,7 +1776,8 @@ async function runSequence(a, ctx) {
 	const win = start?.find(w => String(w.id) === target);
 	if (!win) throw new Error(`WindowNotFound: window ${target} is not in list_windows; nothing was sent`);
 	const front0 = start.find(w => w.focused);
-	const parent = { call, current: undefined };
+	let known = start;
+	const parent = { call, target, current: undefined };
 	const abort = call.abort;
 	call.abort = (why, grace) => { parent.current?.abort?.(why, 0); abort(why, grace); };
 	const receipts = [];
@@ -1810,6 +1818,13 @@ async function runSequence(a, ctx) {
 			const front = now.find(x => x.focused);
 			if (front && front0 && String(front.id) !== String(front0.id) && front.pid !== win.pid)
 				throw new Divergence("UserActivity", `the foreground moved to ${describeWindow(front)} during the sequence; stopping so the user keeps priority`);
+			// A dialogue the app opened changes what later steps would act on.
+			const opened = openedSince(known, now, win.pid);
+			if (opened.length) {
+				if (steps[i - 1]?.expect?.dialog !== true)
+					throw new Divergence("DialogOpened", `${describeOpened(opened)} opened during the sequence; act on that window id in a new call`, { dialogs: opened.map(w => pick(w, ["id", "title", "pid"])) });
+				known = now;
+			}
 			// Resolve the element, waiting for it when asked (slow pages).
 			let node;
 			const query = step.find;
@@ -1931,6 +1946,7 @@ async function runSequence(a, ctx) {
 			r.status = error instanceof Divergence ? "diverged" : "failed";
 			r.error = message;
 			if (error?.candidates) r.candidates = error.candidates;
+			if (error?.dialogs) r.dialogs = error.dialogs;
 			status = /^UserStopped:/.test(message) ? "user_stopped" : /^Cancelled:/.test(message) ? "cancelled"
 				: error?.code === "ApprovalRequired" ? "approval_required" : "stopped";
 			stop = error;
@@ -1994,9 +2010,8 @@ async function runGesture(a, ctx) {
 		pts.forEach((p, i) => {
 			steps.push(opts => s.click(target, p.x, p.y, { ...opts, ...click }));
 			const t = texts[i];
-			if (typeof t === "string" && t.length)
-				for (const part of t.split("\n").flatMap((x, j) => (j ? ["\n", x] : [x])).filter(Boolean))
-					steps.push(opts => (part === "\n" ? s.keyChord(target, ["enter"], opts) : s.typeText(target, part, opts)));
+			// typeText presses Enter for "\n" itself, so a label and its Enter are one step.
+			if (typeof t === "string" && t.length) steps.push(opts => s.typeText(target, t, opts));
 		});
 		plan.push({ placements: pts.length, steps: steps.length });
 	} else if (kind === "keys") {
@@ -2010,39 +2025,27 @@ async function runGesture(a, ctx) {
 		plan.push({ keySteps: steps.length });
 	} else throw new Error('InvalidArguments: kind must be "path", "strokes", "place" or "keys"; nothing was sent');
 	const t0 = performance.now();
-	const before = await snapshotWindows(await getProbe(ctx));
-	const front0 = before?.find(w => w.focused);
 	let tookOver = false;
 	const timings = [];
-	// Each step goes out once. After the first takeover the window stays in front
-	// until the last step, then focus goes back once.
-	const send = stepped(ctx, steps.map((step, i) => async opts => {
+	// Each step goes out once, with the native layer's own focus hand-back per step,
+	// so the user's window is back in front between steps and after the last one.
+	const send = stepped(ctx, steps.map(step => async opts => {
 		checkInputReady(ctx, s);
 		const t = performance.now();
-		const result = await step(opts.takeover === true ? { ...opts, returnFocus: false } : opts);
+		const result = await step(opts);
 		timings.push(performance.now() - t);
 		if (opts.takeover === true) tookOver = true;
 		liveHub.noteInput(target);
 		return result;
 	}));
-	let reply;
-	try {
-		reply = await input(ctx, s, "gesture", target, pick(a, ["takeover"]), send);
-	} finally {
-		if (tookOver && front0 && String(front0.id) !== target) {
-			const now = await snapshotWindows(await getProbe(ctx));
-			const front = now?.find(w => w.focused);
-			if (front && String(front.id) === target && now.some(w => exactWindow(w, front0)))
-				await s.raiseWindow(String(front0.id)).catch(error => ctx.verificationWarnings.push(`focus return to ${front0.id} failed: ${error?.message ?? error}`));
-		}
-	}
+	const reply = await input(ctx, s, "gesture", target, pick(a, ["takeover"]), send);
 	const total = performance.now() - t0;
 	const sorted = [...timings].sort((x, y) => x - y);
 	const summary = {
 		kind, steps: steps.length, ms: +total.toFixed(1), plan,
 		stepMs: sorted.length ? { p50: +sorted[Math.floor((sorted.length - 1) / 2)].toFixed(1), max: +sorted.at(-1).toFixed(1) } : undefined,
 		actionsPerSecond: kind === "place" || kind === "keys" ? +((steps.length * 1000) / total).toFixed(1) : undefined,
-		takeover: tookOver, focusReturnedTo: tookOver && front0 && String(front0.id) !== target ? front0.id : undefined,
+		takeover: tookOver,
 	};
 	return [...reply, json(summary)];
 }
@@ -2232,13 +2235,12 @@ const TOOLS = [
 		RO,
 		async (a, ctx) => {
 			const s = await getSession(ctx);
-			if (a.cache && !isScreen(a.target)) {
-				const hit = await resolveElement(ctx, s, String(a.target), a);
-				if (hit.via !== "search" || hit.count <= 1) {
-					const nodes = hit.node ? [hit.node] : [];
-					if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
-					return [json(nodes), hint(`cache: ${hit.via} in ${hit.ms.toFixed(1)} ms`)];
-				}
+			if (a.cache && !isScreen(a.target) && !(a.limit <= 0)) {
+				// Same reply as an uncached ax_find; only a single-element reply is cached and reused.
+				const hit = await resolveElement(ctx, s, String(a.target), a, { whole: true });
+				const nodes = hit.list ?? (hit.node ? [hit.node] : []);
+				if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
+				return [json(nodes), hint(`cache: ${hit.via} in ${hit.ms.toFixed(1)} ms`)];
 			}
 			const q = findQuery(a);
 			const query = () => (a.within === undefined ? s.axQuery(a.target, q) : subtreeQuery(s, a.within, q));
@@ -2819,7 +2821,7 @@ const TOOLS = [
 	tool(
 		"gesture",
 		"Gesture",
-		'Native gestures in one call, in the window\'s frame or screenshot pixels: "path" (one drag along lines, quad/bezier curves and arcs, sampled for the pointer speed), "strokes" (several drags), "place" (click at points, a ring or a grid, optionally typing a label at each; "\\n" presses Enter) and "keys" (timed key chords, text and pauses). It takes over at most once and returns focus once. Escape or cancel stops it between steps and the native layer releases held buttons and keys.',
+		'Native gestures in one call, in the window\'s frame or screenshot pixels: "path" (one drag along lines, quad/bezier curves and arcs, sampled for the pointer speed), "strokes" (several drags), "place" (click at points, a ring or a grid, optionally typing a label at each; "\\n" presses Enter) and "keys" (timed key chords, text and pauses). Each step goes out once; takeover steps hand focus back as single calls do. Escape or cancel stops it between steps, and the native layer releases held buttons and keys.',
 		obj({
 			target: str("Window id from list_windows."),
 			kind: str('"path", "strokes", "place" or "keys".'),
@@ -3064,10 +3066,16 @@ async function executeWithAudit(entry, name, rawArgs, call) {
 	const audit = new InputAudit(() => openSession("audit", 750), () => dropSession("audit", 0));
 	await audit.capture("before", target);
 	let result, failure;
+	const liveTarget = target === "desktop" || target === undefined ? undefined : String(target);
+	// A sequence pauses capture only around its own input steps: its waits need live frames.
+	const release = name === "run_sequence" ? () => {} : liveHub.hold(liveTarget);
+	// A cancel resumes capture at once, so live frames show when the input stopped.
+	call.releaseLive = release;
 	try { result = await execute(entry, name, args, call); }
 	catch (error) { failure = error; }
+	finally { release(); }
 	// Live frames confirmed before this point no longer count as fresh for the target.
-	liveHub.noteInput(target === "desktop" || target === undefined ? undefined : String(target));
+	liveHub.noteInput(liveTarget);
 	const warnings = call.context?.verificationWarnings ?? [];
 	warnings.push(...(call.context?.mainSession?.verificationWarnings ?? []));
 	const report = failure ? { content: [], structuredContent: failure.structured } : result;
@@ -3123,9 +3131,11 @@ export function callTool(name, args, { requestId }) {
 export async function shutdown(ms = 2000) {
 	liveHub.stop();
 	stopValueWatcher();
-	await Promise.all([liveStream?.close(), dropSession("main", ms), dropSession("probe", ms), dropSession("audit", ms), dropSession("live", ms)]);
+	await Promise.all([liveStream?.close(), dropSession("main", ms), dropSession("probe", ms), dropSession("audit", ms), dropSession("live", ms), dropSession("prepare", ms)]);
 }
 
 export function cancelRequest(requestId) {
-	calls.get(requestId)?.abort("the client cancelled the request", CANCEL_GRACE_MS);
+	const call = calls.get(requestId);
+	call?.releaseLive?.();
+	call?.abort("the client cancelled the request", CANCEL_GRACE_MS);
 }

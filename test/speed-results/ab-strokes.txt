@@ -1,0 +1,6 @@
+# node test/bench-ab-strokes.mjs (same server, alternating, 4 pairs each), 2026-12-15
+# wall ms per run of 5 shapes; gesture stepMs p50 per native drag 305-312 ms
+gesture 2005 1433 1438 1417
+drags 1578 1604 1598 1634
+gestureLive 1435 1433 1432 1438
+dragsLive 1638 1622 1654 1640

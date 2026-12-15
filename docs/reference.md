@@ -104,12 +104,38 @@ Read the tool reply first. For a confirmed pre-send refusal, resolve the named c
 
 | Category | Tools |
 | :--- | :--- |
-| Inspect (12 read-only) | `capabilities`, `list_displays`, `list_windows`, `list_applications`, `screenshot`, `observe`, `ax_tree`, `ax_find`, `ax_element`, `ax_element_at`, `ax_focused`, `clipboard_read` |
+| Inspect (15 read-only) | `capabilities`, `list_displays`, `list_windows`, `list_applications`, `screenshot`, `observe`, `ax_tree`, `ax_find`, `ax_element`, `ax_element_at`, `ax_focused`, `clipboard_read`, `live_start`, `live_frame`, `live_stop` |
 | Act on elements (6) | `element_press`, `element_set_value`, `element_focus`, `element_click`, `element_type`, `element_press_keys` |
 | Native input (8) | `click`, `move_mouse`, `drag`, `scroll`, `type_text`, `press_keys`, `hold_keys`, `hold_mouse` |
+| Guarded batches (2) | `run_sequence`, `gesture` |
 | Other (6) | `menu_items`, `menu_select`, `raise_window`, `open_application`, `clipboard_write`, `reset_session` |
 
 Holds accept 0–100 seconds. `type_text` maps `\t` to Tab and `\n` to Enter. `element_press` accepts default action aliases (`AXInvoke`, `AXPress`, `invoke`, `press`) and named Windows actions.
+
+## Live perception, sequences and gestures
+
+All three are opt-in. Existing tools and their replies are unchanged. [Measurements](speed.md)
+
+| Need | What to use | Guarantees |
+| :--- | :--- | :--- |
+| Watch one window while acting | `live_start` → `live_frame` → `live_stop` | At most 4 windows. One frame kept per window; a newer frame supersedes it. Capture backs off to `idleMs` when nothing changes and pauses while input to that window is in flight. |
+| Pixels after an action | `live_frame` (default `fresh: true`) | Returns only pixels confirmed after the last input to that window. Otherwise it fails with `StaleFrame`; it never returns older pixels. |
+| Only what changed | `live_frame` with `sinceSeq` | A crop of the changed tiles when exactly one frame passed, else the full frame. `changedWindowRects` are window-frame rectangles. |
+| Input from a live frame | `frame: "window"` with live pixels × `windowScale` | Live frames never replace the screenshot input frame or the before/after audit images. |
+| Repeated lookups | `ax_find` with `cache: true` | Reuses a ref only after reading it again: same role, title, value rules and bounds, same window identity. On a miss it hit-tests the old position, then searches the window. Several matches are never cached. |
+| Several local steps in one call | `run_sequence` | Up to 50 steps with a receipt each. Checks Escape, cancellation, window, process and foreground before each step. Waits on live frames (or a short backoff) for postconditions. Stops at the first divergence and never repeats completed steps. |
+| Drawing, placements, timed keys | `gesture` | `path`, `strokes`, `place` and `keys` in one call. Each step goes out once. Takeover steps hand focus back as single calls do. |
+| Visual feedback beside MCP | `live_start` with `stream: true` | A random-name local named pipe, never a network listener. Clients MUST send the returned token first. Each client holds at most one unsent frame. [Client](../scripts/live-client.mjs) |
+
+**Invalidation:** a move, resize, scale change, title change (navigation), another process behind the same id or a closed window starts a new epoch. It drops cached refs of that window and is listed in `live_frame` `invalidations`.
+
+**Speculation:** after a window settles, a separate read-only worker reads focus, dialogues of the same process, loading state and up to 16 visible controls (`prepared`). It never sends input. One preparation runs at a time. A read that takes longer than 400 ms is abandoned and its worker replaced.
+
+**Approvals:** a `run_sequence` press or click on a control named like Send, Submit, Delete, Pay, Confirm or Install stops with `ApprovalRequired` before sending. Set `approved: true` on that step only when the user authorised that exact action. The name check is a backstop; it does not replace confirming other consequential actions with the user.
+
+**Chromium writes in a sequence:** each write must hold for 250 ms in the value watcher. It MUST still read the same at least 400 ms after the write, just before the next step that may change it, or at the end. When Windows refuses the foreground for an accessibility write and nothing was sent, the sequence types the value instead and checks it the same way.
+
+**Interruption:** physical Escape and client cancellation stop a sequence or gesture between steps. The native layer releases held buttons and keys. The reply lists completed steps; inspect before continuing.
 
 ## Accessibility reads
 

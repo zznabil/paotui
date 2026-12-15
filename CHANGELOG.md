@@ -4,6 +4,20 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in live perception: `live_start`, `live_frame` and `live_stop` watch up to four windows with adaptive capture, changed regions and fresh-frame checks. `live_frame` returns only pixels confirmed after the last input to that window, or `StaleFrame`. Moves, resizes, scale and title changes, process reuse and closed windows start a new epoch and drop cached refs. A separate read-only worker prepares focus, dialogue, loading and control observations.
+- Optional private live stream: a token-protected local named pipe, never a network listener. Each client holds at most one unsent frame; nothing is saved. [Client](scripts/live-client.mjs)
+- `run_sequence` runs up to 50 local steps on one window in one call with a receipt per step. It checks Escape, cancellation, window identity, foreground and new dialogues before each step, waits on real UI changes, checks postconditions and stops at the first divergence without repeating completed steps. Controls named like Send, Submit, Delete or Pay stop with `ApprovalRequired` unless the user authorised that exact action.
+- `gesture` sends paths (lines, Bézier curves, arcs), several strokes, repeated placements (points, rings, grids) and timed key sequences in one call. Each step goes out once; Escape or cancellation stops it between steps and the native layer releases held input.
+- `ax_find` `cache: true` reuses a validated ref of an earlier unique match, then hit-tests the old position, then searches the window.
+
+### Changed
+
+- Chromium value verification reuses one warm watcher process instead of starting and compiling PowerShell for every write. Standalone `element_set_value` keeps its 1.5 s revert observation.
+- Live capture of a window pauses while input to that window is in flight.
+- Measured baseline and results for this iteration: [docs/speed.md](docs/speed.md).
+
 ## [0.15.0]
 
 ### Changed

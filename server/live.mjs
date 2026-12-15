@@ -153,6 +153,21 @@ class Watcher {
 		k?.();
 	}
 
+	hold() {
+		this.holds = (this.holds ?? 0) + 1;
+		let released = false;
+		return () => {
+			if (released) return;
+			released = true;
+			this.holds--;
+			if (this.holds <= 0) {
+				const u = this.unhold;
+				this.unhold = undefined;
+				u?.();
+			}
+		};
+	}
+
 	noteInput(at = performance.now()) {
 		this.lastInputAt = Math.max(this.lastInputAt, at);
 		this.wake();
@@ -198,6 +213,10 @@ class Watcher {
 
 	async tick() {
 		const hub = this.hub;
+		// No capture while input to this window is in flight: capturing makes the
+		// app's UI thread paint for us and slows the input it is handling.
+		while (this.holds > 0 && this.running) await new Promise(resolve => { this.unhold = resolve; });
+		if (!this.running) return;
 		const started = performance.now();
 		const windows = await hub.listWindows();
 		const win = windows?.find(w => String(w.id) === this.target);
@@ -220,7 +239,13 @@ class Watcher {
 		if (this.frame && this.geometry !== geometry && !changes.includes("resized")) this.invalidate(["scale"]);
 		this.geometry = geometry;
 		const previous = this.frame;
-		if (previous && previous.png.equals(png) && !capture.covered) {
+		// Covered and locked flags travel with the frame; they never count as a pixel change.
+		const flags = () => {
+			previous.covered = !!capture.covered;
+			previous.screenLocked = !!capture.screenLocked;
+		};
+		if (previous && previous.png.equals(png)) {
+			flags();
 			this.confirmedAt = started;
 			this.recent.push(false);
 		} else {
@@ -228,7 +253,8 @@ class Watcher {
 			this.stats.decodeMs += performance.now() - t2;
 			if (!img) throw new Error("CaptureFailed: live frame could not be decoded");
 			const delta = changedRegions(previous?.img, img);
-			if (previous && !delta.regions.length && !capture.covered) {
+			if (previous && !delta.regions.length) {
+				flags();
 				this.confirmedAt = started;
 				this.recent.push(false);
 			} else {
@@ -249,10 +275,14 @@ class Watcher {
 		}
 		if (this.recent.length > 6) this.recent.shift();
 		hub.emit("tick", this.target, this.seq);
-		// Settled after a change or input: prepare the likely next observation.
+		// Settled after a change or input: prepare the likely next observation on the
+		// separate preparation worker, without holding up the next capture.
 		const settled = !this.recent.at(-1) && performance.now() - this.prepareAt > LIMITS.prepareEveryMs
 			&& (!this.prepared || this.prepared.seq !== this.seq || this.prepared.epoch !== this.epoch);
-		if (settled && this.options.prepare !== false) await this.prepare(session, windows);
+		if (settled && this.options.prepare !== false && !hub.preparing) {
+			hub.preparing = true;
+			this.prepare(windows).catch(() => {}).finally(() => { hub.preparing = false; });
+		}
 	}
 
 	loading() {
@@ -260,13 +290,15 @@ class Watcher {
 		return changed >= 3 ? "animating" : changed ? "changing" : "settled";
 	}
 
-	async prepare(session, windows) {
+	async prepare(windows) {
+		const session = await this.hub.prepareSession();
 		const t0 = performance.now();
 		this.prepareAt = t0;
 		const seq = this.seq, epoch = this.epoch;
+		let stalled = false;
 		const bounded = (p, fallback) => {
 			let timer;
-			return Promise.race([p.catch(() => fallback), new Promise(r => { timer = setTimeout(() => r(fallback), LIMITS.prepareMs); })])
+			return Promise.race([p.catch(() => fallback), new Promise(r => { timer = setTimeout(() => { stalled = true; r(fallback); }, LIMITS.prepareMs); })])
 				.finally(() => clearTimeout(timer));
 		};
 		const describe = n => n && { role: n.role, title: n.title, value: n.value, enabled: n.enabled, focused: n.focused, x: n.x, y: n.y, width: n.width, height: n.height };
@@ -279,6 +311,8 @@ class Watcher {
 			const found = await bounded(session.axQuery(this.target, { role, limit: LIMITS.maxControls }), []);
 			for (const n of found ?? []) if (controls.length < LIMITS.maxControls) controls.push(describe(n));
 		}
+		// A provider that did not answer in time may hold the worker: replace it.
+		if (stalled) await this.hub.io.resetPrepare?.();
 		const ms = performance.now() - t0;
 		this.stats.prepares++;
 		this.stats.prepareMs += ms;
@@ -312,6 +346,8 @@ class Watcher {
 
 	stop() {
 		this.running = false;
+		this.holds = 0;
+		this.unhold?.();
 		this.wake();
 		this.frame = undefined;
 		this.prepared = undefined;
@@ -319,7 +355,7 @@ class Watcher {
 }
 
 export class LiveHub extends EventEmitter {
-	/** @param {{ session: () => Promise<any>, listWindows: () => Promise<any[]|undefined>, release: () => Promise<void>|void }} io */
+	/** @param {{ session: () => Promise<any>, prepareSession?: () => Promise<any>, listWindows: () => Promise<any[]|undefined>, release: () => Promise<void>|void }} io */
 	constructor(io) {
 		super();
 		this.setMaxListeners(64);
@@ -328,6 +364,8 @@ export class LiveHub extends EventEmitter {
 	}
 
 	session() { return this.io.session(); }
+	/** Read-only accessibility reads for speculation; one at a time across all watched windows. */
+	prepareSession() { return (this.io.prepareSession ?? this.io.session)(); }
 	listWindows() { return this.io.listWindows(); }
 
 	start(target, options = {}) {
@@ -348,6 +386,12 @@ export class LiveHub extends EventEmitter {
 	get(target) {
 		const w = this.watchers.get(String(target));
 		return w?.running ? w : undefined;
+	}
+
+	/** Pause capture of a window while input to it is in flight; returns the release function. */
+	hold(target) {
+		const w = target === undefined ? undefined : this.get(target);
+		return w ? w.hold() : () => {};
 	}
 
 	/** Note input to a window (or to every watched window when target is unknown). */

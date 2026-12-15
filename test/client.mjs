@@ -46,6 +46,7 @@ export function startServer(env = {}, serverRoot = root, serverArgs = []) {
 			child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
 		});
 	return {
+		pid: child.pid,
 		request,
 		stderr,
 		async init() {
@@ -54,6 +55,14 @@ export function startServer(env = {}, serverRoot = root, serverArgs = []) {
 			return r;
 		},
 		call: (name, args = {}) => request("tools/call", { name, arguments: args }).then(m => m.result ?? m),
+		/** Start a call and return its JSON-RPC id with the reply promise, so a test can cancel it. */
+		start(name, args = {}) {
+			const id = next;
+			return { id, reply: request("tools/call", { name, arguments: args }).then(m => m.result ?? m) };
+		},
+		cancel(id) {
+			child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id, reason: "test" } })}\n`);
+		},
 		close({ force = false } = {}) {
 			if (!force) return child.stdin.end();
 			disconnect(new Error("MCP test server stopped"));
