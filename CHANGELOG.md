@@ -27,6 +27,12 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 - Live capture of a window pauses while input to that window is in flight.
 - Measured baseline and results for this iteration: [docs/speed.md](docs/speed.md).
 
+### Fixed
+
+- Guarded foreground input no longer stops when Windows briefly reports an embedded child window, such as a WebView2 renderer, as the foreground window. The child resolves to its exact top-level window; owned popups stay separate targets and are still refused.
+- Chromium value writes are confirmed when UI Automation reports the web element's process as 0: the renderer check finds the browser process from the element's host window.
+- A value watch cancelled by its startup bound no longer arms the write when the watcher becomes ready late. `ValueUnconfirmed` replies name the failed watcher check and its timings.
+
 ## [0.15.0]
 
 ### Changed

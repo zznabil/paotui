@@ -94,8 +94,9 @@ Read the tool reply first. For a confirmed pre-send refusal, resolve the named c
 | :--- | :--- |
 | `StaleRef`, reset or AX timeout | Re-read the target and get fresh refs and frames. |
 | `FocusUnconfirmed` | Read `ax_focused` before sending keys. |
-| `ValueUnconfirmed` | Re-read the field to check whether the value changed. |
+| `ValueUnconfirmed` | Re-read the field to check whether the value changed. A Chromium reply names the failed watcher `check` and its timings for diagnosis. |
 | `ForegroundLockTimeout` | Ask the user to bring the exact target forward, then inspect it again. |
+| `FocusRestore` | The action ran but Windows refused to return the foreground; inspect the foreground and tell the user before continuing. |
 | Locked session, UAC or elevated window | Ask the user to resolve the named block. Do not bypass it. |
 | Hidden Chromium tab Close | Select the specified tab with `element_press` (`action: "select"`), confirm it is active, then get its visible Close from `ax_element` with `children: true`. |
 | Background drag has no effect | Verify no change, then retry once with `takeover: true`. |

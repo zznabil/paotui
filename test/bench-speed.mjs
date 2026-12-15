@@ -135,7 +135,7 @@ const tasks = {
 			const r = await call("run_sequence", { target: id, steps: [
 				{ action: "set_value", find: { role: "textfield", title: "URL", exact: true }, value: url, expect: { value: url } },
 				{ action: "press", find: { role: "button", title: "Add to queue", exact: true } },
-				{ action: "verify", find: { title: `: ${url}` } },
+				{ action: "verify", find: { title: `: ${url}` }, waitMs: 2000 },
 			] });
 			return { ok: !r.r.isError && /"status": ?"completed"/.test(r.text), turns: 1, detail: r.r.isError ? r.text.slice(0, 300) : receipts(r) };
 		}
@@ -156,7 +156,7 @@ const tasks = {
 			const r = await call("run_sequence", { target: id, steps: [
 				...fields.map(([title, value]) => ({ action: "set_value", find: { role: "textfield", title, exact: true }, value, expect: { value } })),
 				{ action: "press", find: { role: "button", title: "Save draft", exact: true } },
-				{ action: "verify", find: { title: `Draft saved: ${subject}`, exact: true } },
+				{ action: "verify", find: { title: `Draft saved: ${subject}`, exact: true }, waitMs: 2000 },
 			] });
 			const sent = await call("ax_find", { target: id, title: "SENT", exact: true, limit: 1 });
 			return { ok: !r.r.isError && /"status": ?"completed"/.test(r.text) && !sent.json?.length, turns: 1, detail: r.r.isError ? r.text.slice(0, 300) : receipts(r) };

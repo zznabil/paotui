@@ -1,6 +1,6 @@
 # Speed iteration 1: measurements
 
-Iteration 1 is historical evidence for `7c9ee84`. See [iteration 2](speed-turn2.md) for the strict-refusal repairs, WGC results and remaining release gates. See [iteration 3](speed-turn3.md) for safe sequence lookups, wedged-window refusal and release preparation.
+Iteration 1 is historical evidence for `7c9ee84`. See [iteration 2](speed-turn2.md) for the strict-refusal repairs, WGC results and remaining release gates. See [iteration 3](speed-turn3.md) for safe sequence lookups, wedged-window refusal and release preparation. See [iteration 6](speed-turn6.md) for unattended Windows acceptance on the exact release native.
 
 **TL;DR:** One guarded call now replaces 6–26 tool calls on owned fixtures, and fresh frames, deltas, cached lookups and drawing stops meet their targets; takeover dispatch and Chromium writes do not.
 
