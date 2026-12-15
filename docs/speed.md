@@ -10,7 +10,7 @@
 | After | This branch, same addon, same fixtures, same harness |
 | Machine | Windows 11 x64, Intel i5-13600KF (20 threads), 32 GiB, Node 24.16.0 |
 | Fixtures | Owned WebView2 (Chromium) windows from [speed.html](../test/fixtures/speed.html): URL queue, email-style draft (never sent), drawing pad, slow page (1.5 s load) |
-| Harness | [bench-speed.mjs](../test/bench-speed.mjs), [bench-live.mjs](../test/bench-live.mjs), [bench-ab-strokes.mjs](../test/bench-ab-strokes.mjs), [demo-sequence.mjs](../test/demo-sequence.mjs) |
+| Harness | [bench-speed.mjs](../test/bench-speed.mjs), [bench-live.mjs](../test/bench-live.mjs), [bench-tick.mjs](../test/bench-tick.mjs), [bench-ab-strokes.mjs](../test/bench-ab-strokes.mjs), [demo-sequence.mjs](../test/demo-sequence.mjs) |
 | Raw results | [speed-results](../test/speed-results/) (timings, counts and read-back text only; no pixels) |
 | Scope of times | Local MCP round trips. No model or network time is included. Model turns are counted separately. |
 
@@ -63,12 +63,31 @@ Background pointer input to the WebView2 canvas is refused before sending (`Back
 | Approvals | A press on "Send" stops with `ApprovalRequired` and sends nothing (unit test) |
 | Dialogue change, user moving to another app, Escape, cancel races | Stop before the next step; completed steps are not repeated (unit tests) |
 
+## Small change on an idle window
+
+A sparse capture schedule can miss a small update and leave a planner with stale pixels. To test this, an owned fixture changes one counter digit by itself every 3137 ms. Nothing else on the page moves, and no input is sent. The cadence is not a multiple of the 500 ms idle tick, so changes land at every point of the tick. Timings come from the page clock and are read back through accessibility; the counter text is read back independently ([raw](../test/speed-results/tick-app-change.json)).
+
+| Measure | Result (n) |
+| :--- | :--- |
+| Changes detected | 36 of 36; counter read back as 37, matching the page log |
+| Regions reported outside the counter | 0 |
+| Change → capture tick start (observe) | p50 280, p95 407 ms (12) |
+| Capture tick (enumerate, capture, decode, diff) | p50 24, p95 25 ms (12) |
+| Frame ready → client over the pipe (transport) | p50 0, p95 1 ms (12) |
+| Change → client, no reads | p50 305, p95 430 ms (12) |
+| `live_frame` 20–200 ms after a change, age unbounded | 7 of 12 stale |
+| `live_frame` 20–200 ms after a change, default `maxAgeMs` 100 | 0 of 12 stale; read p50 23, p95 31 ms |
+
+Without the bound, a read counted as fresh if it was confirmed after the last input, so an app-made change could stay hidden for up to one idle tick. `maxAgeMs` now bounds the age, and an older confirmation captures again. The remaining passive delay is the idle schedule. Lowering it trades CPU for detection time.
+
+Model inference was not measured: no model is in this loop. The input-driven half of the same bench (`--only press`: dispatch, app response, observe, capture, transport, verify) was not run. The user was active in another app, Windows refused the focus change, and taking the foreground from an active user is out of bounds. Input-side stages from the earlier run stay as above: delta 5.7 ms and fresh read 5.8 ms after the reply.
+
 ## Resource cost (one watched window)
 
 | State | CPU | Working set | Handles | Processes |
 | :--- | :--- | :--- | :--- | :--- |
 | Server before live perception | 0% | 136 MiB | 578 | 2 |
-| Live perception, idle | 5% | 269 MiB | 1152 | 4 |
+| Live perception, idle | 5% of one core | 269 MiB | 1152 | 4 |
 | Live perception, active input | — | 345 MiB | 1403 | 5 |
 | After `live_stop` | — | 206 MiB | 830 | 3 |
 
@@ -91,10 +110,12 @@ Standalone `element_set_value` keeps its 1.5 s revert observation. Each write us
 - Takeover steps cost about 188 ms each in the native layer (activation, a 120 ms pointer settle and hand-back). JavaScript batching cannot remove this without leaving focus on the target.
 - Enter that submits a form in WebView2 waits about 3.4 s in the native key path; pressing the button sends in about 27 ms ([receipts](../test/speed-results/demo-sequence-enter-submit.json)).
 - A cancelled call replies after about 166 ms, because the after-input audit capture still runs.
+- The input-driven small-change run (`node test/bench-tick.mjs --only press`) is not yet recorded; it needs the foreground free of user activity.
 - Windows.Graphics.Capture was not measured. Physical Escape was not pressed in tests; its path is native and unit-tested only through the escape counter.
 
 ## Next
 
 1. Agent: add a native batched-takeover lease (one activation and one hand-back per gesture or sequence) and measure actions per second.
 2. Agent: bind Windows.Graphics.Capture in the addon and compare freshness, CPU and covered-window correctness with this harness.
-3. Agent: trace the WebView2 Enter path in the native key chord and the per-label clock cost.
+3. Agent: run `node test/bench-tick.mjs --only press` when no user is active, and record dispatch and app-response stages.
+4. Agent: trace the WebView2 Enter path in the native key chord and the per-label clock cost.

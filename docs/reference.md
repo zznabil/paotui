@@ -119,7 +119,7 @@ All three are opt-in. Existing tools and their replies are unchanged. [Measureme
 | Need | What to use | Guarantees |
 | :--- | :--- | :--- |
 | Watch one window while acting | `live_start` → `live_frame` → `live_stop` | At most 4 windows. One frame kept per window; a newer frame supersedes it. Capture backs off to `idleMs` when nothing changes and pauses while input to that window is in flight. |
-| Pixels after an action | `live_frame` (default `fresh: true`) | Returns only pixels confirmed after the last input to that window. Otherwise it fails with `StaleFrame`; it never returns older pixels. |
+| Pixels after an action | `live_frame` (default `fresh: true`) | Returns only pixels confirmed after the last input to that window and at most `maxAgeMs` (default 100) before the call; an older confirmation captures again. Otherwise it fails with `StaleFrame`; it never returns older pixels. An idle window is captured every 500 ms, so the age bound is what catches a small change the app makes by itself. |
 | Only what changed | `live_frame` with `sinceSeq` | A crop of the changed tiles when exactly one frame passed, else the full frame. `changedWindowRects` are window-frame rectangles. |
 | Input from a live frame | `frame: "window"` with live pixels × `windowScale` | Live frames never replace the screenshot input frame or the before/after audit images. |
 | Repeated lookups | `ax_find` with `cache: true` | Reuses a ref only after reading it again: same role, title, value rules and bounds, same window identity. On a miss it hit-tests the old position, then searches the window. Several matches are never cached. |

@@ -1,0 +1,570 @@
+{
+	"reps": 12,
+	"gapMs": 3137,
+	"when": "2026-12-15T08:17:52.302Z",
+	"node": "v24.16.0",
+	"press": {
+		"success": 0,
+		"of": 0,
+		"stagesMs": {
+			"dispatch": {
+				"n": 0
+			},
+			"app": {
+				"n": 0
+			},
+			"observe": {
+				"n": 0
+			},
+			"capture": {
+				"n": 0
+			},
+			"transport": {
+				"n": 0
+			},
+			"sendToClient": {
+				"n": 0
+			},
+			"replyAfterSendMs": {
+				"n": 0
+			},
+			"verify": {
+				"n": 0
+			}
+		},
+		"unrelatedRegions": 0,
+		"inference": "not measured (no model in the loop)",
+		"rows": []
+	},
+	"appChange": {
+		"detected": 36,
+		"of": 36,
+		"finalCountReadBack": 37,
+		"finalCountLogged": 37,
+		"passiveStagesMs": {
+			"observe": {
+				"n": 12,
+				"p50": 280,
+				"p95": 407,
+				"min": 187,
+				"max": 407
+			},
+			"capture": {
+				"n": 12,
+				"p50": 24,
+				"p95": 25,
+				"min": 22,
+				"max": 25
+			},
+			"transport": {
+				"n": 12,
+				"p50": 0,
+				"p95": 1,
+				"min": -1,
+				"max": 1
+			},
+			"changeToClient": {
+				"n": 12,
+				"p50": 305,
+				"p95": 430,
+				"min": 208,
+				"max": 430
+			}
+		},
+		"unrelatedRegions": 0,
+		"reads": {
+			"default": {
+				"stale": 0,
+				"of": 12,
+				"readMs": {
+					"n": 12,
+					"p50": 23.084100000000035,
+					"p95": 31.263599999999315,
+					"min": 0.2709999999933643,
+					"max": 31.263599999999315
+				}
+			},
+			"unbounded": {
+				"stale": 7,
+				"of": 12,
+				"readMs": {
+					"n": 12,
+					"p50": 0.36779999999998836,
+					"p95": 0.4426999999996042,
+					"min": 0.31859999999869615,
+					"max": 0.4426999999996042
+				}
+			}
+		},
+		"rows": [
+			{
+				"variant": "passive",
+				"offset": 20,
+				"changeSeq": 3,
+				"detected": true,
+				"observe": 374,
+				"capture": 22,
+				"transport": 0,
+				"changeToClient": 396,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 20,
+				"readMs": 31.263599999999315,
+				"returnedSeq": 4,
+				"changeSeq": 4,
+				"detected": true,
+				"stale": false,
+				"observe": 15,
+				"capture": 30,
+				"transport": 1,
+				"changeToClient": 46,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 20,
+				"readMs": 0.4426999999996042,
+				"returnedSeq": 4,
+				"changeSeq": 5,
+				"detected": true,
+				"stale": true,
+				"observe": 389,
+				"capture": 30,
+				"transport": 1,
+				"changeToClient": 420,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 60,
+				"changeSeq": 6,
+				"detected": true,
+				"observe": 233,
+				"capture": 24,
+				"transport": 1,
+				"changeToClient": 258,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 60,
+				"readMs": 23.688599999997678,
+				"returnedSeq": 7,
+				"changeSeq": 7,
+				"detected": true,
+				"stale": false,
+				"observe": 63,
+				"capture": 23,
+				"transport": 1,
+				"changeToClient": 87,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 60,
+				"readMs": 0.36779999999998836,
+				"returnedSeq": 7,
+				"changeSeq": 8,
+				"detected": true,
+				"stale": true,
+				"observe": 409,
+				"capture": 27,
+				"transport": 0,
+				"changeToClient": 436,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 120,
+				"changeSeq": 9,
+				"detected": true,
+				"observe": 280,
+				"capture": 24,
+				"transport": 1,
+				"changeToClient": 305,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 120,
+				"readMs": 23.263699999999517,
+				"returnedSeq": 10,
+				"changeSeq": 10,
+				"detected": true,
+				"stale": false,
+				"observe": 125,
+				"capture": 23,
+				"transport": 0,
+				"changeToClient": 148,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 120,
+				"readMs": 0.3581999999987602,
+				"returnedSeq": 11,
+				"changeSeq": 11,
+				"detected": true,
+				"stale": false,
+				"observe": -1,
+				"capture": 26,
+				"transport": 1,
+				"changeToClient": 26,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 200,
+				"changeSeq": 12,
+				"detected": true,
+				"observe": 346,
+				"capture": 23,
+				"transport": 0,
+				"changeToClient": 369,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 200,
+				"readMs": 23.084100000000035,
+				"returnedSeq": 13,
+				"changeSeq": 13,
+				"detected": true,
+				"stale": false,
+				"observe": 204,
+				"capture": 22,
+				"transport": 1,
+				"changeToClient": 227,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 200,
+				"readMs": 0.41279999999824213,
+				"returnedSeq": 14,
+				"changeSeq": 14,
+				"detected": true,
+				"stale": false,
+				"observe": 62,
+				"capture": 42,
+				"transport": 0,
+				"changeToClient": 104,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 20,
+				"changeSeq": 15,
+				"detected": true,
+				"observe": 407,
+				"capture": 23,
+				"transport": 0,
+				"changeToClient": 430,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 20,
+				"readMs": 25.638599999998405,
+				"returnedSeq": 16,
+				"changeSeq": 16,
+				"detected": true,
+				"stale": false,
+				"observe": 15,
+				"capture": 25,
+				"transport": 1,
+				"changeToClient": 41,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 20,
+				"readMs": 0.3561000000045169,
+				"returnedSeq": 16,
+				"changeSeq": 17,
+				"detected": true,
+				"stale": true,
+				"observe": 360,
+				"capture": 22,
+				"transport": 1,
+				"changeToClient": 383,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 60,
+				"changeSeq": 18,
+				"detected": true,
+				"observe": 201,
+				"capture": 25,
+				"transport": 0,
+				"changeToClient": 226,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 60,
+				"readMs": 24.470099999998638,
+				"returnedSeq": 19,
+				"changeSeq": 19,
+				"detected": true,
+				"stale": false,
+				"observe": 62,
+				"capture": 24,
+				"transport": 1,
+				"changeToClient": 87,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 60,
+				"readMs": 0.40639999999984866,
+				"returnedSeq": 19,
+				"changeSeq": 20,
+				"detected": true,
+				"stale": true,
+				"observe": 391,
+				"capture": 39,
+				"transport": 0,
+				"changeToClient": 430,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 120,
+				"changeSeq": 21,
+				"detected": true,
+				"observe": 235,
+				"capture": 24,
+				"transport": -1,
+				"changeToClient": 258,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 120,
+				"readMs": 7.9233000000022,
+				"returnedSeq": 22,
+				"changeSeq": 22,
+				"detected": true,
+				"stale": false,
+				"observe": 107,
+				"capture": 24,
+				"transport": -1,
+				"changeToClient": 130,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 120,
+				"readMs": 0.3706999999994878,
+				"returnedSeq": 22,
+				"changeSeq": 23,
+				"detected": true,
+				"stale": true,
+				"observe": 452,
+				"capture": 21,
+				"transport": 0,
+				"changeToClient": 473,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 200,
+				"changeSeq": 24,
+				"detected": true,
+				"observe": 342,
+				"capture": 24,
+				"transport": -1,
+				"changeToClient": 365,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 200,
+				"readMs": 0.2709999999933643,
+				"returnedSeq": 25,
+				"changeSeq": 25,
+				"detected": true,
+				"stale": false,
+				"observe": 173,
+				"capture": 22,
+				"transport": -1,
+				"changeToClient": 194,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 200,
+				"readMs": 0.31859999999869615,
+				"returnedSeq": 26,
+				"changeSeq": 26,
+				"detected": true,
+				"stale": false,
+				"observe": -1,
+				"capture": 29,
+				"transport": -1,
+				"changeToClient": 27,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 20,
+				"changeSeq": 27,
+				"detected": true,
+				"observe": 364,
+				"capture": 22,
+				"transport": -1,
+				"changeToClient": 385,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 20,
+				"readMs": 22.34759999999369,
+				"returnedSeq": 28,
+				"changeSeq": 28,
+				"detected": true,
+				"stale": false,
+				"observe": 16,
+				"capture": 22,
+				"transport": -1,
+				"changeToClient": 37,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 20,
+				"readMs": 0.3929000000061933,
+				"returnedSeq": 28,
+				"changeSeq": 29,
+				"detected": true,
+				"stale": true,
+				"observe": 347,
+				"capture": 35,
+				"transport": 0,
+				"changeToClient": 382,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 60,
+				"changeSeq": 30,
+				"detected": true,
+				"observe": 187,
+				"capture": 22,
+				"transport": -1,
+				"changeToClient": 208,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 60,
+				"readMs": 22.21719999999914,
+				"returnedSeq": 31,
+				"changeSeq": 31,
+				"detected": true,
+				"stale": false,
+				"observe": 45,
+				"capture": 22,
+				"transport": 0,
+				"changeToClient": 67,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 60,
+				"readMs": 0.43219999999564607,
+				"returnedSeq": 31,
+				"changeSeq": 32,
+				"detected": true,
+				"stale": true,
+				"observe": 425,
+				"capture": 25,
+				"transport": 0,
+				"changeToClient": 450,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 120,
+				"changeSeq": 33,
+				"detected": true,
+				"observe": 265,
+				"capture": 25,
+				"transport": 0,
+				"changeToClient": 290,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 120,
+				"readMs": 23.53629999999248,
+				"returnedSeq": 34,
+				"changeSeq": 34,
+				"detected": true,
+				"stale": false,
+				"observe": 109,
+				"capture": 23,
+				"transport": 0,
+				"changeToClient": 132,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 120,
+				"readMs": 0.3540999999968335,
+				"returnedSeq": 35,
+				"changeSeq": 35,
+				"detected": true,
+				"stale": false,
+				"observe": -1,
+				"capture": 28,
+				"transport": -1,
+				"changeToClient": 26,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "passive",
+				"offset": 200,
+				"changeSeq": 36,
+				"detected": true,
+				"observe": 357,
+				"capture": 24,
+				"transport": -1,
+				"changeToClient": 380,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "default",
+				"offset": 200,
+				"readMs": 21.866299999994226,
+				"returnedSeq": 37,
+				"changeSeq": 37,
+				"detected": true,
+				"stale": false,
+				"observe": 190,
+				"capture": 22,
+				"transport": -1,
+				"changeToClient": 211,
+				"unrelatedRegions": 0
+			},
+			{
+				"variant": "unbounded",
+				"offset": 200,
+				"readMs": 0.3573000000033062,
+				"returnedSeq": 38,
+				"changeSeq": 38,
+				"detected": true,
+				"stale": false,
+				"observe": 15,
+				"capture": 22,
+				"transport": -1,
+				"changeToClient": 36,
+				"unrelatedRegions": 0
+			}
+		]
+	}
+}

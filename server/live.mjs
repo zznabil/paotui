@@ -29,6 +29,7 @@ export const LIMITS = Object.freeze({
 	prepareMs: 400,
 	prepareEveryMs: 250,
 	maxControls: 16,
+	maxAgeMs: 100,
 });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -218,6 +219,7 @@ class Watcher {
 		while (this.holds > 0 && this.running) await new Promise(resolve => { this.unhold = resolve; });
 		if (!this.running) return;
 		const started = performance.now();
+		const startedAt = Date.now(); // wall clock, for stage timing by clients
 		const windows = await hub.listWindows();
 		const win = windows?.find(w => String(w.id) === this.target);
 		const identity = identityOf(win);
@@ -263,7 +265,7 @@ class Watcher {
 				this.stats.changes++;
 				this.lastChangeAt = started;
 				this.frame = {
-					seq: this.seq, epoch: this.epoch, capturedAt: started, at: Date.now(), png, img,
+					seq: this.seq, epoch: this.epoch, capturedAt: started, startedAt, at: Date.now(), png, img,
 					width: img.width, height: img.height, regions: delta.regions, full: delta.full,
 					blank: isUniform(img), covered: !!capture.covered, screenLocked: !!capture.screenLocked,
 					window: identity, coordinateWidth: capture.coordinateWidth, coordinateHeight: capture.coordinateHeight,
@@ -430,15 +432,19 @@ export class LiveHub extends EventEmitter {
 	}
 
 	/**
-	 * The newest frame confirmed after `since` (default: the last input to the window).
-	 * Waits up to timeoutMs for one. Never returns pixels confirmed before `since`.
+	 * The newest frame confirmed after `since` (default: the last input to the window)
+	 * and at most maxAgeMs before the request. An idle window is captured only every
+	 * idleIntervalMs, so a small change the app makes on its own would otherwise stay
+	 * unseen that long; an older confirmation captures again now. Waits up to timeoutMs.
+	 * Never returns pixels confirmed before either bound.
 	 */
-	async freshFrame(target, { since, timeoutMs = 1000 } = {}) {
+	async freshFrame(target, { since, maxAgeMs = LIMITS.maxAgeMs, timeoutMs = 1000 } = {}) {
 		const w = this.get(target);
 		if (!w) throw new Error(`LiveNotStarted: live perception is not watching window ${target}; call live_start first`);
-		const after = since ?? w.lastInputAt;
+		const after = Math.max(since ?? w.lastInputAt, performance.now() - Math.max(0, maxAgeMs ?? LIMITS.maxAgeMs));
 		const until = performance.now() + timeoutMs;
-		w.wake();
+		// Capture now only when needed, so frequent reads do not keep the loop fast.
+		if (!(w.frame && w.confirmedAt > after)) w.wake();
 		while (!(w.frame && w.confirmedAt > after)) {
 			if (!w.running) throw new Error(`StaleFrame: window ${target} stopped (${w.stats.lastError ?? "stopped"}); no fresh frame`);
 			const left = until - performance.now();

@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Owned, disposable speed fixture. Nothing leaves this page: no network, no storage.
-     Modes (location.hash): #queue, #draft, #canvas, #slow-<ms>. -->
+     Modes (location.hash): #queue, #draft, #canvas, #slow-<ms>, #tick, #tick-<gap ms>. -->
 <meta charset="utf-8">
 <title>speed fixture</title>
 <style>
@@ -11,6 +11,7 @@
 	canvas { border: 1px solid #333; background: #fff; touch-action: none; display: block; }
 	#spinner { width: 40px; height: 40px; background: #36c; animation: spin 0.6s linear infinite; }
 	@keyframes spin { to { transform: rotate(360deg); } }
+	#tlog { position: absolute; left: -10000px; top: 0; }
 </style>
 <section id="queue">
 	<label>URL <input id="url" aria-label="URL"></label>
@@ -35,6 +36,11 @@
 	<div id="spinner" aria-label="Loading"></div>
 	<p id="sstatus" role="status">Loading</p>
 	<button id="ready" hidden>Continue</button>
+</section>
+<section id="tick">
+	<button id="bump">Bump</button>
+	<p id="count" role="status">Count 0</p>
+	<ol id="tlog" aria-label="Timing log"></ol>
 </section>
 <script>
 const $ = id => document.getElementById(id);
@@ -115,6 +121,28 @@ document.addEventListener("keydown", e => {
 		summary();
 	} else if (e.key.length === 1) pendingLabel.text += e.key;
 });
+
+// Tick: one small text change and nothing else moves. #tick changes on a Bump press;
+// #tick-<gap> changes by itself at wall-clock multiples of gap ms. Timings (Date.now)
+// go to an off-screen list, read through accessibility, so they never change pixels.
+let count = 0;
+const bump = received => {
+	const changed = Date.now();
+	$("count").textContent = `Count ${++count}`;
+	const n = count;
+	requestAnimationFrame(() => setTimeout(() => {
+		const li = document.createElement("li");
+		li.textContent = `tick ${n} r=${received ?? ""} c=${changed} p=${Date.now()}`;
+		$("tlog").append(li);
+		while ($("tlog").children.length > 64) $("tlog").firstElementChild.remove();
+	}));
+};
+$("bump").onclick = () => bump(Date.now());
+if (name === "tick" && Number(arg) > 0) {
+	const gap = Number(arg);
+	const next = () => setTimeout(() => { bump(); next(); }, gap - (Date.now() % gap));
+	next();
+}
 
 // Slow: a spinner until the delay passes, then a Continue button appears.
 if (name === "slow") setTimeout(() => {

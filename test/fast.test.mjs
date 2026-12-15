@@ -138,6 +138,30 @@ test("live frames are fresh only after the last input, and never stale", async (
 	}
 });
 
+test("an idle window's own small change is not hidden by an old confirmation", async () => {
+	const frames = { current: img(64, 32, 1) };
+	const { io } = fakeIo(frames);
+	const hub = new LiveHub(io);
+	try {
+		// Slow capture schedule: the watcher would not look again for a second.
+		hub.start("7", { fastIntervalMs: 1000, idleIntervalMs: 1000, prepare: false });
+		assert.equal((await hub.freshFrame("7")).frame.seq, 1);
+		// The app changes a few pixels by itself: no input, no tick yet.
+		const next = img(64, 32, 1);
+		next.rgba[0] ^= 0xff;
+		frames.current = next;
+		await sleep(150);
+		assert.equal((await hub.freshFrame("7", { maxAgeMs: 10_000 })).frame.seq, 1, "an unbounded age accepts the old confirmation");
+		const t0 = performance.now();
+		const w = await hub.freshFrame("7");
+		assert.equal(w.frame.seq, 2, "the default age bound captures again");
+		assert.deepEqual(w.frame.regions, [{ x: 0, y: 0, width: 32, height: 32 }]);
+		assert.ok(performance.now() - t0 < 500, "without waiting for the idle schedule");
+	} finally {
+		hub.stop();
+	}
+});
+
 test("live perception invalidates on moves and stops when the window closes", async () => {
 	const frames = { current: img(64, 32, 1) };
 	const { io, setWindows } = fakeIo(frames);

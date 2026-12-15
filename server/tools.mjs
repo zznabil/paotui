@@ -1598,7 +1598,7 @@ liveHub.on("invalidate", (target, reasons) => {
 });
 liveHub.on("frame", (target, f) => {
 	liveStream?.publish({
-		type: "frame", kind: "live", target, seq: f.seq, epoch: f.epoch, at: f.at, width: f.width, height: f.height,
+		type: "frame", kind: "live", target, seq: f.seq, epoch: f.epoch, startedAt: f.startedAt, at: f.at, width: f.width, height: f.height,
 		regions: f.regions, blank: f.blank, covered: f.covered, window: f.window,
 	}, f.png);
 });
@@ -2065,7 +2065,7 @@ async function scaleSegments(s, ctx, a, segments) {
 async function liveFrameContent(a) {
 	const target = String(a.target);
 	const fresh = a.fresh !== false;
-	const w = fresh ? await liveHub.freshFrame(target, { timeoutMs: Math.min(5000, a.timeoutMs ?? 1000) }) : liveHub.get(target);
+	const w = fresh ? await liveHub.freshFrame(target, { timeoutMs: Math.min(5000, a.timeoutMs ?? 1000), maxAgeMs: a.maxAgeMs }) : liveHub.get(target);
 	if (!w) throw new Error(`LiveNotStarted: live perception is not watching window ${target}; call live_start first`);
 	const f = w.frame;
 	if (!f) throw new Error(`StaleFrame: window ${target} has no live frame yet`);
@@ -2753,10 +2753,11 @@ const TOOLS = [
 	tool(
 		"live_frame",
 		"Live frame",
-		'The newest live frame of a watched window: metadata, changed regions, prepared observations and (by default) pixels. fresh: true (default) waits for pixels confirmed after the last input to that window, and fails with StaleFrame rather than return older pixels. image: "changes" with sinceSeq returns only the changed crop when exactly one frame passed, else the full frame; "none" returns metadata only.',
+		'The newest live frame of a watched window: metadata, changed regions, prepared observations and (by default) pixels. fresh: true (default) waits for pixels confirmed after the last input to that window and at most maxAgeMs (default 100) before the call, capturing again when needed, and fails with StaleFrame rather than return older pixels. image: "changes" with sinceSeq returns only the changed crop when exactly one frame passed, else the full frame; "none" returns metadata only.',
 		obj({
 			target: str("Watched window id."),
 			fresh: bool("Require pixels confirmed after the last input to this window (default true)."),
+			maxAgeMs: int("With fresh, the oldest pixel confirmation accepted, in ms before the call (default 100; 0 forces a new capture)."),
 			timeoutMs: int("How long to wait for a fresh frame, up to 5000 ms (default 1000)."),
 			image: str('"changes" (default), "full" or "none".'),
 			sinceSeq: int("The seq of the last live frame you saw, for a changes-only image."),
