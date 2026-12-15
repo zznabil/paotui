@@ -31,6 +31,19 @@ public static class PaotuiInputObserver {
  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int v);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [StructLayout(LayoutKind.Explicit,Size=40)] struct Input {
+  [FieldOffset(0)] public uint type; [FieldOffset(8)] public ushort vk;
+  [FieldOffset(12)] public uint flags;
+ }
+ [DllImport("user32.dll",SetLastError=true)] static extern uint SendInput(uint n,Input[] events,int size);
+ public static void InjectEscape(long hwnd,uint expectedPid,long expectedPhysical){
+  uint pid;var h=GetForegroundWindow();GetWindowThreadProcessId(h,out pid);
+  if(h.ToInt64()!=hwnd||pid!=expectedPid||Interlocked.Read(ref physical)!=expectedPhysical)throw new Exception("injected Escape identity/activity refusal");
+  for(int k=2;k<255;k++)if((GetAsyncKeyState(k)&0x8000)!=0)throw new Exception("injected Escape held-input refusal");
+  // VK_LBUTTON may be held by the owned drag being cancelled. No synthetic hardware flag exists.
+  var events=new[]{new Input{type=1,vk=27},new Input{type=1,vk=27,flags=2}};
+  if(SendInput(2,events,40)!=2)throw new Exception("injected Escape refused");
+ }
  static void Physical(bool escape){long n=Interlocked.Increment(ref physical);if(escape)Interlocked.Increment(ref escapes);Console.WriteLine("{\"type\":\"physical\",\"count\":"+n+",\"escape\":"+(escape?"true":"false")+"}");}
  static IntPtr Keyboard(int c,IntPtr w,IntPtr l){if(c>=0&&(Marshal.ReadInt32(l,8)&0x12)==0)Physical(Marshal.ReadInt32(l)==27&&(w.ToInt64()==0x100||w.ToInt64()==0x104));return CallNextHookEx(kh,c,w,l);}
  static IntPtr Mouse(int c,IntPtr w,IntPtr l){if(c>=0&&(Marshal.ReadInt32(l,12)&3)==0)Physical(false);return CallNextHookEx(mh,c,w,l);}
@@ -42,5 +55,5 @@ public static class PaotuiInputObserver {
 [PaotuiInputObserver]::Start()
 try{
  [Console]::WriteLine('{"type":"ready"}')
- while($null -ne ($line=[Console]::ReadLine())){if($line -eq 'close'){break};[Console]::WriteLine([PaotuiInputObserver]::Snapshot())}
+ while($null -ne ($line=[Console]::ReadLine())){if($line -eq 'close'){break};if($line -match '^escape (\d+) (\d+) (\d+)$'){[PaotuiInputObserver]::InjectEscape([long]$Matches[1],[uint32]$Matches[2],[long]$Matches[3])};[Console]::WriteLine([PaotuiInputObserver]::Snapshot())}
 }finally{[PaotuiInputObserver]::Stop()}

@@ -14,7 +14,8 @@ export async function inputObserver(){
  await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('observer startup timeout')),5000).unref())]);
  return{
   snapshot(){return new Promise((resolve,reject)=>{pending.push({resolve,reject});child.stdin.write('state\n')})},
+  injectEscape(hwnd,pid,physical){assert.match(String(hwnd),/^\d+$/);assert.ok(Number.isSafeInteger(pid)&&pid>0);assert.ok(Number.isSafeInteger(physical)&&physical>=0);return new Promise((resolve,reject)=>{pending.push({resolve,reject});child.stdin.write(`escape ${hwnd} ${pid} ${physical}\n`)})},
   onPhysical(f){listeners.add(f);return()=>listeners.delete(f)},
-  async close(){child.stdin.end('close\n');await new Promise(resolve=>{child.once('exit',resolve);setTimeout(()=>{child.kill();resolve()},2000).unref()})},
+  async close(){if(child.exitCode!==null||child.signalCode!==null)return;child.stdin.end('close\n');await new Promise(resolve=>{child.once('exit',resolve);setTimeout(()=>{child.kill();resolve()},2000).unref()})},
  };
 }

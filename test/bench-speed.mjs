@@ -18,7 +18,8 @@ const flow = args.flow ?? "tools";
 const reps = Number(args.reps ?? 5);
 const only = args.only ? new Set(args.only.split(",")) : undefined;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ownerMode = args["owner-ready"] === "true";
+const unattended = args.unattended === "true";
+const ownerMode = args["owner-ready"] === "true" || unattended;
 let observer, ownerArmed = false, ownerStop;
 const active = new Set();
 let coldInput;
@@ -37,7 +38,9 @@ const children = [];
 function fixture(title, mode) {
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
 	const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"),
-		"-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(ownerMode && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: "ignore", windowsHide: true });
+		...(unattended && title.endsWith("-queue") ? [] : ["-NoActivate"]), "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(ownerMode && !unattended && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: ["ignore", "ignore", "pipe"], windowsHide: !(unattended && title.endsWith("-queue")) });
+	child.fixtureError = "";
+	child.stderr.on("data", data => { child.fixtureError = (child.fixtureError + data).slice(-4000); });
 	children.push(child);
 	return child;
 }
@@ -67,8 +70,9 @@ async function call(name, a = {}) {
 	else r=await server.call(name,a);
 	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();if(after.foreground!==before.foreground||after.pid!==before.pid)throw(ownerStop=Error("Unexpected focus or failed hand-back; validation stopped"));}
 	const ms = performance.now() - t0;
-	calls.push({ name, ms, error: !!r.isError, ...(r.isError ? { errorText: textOf(r), structured: r.structuredContent } : {}) });
-	return { r, ms, text: textOf(r), json: (() => { try { return JSON.parse(textOf(r)); } catch { return undefined; } })() };
+	const responseText = ownerMode ? textOf(r).replace(/Foreground is currently held by[^\n]*/g, "Unrelated foreground title omitted") : textOf(r);
+	calls.push({ name, ms, error: !!r.isError, ...(r.isError ? { errorText: responseText, ...(!ownerMode ? {structured:r.structuredContent} : {}) } : {}) });
+	return { r, ms, text: responseText, json: (() => { try { return JSON.parse(responseText); } catch { return undefined; } })() };
 }
 /** Per-step receipts of a run_sequence reply, compacted for the bench rows. */
 const receipts = r => {
@@ -95,10 +99,15 @@ async function setText(ref, value) {
 let focusedTarget;
 
 async function owned(child, title) {
-	const r = await call("list_windows", { title, wait: 10000 });
-	const w = r.json?.find(x => x.pid === child.pid && x.title === title);
-	if (!w) throw new Error(`fixture ${title} did not open`);
-	return w;
+	const until = performance.now() + 45000;
+	do {
+		const r = await call("list_windows", { title });
+		const w = r.json?.find(x => x.pid === child.pid && x.title === title);
+		if (w) return w;
+		if (child.exitCode !== null || child.signalCode !== null || ownerStop) break;
+		await sleep(100);
+	} while (performance.now() < until);
+	throw new Error(`fixture ${title} did not open (exit ${child.exitCode}): ${child.fixtureError || ownerStop?.message || "startup timeout"}`);
 }
 async function waitFor(target, query, ms = 10000) {
 	const until = performance.now() + ms;
@@ -278,6 +287,11 @@ const tag = `paotui-speed-${process.pid}`;
 try {
 	if (ownerMode) {
 		observer=await inputObserver();
+		if (unattended) {
+			const admission = await observer.snapshot();
+			if (admission.idleMs < 5000 || admission.held.length) throw Error("Unattended startup refused: user active or input held");
+			observer.onPhysical(() => { ownerStop ??= Error("Physical activity during unattended startup"); });
+		}
 		observer.onPhysical(()=>{if(ownerArmed){ownerStop=Error("Physical user activity: stopped");for(const id of active)server.cancel(id)}});
 	}
 	const queueChild = fixture(`${tag}-queue`, "queue");
@@ -292,9 +306,16 @@ try {
 	await waitFor(String(wins.draft.id), { role: "button", title: "Save draft" });
 	const pad = await waitFor(String(wins.canvas.id), { title: "Drawing pad" });
 	if (ownerMode) {
-		process.stderr.write(`READY: select ${wins.queue.title}, PID ${wins.queue.pid}, HWND ${wins.queue.id}; click its Begin approved Paotui validation button, then leave all input untouched. This ready cue expires in ten minutes.\n`);
+		process.stderr.write(unattended
+			? `STARTUP CHECK: ${wins.queue.title}, PID ${wins.queue.pid}, HWND ${wins.queue.id}; normal Windows foreground handoff only.\n`
+			: `READY: select ${wins.queue.title}, PID ${wins.queue.pid}, HWND ${wins.queue.id}; click its Begin approved Paotui validation button, then leave all input untouched. This ready cue expires in ten minutes.\n`);
 		const deadline=performance.now()+Math.min(600000,Number(args["ready-ms"]??600000));
-		while (!existsSync(readyFile)) {if(performance.now()>deadline)throw Error("Owner readiness timeout; nothing sent");await sleep(100)}
+		if (unattended) {
+			if (ownerStop) throw ownerStop;
+			const startup = await observer.snapshot();
+			if (String(startup.foreground) !== String(wins.queue.id) || startup.pid !== wins.queue.pid)
+				throw Error("Windows refused normal fixture startup foreground; no activation retry or input sent");
+		} else while (!existsSync(readyFile)) {if(performance.now()>deadline)throw Error("Owner readiness timeout; nothing sent");await sleep(100)}
 		let state=await observer.snapshot();
 		const physical=state.physical;
 		while(state.idleMs<5000){await sleep(50);state=await observer.snapshot();if(state.physical!==physical)throw Error("User activity during quiet admission; nothing sent")}
@@ -364,7 +385,7 @@ for (const c of calls) (perTool[c.name] ??= []).push(c.ms);
 const summary = {
 	flow, root, reps, when: new Date().toISOString(), node: process.version,
 	modelCalls: 0, turnsMeaning: "Estimated planner turns from tool-call grouping; no model was invoked",
-	ownerAttended:ownerMode, stopped:ownerStop?.message,
+	ownerAttended:ownerMode && !unattended, unattended, stopped:ownerStop?.message,
 	coldInput,
 	machine: { cpus: cpus().length, cpu: cpus()[0]?.model, ramGiB: Math.round(totalmem() / 2 ** 30) },
 	tasks: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { ...v, rows: undefined }])),

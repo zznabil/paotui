@@ -1,5 +1,7 @@
 # Speed iteration 4: complete bulk queries and attended foreground validation
 
+See [iteration 5](speed-turn5.md) for the unattended isolated path, current acceptance constraints and release preparation.
+
 **TL;DR:** Fresh complete native reads are faster without cross-request caching; foreground acceptance awaits an owner-launched session after Windows refused one activation.
 
 ## Starting point and ownership
