@@ -74,7 +74,7 @@ async function call(name, a = {}) {
 	let r;
 	if (ownerArmed) {const job=server.start(name,a);active.add(job.id);try{r=await job.reply;}finally{active.delete(job.id)}}
 	else r=await server.call(name,a);
-	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();const a=foregroundRoot(after),b=foregroundRoot(before);if(!a||!b||a.id!==b.id||a.pid!==b.pid)throw(ownerStop=Error("Unexpected focus or failed hand-back; validation stopped"));}
+	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();const a=foregroundRoot(after),b=foregroundRoot(before);if(!a||!b||a.id!==b.id||a.pid!==b.pid){calls.push({name,ms:performance.now()-t0,at,end:Date.now(),error:!!r.isError,errorText:textOf(r).replace(/Foreground is currently held by[^\n]*/g,"Unrelated foreground title omitted").slice(0,1500),handBack:{before:{foreground:before.foreground,pid:before.pid},after:{foreground:after.foreground,pid:after.pid,root:after.root,rootPid:after.rootPid},focusReturn:r.structuredContent?.focusReturn}});throw(ownerStop=Error(`Unexpected focus or failed hand-back after ${name}; validation stopped (before ${before.foreground}/${before.pid}, after ${after.foreground}/${after.pid})`));}}
 	const ms = performance.now() - t0;
 	const responseText = ownerMode ? textOf(r).replace(/Foreground is currently held by[^\n]*/g, "Unrelated foreground title omitted") : textOf(r);
 	calls.push({ name, ms, at, end: Date.now(), error: !!r.isError, ...(r.isError ? { errorText: responseText, ...(!ownerMode ? {structured:r.structuredContent} : {}) } : {}) });
@@ -310,6 +310,10 @@ try {
 	};
 	await waitFor(String(wins.queue.id), { role: "button", title: "Add to queue" });
 	await waitFor(String(wins.draft.id), { role: "button", title: "Save draft" });
+	// Untimed preparation reads the fields as an agent does before writing; the
+	// product warms its Chromium value observer when a read returns a text field.
+	await waitFor(String(wins.queue.id), { role: "textfield", title: "URL", exact: true });
+	await waitFor(String(wins.draft.id), { role: "textfield", title: "To", exact: true });
 	const pad = await waitFor(String(wins.canvas.id), { title: "Drawing pad" });
 	if (ownerMode) {
 		process.stderr.write(unattended

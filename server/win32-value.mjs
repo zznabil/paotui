@@ -55,7 +55,8 @@ const OUTCOMES = ["confirmed", "unconfirmed", "reverted", "different"];
  */
 class WatchHost {
 	constructor() {
-		this.child = spawn(powershell(), ["-NoProfile", "-Mta", "-NonInteractive", "-Command", valueWatchScript], {
+		const command = watchHostCommand ?? [powershell(), ["-NoProfile", "-Mta", "-NonInteractive", "-Command", valueWatchScript]];
+		this.child = spawn(command[0], command[1], {
 			windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
 		});
 		this.busy = false;
@@ -85,6 +86,12 @@ class WatchHost {
 }
 
 let host;
+/** Test seam: [file, args] replacing the PowerShell watcher host. */
+let watchHostCommand;
+export function setWatchHostCommandForTest(command) {
+	stopValueWatcher();
+	watchHostCommand = command;
+}
 const takeHost = () => {
 	if (!host || host.closed || host.busy) {
 		if (host?.busy === false) host.retire();
@@ -112,7 +119,8 @@ function watchWin32Value(window, id, expected, timeout, observeMs = 1500) {
 	const h = takeHost();
 	h.busy = true;
 	clearTimeout(h.idleTimer);
-	let settled = false, cancelled = false, drainTimer;
+	let settled = false, cancelled = false, drainTimer, reason;
+	const began = performance.now(), timing = {};
 	let resolveReady, resolveResult;
 	const ready = new Promise(resolve => { resolveReady = resolve; });
 	const result = new Promise(resolve => { resolveResult = resolve; });
@@ -133,6 +141,7 @@ function watchWin32Value(window, id, expected, timeout, observeMs = 1500) {
 	// Cancel the host's watch and wait for its outcome line, so the host stays in sync.
 	const stop = () => {
 		if (settled || cancelled) return;
+		timing.stoppedMs = Math.round(performance.now() - began);
 		cancelled = true;
 		if (h.closed) return end("unconfirmed", false);
 		h.child.stdin.write("cancel\n");
@@ -141,9 +150,12 @@ function watchWin32Value(window, id, expected, timeout, observeMs = 1500) {
 	const startup = setTimeout(stop, Math.min(2500, timeout / 2));
 	const deadline = setTimeout(stop, timeout);
 	h.listener = line => {
-		if (line === "ready") {
+		if (line.startsWith("reason ")) reason = line.slice(7, 80);
+		else if (line === "ready") {
+			timing.readyMs = Math.round(performance.now() - began);
 			clearTimeout(startup);
-			resolveReady(true);
+			// A watch already cancelled by its startup bound must not arm a write.
+			resolveReady(!cancelled);
 		} else if (OUTCOMES.includes(line)) end(cancelled ? "unconfirmed" : line, true);
 		else if (line === "closed") end("unconfirmed", false);
 	};
@@ -152,10 +164,14 @@ function watchWin32Value(window, id, expected, timeout, observeMs = 1500) {
 	return {
 		ready,
 		finish() {
-			if (!settled && !cancelled && !h.closed) h.child.stdin.write("verify\n");
+			if (!settled && !cancelled && !h.closed) { timing.verifyMs = Math.round(performance.now() - began); h.child.stdin.write("verify\n"); }
 			return result;
 		},
 		stop,
+		/** Which watcher check left the last outcome unconfirmed, if it said. */
+		get reason() { return reason; },
+		/** Milliseconds from the watch request to ready, verify and stop. */
+		timing,
 	};
 }
 

@@ -1118,7 +1118,7 @@ async function setBrowserValue(ctx, s, ref, value, attributes, engine) {
 			throw unconfirmedBrowserValue("the Chromium field reverted from the requested value during readback.");
 		if (result === "different")
 			throw unconfirmedBrowserValue("UI Automation observed a different value on the Chromium field after the write attempt. The page may have reverted the write.");
-		throw unconfirmedBrowserValue("UI Automation could not establish that the Chromium renderer responded after the write attempt.");
+		throw unconfirmedBrowserValue(`UI Automation could not establish that the Chromium renderer responded after the write attempt${watch.reason ? ` (check: ${watch.reason}${Object.entries(watch.timing ?? {}).map(([k, v]) => `, ${k} ${v}`).join("")})` : ""}.`);
 	}
 
 	// UI Automation can accept a setter even if a page rejects or immediately reverts it.

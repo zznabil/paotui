@@ -34,10 +34,15 @@ public static class PaotuiInputObserver {
  [DllImport("kernel32.dll")] static extern void GetSystemTimePreciseAsFileTime(out long time);
  static string Quote(string v){var b=new System.Text.StringBuilder("\"");foreach(char c in v){if(c=='"'||c=='\\')b.Append('\\').Append(c);else if(c<32)b.Append("\\u").Append(((int)c).ToString("x4"));else b.Append(c);}return b.Append('"').ToString();}
  public static double Now(){long t;GetSystemTimePreciseAsFileTime(out t);return (t-116444736000000000L)/10000.0;}
- static void Foreground(IntPtr hook,uint ev,IntPtr hwnd,int obj,int child,uint thread,uint time){
+ static Thread sampler;static volatile bool sampling;
+ // Events can disagree with the actual foreground (a refused activation still reports one),
+ // so a 2 ms sampler also records every change GetForegroundWindow itself shows.
+ static void Sample(){IntPtr last=IntPtr.Zero;while(sampling){var h=GetForegroundWindow();if(h!=last){last=h;Record("sampled",h,0);}Thread.Sleep(2);}}
+ static void Foreground(IntPtr hook,uint ev,IntPtr hwnd,int obj,int child,uint thread,uint time){Record("event",hwnd,time);}
+ static void Record(string source,IntPtr hwnd,uint time){
   double at=Now();uint pid;GetWindowThreadProcessId(hwnd,out pid);var cls=new System.Text.StringBuilder(128);GetClassName(hwnd,cls,128);
   string image="";if(RecordImages)try{image=",\"image\":"+Quote(System.Diagnostics.Process.GetProcessById((int)pid).ProcessName);}catch{image=",\"image\":\"exited\"";}
-  string row="{\"seq\":"+Interlocked.Increment(ref transitionCount)+",\"at\":"+at.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",\"eventTick\":"+time+",\"hwnd\":\""+hwnd.ToInt64()+"\",\"pid\":"+pid+",\"class\":"+Quote(cls.ToString())+",\"rootOwner\":\""+GetAncestor(hwnd,3).ToInt64()+"\",\"style\":"+GetWindowLong(hwnd,-16)+",\"exStyle\":"+GetWindowLong(hwnd,-20)+",\"current\":\""+GetForegroundWindow().ToInt64()+"\""+image+"}";
+  string row="{\"seq\":"+Interlocked.Increment(ref transitionCount)+",\"source\":\""+source+"\",\"at\":"+at.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+",\"eventTick\":"+time+",\"hwnd\":\""+hwnd.ToInt64()+"\",\"pid\":"+pid+",\"class\":"+Quote(cls.ToString())+",\"rootOwner\":\""+GetAncestor(hwnd,3).ToInt64()+"\",\"style\":"+GetWindowLong(hwnd,-16)+",\"exStyle\":"+GetWindowLong(hwnd,-20)+",\"current\":\""+GetForegroundWindow().ToInt64()+"\""+image+"}";
   lock(transitions){transitions.Enqueue(row);while(transitions.Count>512)transitions.Dequeue();}
  }
  public static long TransitionCount(){return Interlocked.Read(ref transitionCount);}
@@ -75,9 +80,9 @@ public static class PaotuiInputObserver {
  static void Physical(bool escape){long n=Interlocked.Increment(ref physical);if(escape)Interlocked.Increment(ref escapes);Console.WriteLine("{\"type\":\"physical\",\"count\":"+n+",\"escape\":"+(escape?"true":"false")+"}");}
  static IntPtr Keyboard(int c,IntPtr w,IntPtr l){if(c>=0){if((Marshal.ReadInt32(l,8)&0x12)==0)Physical(Marshal.ReadInt32(l)==27&&(w.ToInt64()==0x100||w.ToInt64()==0x104));else if(w.ToInt64()==0x100||w.ToInt64()==0x104)Interlocked.Increment(ref injectedKeys);}return CallNextHookEx(kh,c,w,l);}
  static IntPtr Mouse(int c,IntPtr w,IntPtr l){if(c>=0&&(Marshal.ReadInt32(l,12)&3)==0)Physical(false);return CallNextHookEx(mh,c,w,l);}
- public static void Start(){thread=new Thread(()=>{threadId=GetCurrentThreadId();kh=SetWindowsHookEx(13,keyboard,GetModuleHandle(null),0);mh=SetWindowsHookEx(14,mouse,GetModuleHandle(null),0);if(kh==IntPtr.Zero||mh==IntPtr.Zero)failure=Marshal.GetLastWin32Error();else{fh=SetWinEventHook(3,3,IntPtr.Zero,foregroundEvent,0,0,0);if(fh==IntPtr.Zero)failure=-1;}ready.Set();Msg m;while(failure==0&&GetMessage(out m,IntPtr.Zero,0,0)>0){TranslateMessage(ref m);DispatchMessage(ref m);}if(kh!=IntPtr.Zero)UnhookWindowsHookEx(kh);if(mh!=IntPtr.Zero)UnhookWindowsHookEx(mh);if(fh!=IntPtr.Zero)UnhookWinEvent(fh);});thread.IsBackground=true;thread.Start();if(!ready.WaitOne(2000))throw new Exception("input observer did not start");if(failure!=0)throw new Exception("input observer refused: "+failure);}
+ public static void Start(){thread=new Thread(()=>{threadId=GetCurrentThreadId();kh=SetWindowsHookEx(13,keyboard,GetModuleHandle(null),0);mh=SetWindowsHookEx(14,mouse,GetModuleHandle(null),0);if(kh==IntPtr.Zero||mh==IntPtr.Zero)failure=Marshal.GetLastWin32Error();else{fh=SetWinEventHook(3,3,IntPtr.Zero,foregroundEvent,0,0,0);if(fh==IntPtr.Zero)failure=-1;else{sampling=true;sampler=new Thread(Sample);sampler.IsBackground=true;sampler.Start();}}ready.Set();Msg m;while(failure==0&&GetMessage(out m,IntPtr.Zero,0,0)>0){TranslateMessage(ref m);DispatchMessage(ref m);}if(kh!=IntPtr.Zero)UnhookWindowsHookEx(kh);if(mh!=IntPtr.Zero)UnhookWindowsHookEx(mh);if(fh!=IntPtr.Zero)UnhookWinEvent(fh);});thread.IsBackground=true;thread.Start();if(!ready.WaitOne(2000))throw new Exception("input observer did not start");if(failure!=0)throw new Exception("input observer refused: "+failure);}
  public static string Snapshot(){var held=new List<int>();for(int k=1;k<255;k++)if((GetAsyncKeyState(k)&0x8000)!=0)held.Add(k);var last=new Last{size=8};if(!GetLastInputInfo(ref last))throw new Exception("idle state unavailable");uint pid;var h=GetForegroundWindow();GetWindowThreadProcessId(h,out pid);return "{\"type\":\"state\",\"physical\":"+Interlocked.Read(ref physical)+",\"escapes\":"+Interlocked.Read(ref escapes)+",\"injectedKeys\":"+Interlocked.Read(ref injectedKeys)+",\"idleMs\":"+unchecked((uint)GetTickCount64()-last.tick)+",\"foreground\":\""+h.ToInt64()+"\",\"pid\":"+pid+",\"held\":["+string.Join(",",held)+"]}";}
- public static void Stop(){if(thread!=null){PostThreadMessage(threadId,0x12,UIntPtr.Zero,IntPtr.Zero);thread.Join(1500);}}
+ public static void Stop(){sampling=false;if(sampler!=null)sampler.Join(500);if(thread!=null){PostThreadMessage(threadId,0x12,UIntPtr.Zero,IntPtr.Zero);thread.Join(1500);}}
 }
 '@
 }

@@ -2195,7 +2195,7 @@ test("an optional Chromium ownership timeout does not veto or repeat its value w
 	assert.deepEqual(called("axSetValue"), [["axSetValue", "e1", "New"]]);
 });
 
-const rendererUnconfirmed = /ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt\. The write may have landed\. Re-read the intended field before retrying\./;
+const rendererUnconfirmed = /ValueUnconfirmed: UI Automation could not establish that the Chromium renderer responded after the write attempt(?: \(check: [^)]+\))?\. The write may have landed\. Re-read the intended field before retrying\./;
 
 test("#63 a renderer-confirmed Chromium write succeeds after a stale native reply", async t => {
 	let value = "old";

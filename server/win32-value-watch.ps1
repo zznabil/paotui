@@ -181,30 +181,37 @@ sealed class RendererProbe : IDisposable
         return null;
     }
 
+    // Which probe check failed last on this thread, for the watcher's reason.
+    [ThreadStatic] public static string Why;
+    [ThreadStatic] static int seenChildren, seenNamed;
+    [ThreadStatic] static string seenName;
+    static int Fail(string why) { Why = why; return -1; }
+
     static int Challenge(IList<RendererProbe> renderers, long hwnd, AutomationElement field, out AutomationElement hitField)
     {
         hitField = null;
         var clock = Stopwatch.StartNew();
         var before = QuietCycles(renderers, clock, null);
-        if (before == null) return -1;
+        if (before == null) return Fail("not-quiet-before");
         var bounds = field.Current.BoundingRectangle;
-        if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return -1;
+        if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) return Fail("empty-bounds");
         var point = new Point {
             X = checked((int)(bounds.Left + bounds.Width / 2)),
             Y = checked((int)(bounds.Top + bounds.Height / 2)),
         };
-        if (GetAncestor(WindowFromPoint(point), RootAncestor) != new IntPtr(hwnd)) return -1;
+        if (GetAncestor(WindowFromPoint(point), RootAncestor) != new IntPtr(hwnd)) return Fail("covered-at-field");
         var hit = AutomationElement.FromPoint(new System.Windows.Point(point.X, point.Y));
-        if (hit == null || !hit.GetRuntimeId().SequenceEqual(field.GetRuntimeId())) return -1;
+        if (hit == null || !hit.GetRuntimeId().SequenceEqual(field.GetRuntimeId())) return Fail("hit-mismatch");
         var after = QuietCycles(renderers, clock, before);
-        if (after == null) return -1;
+        if (after == null) return Fail("not-quiet-after");
         int responded = -1;
         for (int i = 0; i < renderers.Count; i++)
         {
             if (after[i] == before[i]) continue;
-            if (responded >= 0 || after[i] < before[i]) return -1;
+            if (responded >= 0 || after[i] < before[i]) return Fail("several-responded");
             responded = i;
         }
+        if (responded < 0) Why = "none-responded";
         if (responded >= 0) hitField = hit;
         return responded;
     }
@@ -213,6 +220,27 @@ sealed class RendererProbe : IDisposable
     {
         AutomationElement unused;
         return Challenge(renderers, hwnd, field, out unused);
+    }
+
+    [DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    // Chromium can leave a web element's UIA ProcessId at 0. The nearest native
+    // window above it (the renderer host window) belongs to the browser process
+    // that parents the renderers.
+    static int BrowserProcessId(AutomationElement field)
+    {
+        int pid = field.Current.ProcessId;
+        if (pid > 0) return pid;
+        for (var node = TreeWalker.RawViewWalker.GetParent(field); node != null; node = TreeWalker.RawViewWalker.GetParent(node))
+        {
+            int handle = node.Current.NativeWindowHandle;
+            if (handle == 0) continue;
+            uint owner;
+            GetWindowThreadProcessId(new IntPtr(handle), out owner);
+            return (int)owner;
+        }
+        return 0;
     }
 
     static bool IsInTopLevelDocument(AutomationElement field, long hwnd)
@@ -289,6 +317,7 @@ sealed class RendererProbe : IDisposable
     static bool TryFindCandidatesFast(int browserPid, string candidateName, List<RendererProbe> candidates, out bool fallbackWmi)
     {
         fallbackWmi = false;
+        seenName = candidateName;
         IntPtr snapshot = CreateToolhelp32Snapshot(Th32csSnapProcess, 0);
         if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
         {
@@ -306,7 +335,9 @@ sealed class RendererProbe : IDisposable
             do
             {
                 if (entry.th32ParentProcessID != (uint)browserPid) continue;
+                seenChildren++;
                 if (!string.Equals(entry.szExeFile, candidateName, StringComparison.OrdinalIgnoreCase)) continue;
+                seenNamed++;
                 string command;
                 bool unreadable;
                 bool needWmi;
@@ -340,14 +371,18 @@ sealed class RendererProbe : IDisposable
         var candidates = new List<RendererProbe>();
         try
         {
-            if (!IsInTopLevelDocument(field, hwnd)) return null;
-            using (var browser = Process.GetProcessById(field.Current.ProcessId))
+            Why = null;
+            seenChildren = seenNamed = 0;
+            if (!IsInTopLevelDocument(field, hwnd)) { Why = "nested-document"; return null; }
+            int browserPid = BrowserProcessId(field);
+            if (browserPid <= 0) { Why = "browser-process-unknown"; return null; }
+            using (var browser = Process.GetProcessById(browserPid))
             {
                 var candidateName = browser.ProcessName + ".exe";
                 bool fallbackWmi;
                 if (!TryFindCandidatesFast(browser.Id, candidateName, candidates, out fallbackWmi))
                 {
-                    if (!fallbackWmi) return null;
+                    if (!fallbackWmi) { Why = "candidates-unreadable"; return null; }
                     foreach (var stale in candidates) stale.Dispose();
                     candidates.Clear();
                     using (var query = new ManagementObjectSearcher(
@@ -388,15 +423,17 @@ sealed class RendererProbe : IDisposable
                     }
                 }
             }
-            if (candidates.Count == 0) return null;
+            if (candidates.Count == 0) { Why = "no-renderer-candidates-" + seenName + "-children" + seenChildren + "-named" + seenNamed; return null; }
             int match = Challenge(candidates, hwnd, field);
-            if (match < 0 || Challenge(candidates, hwnd, field) != match) return null;
+            if (match < 0) return null;
+            if (Challenge(candidates, hwnd, field) != match) { Why = Why ?? "second-challenge-differs"; return null; }
             var chosen = candidates[match];
             candidates.RemoveAt(match);
             return chosen;
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            Why = "exception-" + error.GetType().Name;
             return null;
         }
         finally
@@ -438,6 +475,10 @@ public sealed class ValueWatch
     bool armed;
 
     ValueWatch(string expected, int observationMs) { this.expected = expected; this.observationMs = observationMs; }
+
+    // Why the last watch on this thread stayed unconfirmed, for the server's reply.
+    [ThreadStatic] public static string Reason;
+    static string Unconfirmed(string reason) { Reason = reason; return "unconfirmed"; }
 
     static AutomationElement FindField(long hwnd, int pid, int[] id)
     {
@@ -491,7 +532,7 @@ public sealed class ValueWatch
     {
         using (var renderer = RendererProbe.Identify(hwnd, field))
         {
-            if (renderer == null) return "unconfirmed";
+            if (renderer == null) return Unconfirmed("renderer-unidentified-" + (RendererProbe.Why ?? "unknown"));
             return ReadAfterRendererProbe(field, hwnd, pid, id, renderer);
         }
     }
@@ -509,7 +550,7 @@ public sealed class ValueWatch
             }
         }
         AutomationElement hitField;
-        if (!renderer.Responds(hwnd, field, out hitField)) return "unconfirmed";
+        if (!renderer.Responds(hwnd, field, out hitField)) return Unconfirmed("renderer-unresponsive-" + (RendererProbe.Why ?? "unknown"));
 
         var clock = Stopwatch.StartNew();
         var currentField = (hitField != null && hitField.GetRuntimeId().SequenceEqual(id) &&
@@ -520,7 +561,8 @@ public sealed class ValueWatch
         lock (gate)
         {
             if (reverted) return "reverted";
-            return clock.ElapsedMilliseconds <= FinalReadMs && finalValue == expected ? "confirmed" : "unconfirmed";
+            if (clock.ElapsedMilliseconds > FinalReadMs) return Unconfirmed("final-read-slow");
+            return finalValue == expected ? "confirmed" : Unconfirmed(finalValue == null ? "final-read-empty" : "final-read-different");
         }
     }
 
@@ -535,7 +577,7 @@ public sealed class ValueWatch
             var now = clock.ElapsedMilliseconds;
             if (finishAt < 0 && finish.IsCompleted)
             {
-                if (finish.Result != "verify") return "unconfirmed";
+                if (finish.Result != "verify") return Unconfirmed("cancelled");
                 finishAt = now;
             }
 
@@ -544,9 +586,9 @@ public sealed class ValueWatch
                 if (reverted) return "reverted";
                 if (finishAt >= 0 && now - finishAt >= observationMs)
                 {
-                    if (current != expected) return current == null ? "unconfirmed" : "different";
+                    if (current != expected) return current == null ? Unconfirmed("field-unreadable") : "different";
                     if (!sawMatchNotification && !(expected.Length == 0 && sawDifferent && sawTextNotification))
-                        return "unconfirmed";
+                        return Unconfirmed("no-change-notification");
                     break;
                 }
             }
@@ -558,7 +600,7 @@ public sealed class ValueWatch
     public static string Run(long hwnd, int pid, int[] id, string expected, int observationMs, Task<string> finish)
     {
         var field = FindField(hwnd, pid, id);
-        if (field == null) return "unconfirmed";
+        if (field == null) return Unconfirmed("field-not-found");
         var watch = new ValueWatch(expected, Math.Max(100, Math.Min(1500, observationMs)));
         AutomationPropertyChangedEventHandler handler = watch.OnChanged;
         Automation.AddAutomationPropertyChangedEventHandler(field, TreeScope.Element, handler, ValuePattern.ValueProperty);
@@ -624,10 +666,12 @@ public static class WatchHost
                 {
                     var id = parts[3].Split(',').Select(int.Parse).ToArray();
                     var expected = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[5]));
+                    ValueWatch.Reason = null;
                     outcome = ValueWatch.Run(long.Parse(parts[1]), int.Parse(parts[2]), id, expected, int.Parse(parts[4]), tcs.Task);
                 }
-                catch { outcome = "unconfirmed"; }
+                catch (Exception error) { outcome = "unconfirmed"; ValueWatch.Reason = "exception-" + error.GetType().Name; }
                 lock (gate) { if (finish == tcs) finish = null; }
+                if (outcome == "unconfirmed") Console.Out.WriteLine("reason " + (ValueWatch.Reason ?? "unknown"));
                 Console.Out.WriteLine(outcome);
                 Console.Out.Flush();
             });
