@@ -68,12 +68,12 @@ try{
  const throughput=[];
  for(let i=0;i<5;i++){const n=ownState().placements;const r=await call('gesture',{target,frame:'window',kind:'place',grid:{x:ox+20,y:oy+60,cols:12,rows:2,dx:40,dy:60}});await waitState(s=>s?.type==='canvas'&&s.placements===n+24);throughput.push(r.ms)}
  out.cases.throughput={callMs:stats(throughput),verifiedPlacements:120,actionsPerSecond:stats(throughput.map(ms=>24000/ms))};
- const cancels=[],cleanupTimes=[];
+ const cancels=[],cleanupTimes=[],heldBeforeCancel=[];
  for(let i=0;i<5;i++){
   const n=ownState().strokes,t=Date.now();const job=await start('gesture',{target,frame:'window',kind:'path',speed:75,start:{x:ox+20,y:oy+100+i*15},segments:[{type:'line',x:ox+320,y:oy+100+i*15}]});
-  await waitState(s=>s?.type==='pointerdown'&&s.at>=t);await sleep(150);const c=performance.now();server.cancel(job.id);const reply=await job.reply;cancels.push(performance.now()-c);assert.equal(reply.isError,true);await waitState(s=>s?.type==='canvas'&&s.strokes===n+1);const after=await observer.snapshot();assert.deepEqual(after.held,[]);cleanupTimes.push(performance.now()-c);const a=foregroundRoot(after),b=foregroundRoot(job.before);assert.ok(a&&b);assert.equal(a.id,b.id);
+  await waitState(s=>s?.type==='pointerdown'&&s.at>=t);await sleep(150);const held=(await observer.snapshot()).held;assert.deepEqual(held,[1],'independent VK_LBUTTON must be held before cancellation');heldBeforeCancel.push(held);const c=performance.now();server.cancel(job.id);const reply=await job.reply;cancels.push(performance.now()-c);assert.equal(reply.isError,true);await waitState(s=>s?.type==='canvas'&&s.strokes===n+1);const after=await observer.snapshot();assert.deepEqual(after.held,[]);cleanupTimes.push(performance.now()-c);const a=foregroundRoot(after),b=foregroundRoot(job.before);assert.ok(a&&b);assert.equal(a.id,b.id);
  }
- out.cases.syntheticCancellation={replyMs:stats(cancels),heldCleanupObservedMs:stats(cleanupTimes),heldInputReleased:5,physical:false};
+ out.cases.syntheticCancellation={replyMs:stats(cancels),heldCleanupObservedMs:stats(cleanupTimes),heldBeforeCancel,heldInputReleased:5,physical:false};
  await phase(target,'queue');const enters=[],enterSteps=[];
  for(let i=0;i<5;i++){const url=`https://example.test/owned-enter/${i}`;const r=await call('run_sequence',{target,steps:[{action:'focus',find:{role:'textfield',title:'URL',exact:true},expect:{focused:true}},{action:'type',find:{role:'textfield',title:'URL',exact:true},text:url,expect:{value:url}},{action:'keys',find:{role:'textfield',title:'URL',exact:true},keys:'enter',expect:{find:{title:`: ${url}`}}}]});assert.ok((await find(target,{title:url})).length);enters.push(r.ms);enterSteps.push(r.json.steps.at(-1).ms)}
  out.cases.enter={sequenceMs:stats(enters),enterStepMs:stats(enterSteps),verified:5,seed:'typed into initially empty fixture field; no value-write retry'};
