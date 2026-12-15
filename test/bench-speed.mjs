@@ -9,6 +9,7 @@ import { homedir, tmpdir, cpus, totalmem } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startServer, textOf } from "./client.mjs";
+import { inputObserver } from "./input-observer.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = Object.fromEntries(process.argv.slice(2).reduce((out, v, i, all) => (v.startsWith("--") ? [...out, [v.slice(2), all[i + 1]]] : out), []));
@@ -17,6 +18,12 @@ const flow = args.flow ?? "tools";
 const reps = Number(args.reps ?? 5);
 const only = args.only ? new Set(args.only.split(",")) : undefined;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ownerMode = args["owner-ready"] === "true";
+let observer, ownerArmed = false, ownerStop;
+const active = new Set();
+let coldInput;
+let focusTimer, focusChecking=false;
+let readyFile;
 
 function sdk() {
 	const cache = path.join(process.env.NUGET_PACKAGES || path.join(homedir(), ".nuget", "packages"), "microsoft.web.webview2");
@@ -25,11 +32,12 @@ function sdk() {
 }
 
 const scratch = mkdtempSync(path.join(tmpdir(), "paotui-speed-"));
+readyFile = path.join(scratch,"operator-ready");
 const children = [];
 function fixture(title, mode) {
 	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
 	const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"),
-		"-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk()], { stdio: "ignore", windowsHide: true });
+		"-NoActivate", "-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk(), ...(ownerMode && title.endsWith("-queue") ? ["-ReadyFile",readyFile] : [])], { stdio: "ignore", windowsHide: true });
 	children.push(child);
 	return child;
 }
@@ -37,15 +45,27 @@ const stopAll = () => {
 	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore", windowsHide: true }); } catch {}
 };
 
-const env = { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_AUDIT_WINDOW_ONLY: "1", PAOTUI_DATA_DIR: path.join(scratch, "data") };
+const env = { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_AUDIT_WINDOW_ONLY: "1", PAOTUI_DATA_DIR: path.join(scratch, "data"), ...(ownerMode ? {PAOTUI_STOP_ON_REFUSAL:"1"} : {}) };
 const server = startServer(env, root);
 await server.init();
 
 // Every call is one model turn in the "tools" flow. Record wall time per call.
 const calls = [];
 async function call(name, a = {}) {
+	let before;
+	if (ownerArmed) {
+		if (ownerStop) throw ownerStop;
+		const state = await observer.snapshot();
+		before=state;
+		const windows = children.map(c=>c.pid);
+		if (!windows.includes(state.pid)) throw (ownerStop=Error("Unexpected foreground; validation stopped without input"));
+		if(state.held.length && active.size===0)throw(ownerStop=Error("Held input before call; validation stopped"));
+	}
 	const t0 = performance.now();
-	const r = await server.call(name, a);
+	let r;
+	if (ownerArmed) {const job=server.start(name,a);active.add(job.id);try{r=await job.reply;}finally{active.delete(job.id)}}
+	else r=await server.call(name,a);
+	if(ownerArmed&&!ownerStop){const after=await observer.snapshot();if(after.foreground!==before.foreground||after.pid!==before.pid)throw(ownerStop=Error("Unexpected focus or failed hand-back; validation stopped"));}
 	const ms = performance.now() - t0;
 	calls.push({ name, ms, error: !!r.isError, ...(r.isError ? { errorText: textOf(r), structured: r.structuredContent } : {}) });
 	return { r, ms, text: textOf(r), json: (() => { try { return JSON.parse(textOf(r)); } catch { return undefined; } })() };
@@ -256,6 +276,10 @@ const stats = xs => {
 };
 const tag = `paotui-speed-${process.pid}`;
 try {
+	if (ownerMode) {
+		observer=await inputObserver();
+		observer.onPhysical(()=>{if(ownerArmed){ownerStop=Error("Physical user activity: stopped");for(const id of active)server.cancel(id)}});
+	}
 	const queueChild = fixture(`${tag}-queue`, "queue");
 	const draftChild = fixture(`${tag}-draft`, "draft");
 	const canvasChild = fixture(`${tag}-canvas`, "canvas");
@@ -267,8 +291,31 @@ try {
 	await waitFor(String(wins.queue.id), { role: "button", title: "Add to queue" });
 	await waitFor(String(wins.draft.id), { role: "button", title: "Save draft" });
 	const pad = await waitFor(String(wins.canvas.id), { title: "Drawing pad" });
+	if (ownerMode) {
+		process.stderr.write(`READY: select ${wins.queue.title}, PID ${wins.queue.pid}, HWND ${wins.queue.id}; click its Begin approved Paotui validation button, then leave all input untouched. This ready cue expires in ten minutes.\n`);
+		const deadline=performance.now()+Math.min(600000,Number(args["ready-ms"]??600000));
+		while (!existsSync(readyFile)) {if(performance.now()>deadline)throw Error("Owner readiness timeout; nothing sent");await sleep(100)}
+		let state=await observer.snapshot();
+		const physical=state.physical;
+		while(state.idleMs<5000){await sleep(50);state=await observer.snapshot();if(state.physical!==physical)throw Error("User activity during quiet admission; nothing sent")}
+		if(state.held.length||String(state.foreground)!==String(wins.queue.id)||state.pid!==wins.queue.pid)throw Error("Owner handoff identity or held-input check failed; nothing sent");
+		ownerArmed=true;
+		focusTimer=setInterval(async()=>{
+			if(!ownerArmed||focusChecking||ownerStop)return;focusChecking=true;
+			try{const s=await observer.snapshot();if(!children.some(c=>c.pid===s.pid&&c.exitCode===null)){ownerStop=Error("Unexpected foreground during call; stopped");for(const id of active)server.cancel(id)}}
+			catch(error){ownerStop=error;for(const id of active)server.cancel(id)}finally{focusChecking=false}
+		},20);
+		const url="https://example.test/owner-cold-input";
+		const cold=await call("run_sequence",{target:String(wins.queue.id),steps:[
+			{action:"focus",find:{role:"textfield",title:"URL",exact:true},expect:{focused:true}},
+			{action:"type",find:{role:"textfield",title:"URL",exact:true},text:url,expect:{value:url}},
+			{action:"press",find:{role:"button",title:"Add to queue",exact:true},expect:{find:{title:`: ${url}`}}}
+		]});
+		coldInput={ms:cold.ms,ok:!cold.r.isError,detail:receipts(cold)};
+		fail(cold,"cold owned input");
+	}
 	if (flow === "fast") fail(await call("live_start", { target: String(wins.canvas.id) }), "live_start");
-	for (const [name, run] of Object.entries(tasks)) {
+	 taskFamilies: for (const [name, run] of Object.entries(tasks)) {
 		if (only && !only.has(name)) continue;
 		const win = name === "clock" || name === "outline" || name === "diagram" ? wins.canvas : wins[name];
 		const rows = [];
@@ -281,11 +328,12 @@ try {
 			const own = calls.slice(start);
 			rows.push({ ms, ok: out.ok, turns: out.turns, calls: own.length, errors: own.filter(c => c.error).length, detail: out.detail });
 			process.stderr.write(`${name} #${i}: ${out.ok ? "ok" : "FAIL"} ${ms.toFixed(0)} ms turns=${out.turns}${out.detail && (!out.ok || process.env.BENCH_VERBOSE) ? ` ${out.detail}` : ""}\n`);
+			if(ownerMode&&!out.ok){ownerStop??=Error("Task failed or refused; no automatic retry");results[name]={wall:stats(rows.map(r=>r.ms)),success:rows.filter(r=>r.ok).length,reps,turns:stats(rows.map(r=>r.turns)),rows};break taskFamilies}
 		}
 		results[name] = { wall: stats(rows.map(r => r.ms)), success: rows.filter(r => r.ok).length, reps, turns: stats(rows.map(r => r.turns)), rows };
 	}
 	// Simultaneous independent windows: the queue and draft tasks on two windows at once.
-	if (!only || only.has("parallel")) {
+	if ((!only || only.has("parallel")) && !ownerStop) {
 		const rows = [];
 		for (let i = 0; i < reps; i++) {
 			const t0 = performance.now();
@@ -293,13 +341,20 @@ try {
 			const ms = performance.now() - t0;
 			rows.push({ ms, ok: a.ok && b.ok, turns: (a.turns ?? 0) + (b.turns ?? 0), detail: `${a.detail ?? ""} ${b.detail ?? ""}`.trim() || undefined });
 			process.stderr.write(`parallel #${i}: ${a.ok && b.ok ? "ok" : "FAIL"} ${ms.toFixed(0)} ms\n`);
+			if(ownerMode&&(!a.ok||!b.ok)){ownerStop??=Error("Parallel task failed or refused; stopped");break}
 		}
 		results.parallel = { wall: stats(rows.map(r => r.ms)), success: rows.filter(r => r.ok).length, reps, turns: stats(rows.map(r => r.turns)), rows };
 	}
-	if (flow === "fast") await call("live_stop", {});
+	if (flow === "fast"&&!ownerStop) await call("live_stop", {});
+} catch(error) {
+	if(!ownerMode)throw error;
+	ownerStop=error;
 } finally {
+	ownerArmed=false;
+	clearInterval(focusTimer);
 	server.close();
 	stopAll();
+	await observer?.close();
 	await sleep(500);
 	try { rmSync(scratch, { recursive: true, force: true }); } catch {}
 }
@@ -309,6 +364,8 @@ for (const c of calls) (perTool[c.name] ??= []).push(c.ms);
 const summary = {
 	flow, root, reps, when: new Date().toISOString(), node: process.version,
 	modelCalls: 0, turnsMeaning: "Estimated planner turns from tool-call grouping; no model was invoked",
+	ownerAttended:ownerMode, stopped:ownerStop?.message,
+	coldInput,
 	machine: { cpus: cpus().length, cpu: cpus()[0]?.model, ramGiB: Math.round(totalmem() / 2 ** 30) },
 	tasks: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { ...v, rows: undefined }])),
 	tools: Object.fromEntries(Object.entries(perTool).map(([k, v]) => [k, stats(v)])),
@@ -318,4 +375,4 @@ const summary = {
 const out = JSON.stringify(summary, null, 1);
 if (args.out) writeFileSync(args.out, out);
 console.log(JSON.stringify({ tasks: summary.tasks, tools: summary.tools }, null, 1));
-if (Object.values(results).some(r => r.success !== r.reps)) process.exitCode = 1;
+if (ownerStop || Object.values(results).some(r => r.success !== r.reps)) process.exitCode = 1;

@@ -46,7 +46,11 @@
 const $ = id => document.getElementById(id);
 const mode = (location.hash || "#queue").slice(1);
 const [name, arg] = mode.split("-");
-$(name).classList.add("on");
+$(name === "session" ? "canvas" : name).classList.add("on");
+if(name === "session") {
+	const nav=document.createElement("nav");document.body.prepend(nav);
+	for(const mode of ["queue","canvas","tick"]){const b=document.createElement("button");b.textContent=`Fixture ${mode}`;b.onclick=()=>{for(const s of document.querySelectorAll("section"))s.classList.toggle("on",s.id===mode)};nav.append(b)}
+}
 document.title = `${document.title} ${mode}`;
 
 // Queue: the URL is added only when it parses, so a verification read means a real write.
@@ -77,6 +81,7 @@ const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(e.cl
 const summary = () => {
 	const points = strokes.reduce((n, s) => n + s.length, 0);
 	$("cstatus").textContent = `strokes ${strokes.length} points ${points} labels ${labels.length} fills ${fills} placements ${placements}`;
+	window.chrome?.webview?.postMessage({type:"canvas",strokes:strokes.length,points,labels:labels.length,fills,placements,at:Date.now()});
 };
 const inside = ([x, y], poly) => {
 	let hit = false;
@@ -87,6 +92,7 @@ const inside = ([x, y], poly) => {
 	return hit;
 };
 pad.addEventListener("pointerdown", e => {
+	window.chrome?.webview?.postMessage({type:"pointerdown",strokes:strokes.length,placements,labels:labels.length,at:Date.now()});
 	pad.setPointerCapture(e.pointerId);
 	current = [at(e)];
 	g.beginPath(); g.moveTo(...current[0]);

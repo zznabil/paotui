@@ -1,5 +1,7 @@
 # Speed iteration 3: safe lookups, wedged windows and release preparation
 
+This is the handoff at `a3b82d8`. See [iteration 4](speed-turn4.md) for fresh complete native bulk reads and the owner-launched foreground acceptance session.
+
 **TL;DR:** Sequences no longer act on cached refs and hung windows are refused within about 0.5 s, but foreground acceptance and the native release still block 0.16.0.
 
 ## Scope and provenance

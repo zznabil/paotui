@@ -308,7 +308,8 @@ const AX_FOREGROUND_REFUSED = /^BackgroundUnavailable: window (\d+)( \([^\r\n]*\
 const WPF_CLICK_REFUSED = /^BackgroundUnavailable: window (\d+)(?: \([^\r\n]*\))? drops background mouse_click events: WPF ignores posted [^\r\n]*; no input was sent$/;
 const FOREGROUND_ONLY_INPUT = /\b(?:Chrome_WidgetWin(?:_\d+)?|Chromium|WebView2)\b|Gecko element needs system keystrokes|focusing it would bring the window to the front/i;
 /** Pauses before each retry of a refused activation; two retries. */
-const ACTIVATE_RETRY_MS = [250, 750];
+const STOP_ON_REFUSAL = process.env.PAOTUI_STOP_ON_REFUSAL === "1";
+const ACTIVATE_RETRY_MS = STOP_ON_REFUSAL ? [] : [250, 750];
 const plainPrimaryClick = ({ button = "left", count = 1, modifiers }) =>
 	button === "left" && count === 1 && !modifiers?.length;
 const WAIT_FOR_ENABLED = " The target element is disabled. Wait for it to become enabled.";
@@ -477,6 +478,7 @@ async function input(ctx, s, method, target, opts, send, clickArgs) {
 				backgroundReason = refusedWindow ? "Windows refused takeover"
 					: NO_FOREGROUND.test(message) ? "there was no previous foreground window to restore" : undefined;
 				if (!backgroundReason) throw error;
+				if (STOP_ON_REFUSAL) throw error;
 				checkInputReady(ctx, s);
 				const takeoverOpts = opts;
 				const backgroundStart = ctx.inputStepsSent ?? 0;
@@ -2160,7 +2162,10 @@ async function runGesture(a, ctx) {
 		if (opts.takeover === true && batchSupported) {
 			if (ctx.inputStepsSent > 0) throw new Error("PartialInput: earlier background steps completed; inspect before sending the remaining steps in a new gesture");
 			checkInputReady(ctx, s);
-			const maxLeaseMs = Math.min(30_000, Math.max(5_000, batchSteps.length * 400));
+			const plannedMs = batchSteps.reduce((sum, step) => sum + (step.kind === "drag"
+				? Math.max(0, step.path.length - 1) * 16
+				: step.kind === "wait" ? Math.min(5000, step.waitMs ?? 0) : 200), 0);
+			const maxLeaseMs = Math.min(30_000, Math.max(5_000, plannedMs + 1000));
 			const res = await s.takeoverBatch(target, batchSteps, { maxLeaseMs, stepDelayMs: GESTURE_STEP_DELAY_MS });
 			if (res.completed > 0) {
 				ctx.inputStepsSent = (ctx.inputStepsSent ?? 0) + res.completed;

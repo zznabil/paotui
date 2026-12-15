@@ -1,0 +1,79 @@
+// Owner-launched foreground acceptance. No automatic activation or retries.
+import assert from 'node:assert/strict';
+import {spawn,execFileSync} from 'node:child_process';
+import {mkdtempSync,readdirSync,readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs';
+import {tmpdir,homedir} from 'node:os';
+import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {startServer,textOf} from './client.mjs';
+import {inputObserver} from './input-observer.mjs';
+import {connectLive} from '../scripts/live-client.mjs';
+const here=path.dirname(fileURLToPath(import.meta.url)),dir=mkdtempSync(path.join(tmpdir(),'paotui-owned-session-'));
+const ready=path.join(dir,'ready'),cue=path.join(dir,'cue'),state=path.join(dir,'state'),arm=path.join(dir,'arm'),wedgeState=path.join(dir,'wedge');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),children=[],active=new Set();
+const server=startServer({PAOTUI_AUDIT_WINDOW_ONLY:'1',PAOTUI_STOP_ON_REFUSAL:'1',PAOTUI_DATA_DIR:path.join(dir,'data')});await server.init();
+const observer=await inputObserver();let armed=false,stopped,expectEscape=false,physicalEscape=false,polling=false,focusTimer,socket;
+const out={when:new Date().toISOString(),modelCalls:0,physicalEscape:{performed:false},cases:{}};
+const json=r=>{for(const c of r.content??[])try{return JSON.parse(c.text)}catch{}};
+const ownState=()=>{try{return JSON.parse(readFileSync(state,'utf8'))}catch{return null}};
+const stats=a=>{const s=[...a].sort((a,b)=>a-b);return{n:a.length,first:a[0],p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],samples:a}};
+const stop=error=>{stopped??=error;for(const id of active)server.cancel(id)};
+observer.onPhysical(event=>{if(!armed)return;if(expectEscape&&event.escape){physicalEscape=true;stopped=Error('Physical Escape; no further input');return}if(expectEscape&&physicalEscape)return;stop(Error('User activity; stopped'))});
+async function before(){if(stopped)throw stopped;if(armed){const s=await observer.snapshot();assert.ok(children.some(c=>c.pid===s.pid&&c.exitCode===null),'unexpected focus');if(!active.size)assert.deepEqual(s.held,[],'held input');return s;}}
+async function start(name,args){const b=await before();const startedAt=performance.now(),job=server.start(name,args);active.add(job.id);const reply=job.reply.finally(()=>active.delete(job.id));return{...job,reply,before:b,startedAt}}
+async function call(name,args={}){const job=await start(name,args),r=await job.reply;if(armed&&!stopped){const after=await observer.snapshot();assert.equal(after.foreground,job.before.foreground,'hand-back');assert.equal(after.pid,job.before.pid)}if(r.isError)throw Error(textOf(r).replace(/Foreground is currently held by[^\n]*/g,'Unrelated foreground title omitted'));return{r,json:json(r),ms:performance.now()-job.startedAt}}
+async function owned(child,title){for(let i=0;i<100;i++){const w=json(await server.call('list_windows',{title})).find(w=>w.pid===child.pid&&w.title===title);if(w)return w;if(child.exitCode!==null)break;await sleep(100)}throw Error(`owned window did not open: ${child.fixtureError??''}`)}
+async function waitState(check,timeout=2000){const until=performance.now()+timeout;while(performance.now()<until){if(stopped)throw stopped;const s=ownState();if(check(s))return s;await sleep(10)}throw Error('fixture did not confirm an effect; no replay')}
+const find=async(target,q)=>(await call('ax_find',{target,...q})).json;
+const phase=async(target,name)=>call('run_sequence',{target,steps:[{action:'press',find:{role:'button',title:`Fixture ${name}`,exact:true}}]});
+try{
+ const tag=`paotui-owned-primitives-${process.pid}`,cache=path.join(homedir(),'.nuget/packages/microsoft.web.webview2'),sdk=readdirSync(cache).map(v=>path.join(cache,v)).find(v=>existsSync(path.join(v,'lib/net462/Microsoft.Web.WebView2.WinForms.dll')));
+ const child=spawn('powershell.exe',['-NoProfile','-STA','-File',path.join(here,'scorecard-webview2.ps1'),'-NoActivate','-Title',tag,'-Page',pathToFileURL(path.join(here,'fixtures/speed.html')).href+'#session','-Profile',path.join(dir,'web'),'-Sdk',sdk,'-ReadyFile',ready,'-ControlFile',cue,'-StateFile',state],{stdio:['ignore','ignore','pipe'],windowsHide:true});children.push(child);
+ const wedge=spawn('powershell.exe',['-NoProfile','-STA','-File',path.join(here,'fixtures/wedge-accessible.ps1'),'-Title',tag+'-wedge','-ArmFile',arm,'-StateFile',wedgeState],{stdio:['ignore','ignore','pipe'],windowsHide:true});children.push(wedge);
+ for(const c of children){c.fixtureError='';c.stderr?.on('data',b=>{c.fixtureError=(c.fixtureError+b).slice(-5000)})}
+ const win=await owned(child,tag),ww=await owned(wedge,tag+'-wedge'),target=String(win.id);
+ out.fixture={id:target,pid:win.pid,title:tag};
+ console.log(`READY: select ${tag}, PID ${win.pid}, HWND ${target}; click Begin approved Paotui validation, release all input and leave it untouched. No Escape until the explicit final cue.`);
+ const readyArg=process.argv.indexOf('--ready-ms');const readyMs=readyArg>=0?Math.min(600000,Number(process.argv[readyArg+1])):600000;
+ const until=performance.now()+readyMs;while(!existsSync(ready)){if(performance.now()>until)throw Error('readiness timeout');await sleep(100)}
+ let q=await observer.snapshot();const physical=q.physical;while(q.idleMs<5000){await sleep(50);q=await observer.snapshot();assert.equal(q.physical,physical,'activity during quiet admission')}
+ assert.equal(q.foreground,target);assert.equal(q.pid,win.pid);assert.deepEqual(q.held,[]);
+ armed=true;
+ focusTimer=setInterval(async()=>{if(!armed||polling||physicalEscape)return;polling=true;try{const s=await observer.snapshot();if(!children.some(c=>c.pid===s.pid&&c.exitCode===null))stop(Error('unexpected foreground'))}catch(e){stop(e)}finally{polling=false}},20);
+ writeFileSync(cue,'Running owned tests; leave input untouched until the final Escape cue');
+ const pad=(await find(target,{title:'Drawing pad',limit:1}))[0],ox=pad.x-win.x,oy=pad.y-win.y;
+ // Cold pointer: one real stroke; file feedback verifies delivery before any repetition.
+ const cold=await call('gesture',{target,frame:'window',kind:'strokes',strokes:[[{x:ox+20,y:oy+30},{x:ox+120,y:oy+30}]]});
+ await waitState(s=>s?.type==='canvas'&&s.strokes===1);out.cases.coldPointer={ok:true,ms:cold.ms};
+ const throughput=[];
+ for(let i=0;i<5;i++){const n=ownState().placements;const r=await call('gesture',{target,frame:'window',kind:'place',grid:{x:ox+20,y:oy+60,cols:12,rows:2,dx:40,dy:60}});await waitState(s=>s?.type==='canvas'&&s.placements===n+24);throughput.push(r.ms)}
+ out.cases.throughput={callMs:stats(throughput),verifiedPlacements:120,actionsPerSecond:stats(throughput.map(ms=>24000/ms))};
+ const cancels=[];
+ for(let i=0;i<5;i++){
+  const n=ownState().strokes,t=Date.now();const job=await start('gesture',{target,frame:'window',kind:'path',speed:75,start:{x:ox+20,y:oy+100+i*15},segments:[{type:'line',x:ox+320,y:oy+100+i*15}]});
+  await waitState(s=>s?.type==='pointerdown'&&s.at>=t);await sleep(150);const c=performance.now();server.cancel(job.id);const reply=await job.reply;cancels.push(performance.now()-c);assert.equal(reply.isError,true);await waitState(s=>s?.type==='canvas'&&s.strokes===n+1);const after=await observer.snapshot();assert.deepEqual(after.held,[]);assert.equal(after.foreground,job.before.foreground);
+ }
+ out.cases.syntheticCancellation={replyMs:stats(cancels),heldInputReleased:5,physical:false};
+ await phase(target,'queue');const enters=[];
+ for(let i=0;i<5;i++){const url=`https://example.test/owned-enter/${i}`;const r=await call('run_sequence',{target,steps:[{action:'focus',find:{role:'textfield',title:'URL',exact:true},expect:{focused:true}},{action:'set_value',find:{role:'textfield',title:'URL',exact:true},value:url},{action:'keys',find:{role:'textfield',title:'URL',exact:true},keys:'enter',expect:{find:{title:`: ${url}`}}}]});assert.ok((await find(target,{title:url})).length);enters.push(r.ms)}
+ out.cases.enter={sequenceMs:stats(enters),verified:5};
+ await phase(target,'tick');const live=await call('live_start',{target,stream:true});const stream=live.json.stream,frames=[];
+ socket=await connectLive(stream.pipe,stream.token,h=>{if(h.type==='frame')frames.push({...h,received:Date.now()})});const digits=[];
+ for(let i=0;i<5;i++){const f0=await call('live_frame',{target,image:'none',maxAgeMs:0});const sent=Date.now();await call('run_sequence',{target,steps:[{action:'press',find:{role:'button',title:'Bump',exact:true},expect:{find:{title:`Count ${i+1}`,exact:true}}}]});const f=await call('live_frame',{target,image:'none',maxAgeMs:0});assert.ok(f.json.seq>f0.json.seq);await sleep(300);const silent=await call('live_frame',{target,image:'none',maxAgeMs:0});assert.equal(silent.json.seq,f.json.seq);assert.ok((await find(target,{title:`Count ${i+1}`,exact:true})).length);digits.push({sent,freshReadMs:f.ms,replyToFreshSeq:f.json.seq,beforeSeq:f0.json.seq,silentSeq:silent.json.seq})}
+ out.cases.inputDigit={verified:5,rows:digits,pipeFrames:frames.length};await call('live_stop',{});socket.destroy();socket=undefined;
+ // Arm a provider getter only after the native lease's first key step begins.
+ writeFileSync(cue,'Provider wedge test: keep all input untouched');writeFileSync(arm,'arm');
+ const wedgeJob=await start('run_sequence',{target:String(ww.id),steps:[{action:'keys',keys:'shift',takeover:true},{action:'verify',find:{title:'Provider wedge probe',exact:true}},{action:'keys',keys:'a',takeover:true}]});
+ const wt=performance.now();let wedgedAt,returnedAt;while(active.has(wedgeJob.id)){if(existsSync(wedgeState)&&readFileSync(wedgeState,'utf8').startsWith('wedged')&&!wedgedAt)wedgedAt=performance.now();const s=await observer.snapshot();if(wedgedAt&&s.foreground===target&&!returnedAt)returnedAt=performance.now();if(performance.now()-wt>25000){server.cancel(wedgeJob.id);break}await sleep(10)}
+ const wedgeReply=await wedgeJob.reply;const wedgeMs=performance.now()-wt;assert.ok(wedgedAt,'provider actually entered blocking getter');assert.ok(returnedAt,'foreground returned independently of wedged provider');assert.ok(returnedAt-wedgedAt<11000,'10-second lease hand-back bound');assert.ok(wedgeMs>12000,'provider must block the worker after its responsiveness probe; early refusal does not establish watchdog restoration');assert.equal(wedgeReply.isError,true);out.cases.midLeaseWedge={handBackMs:returnedAt-wedgedAt,callMs:wedgeMs,blockedWorkerConfirmed:true,lateAction:false};
+ await phase(target,'canvas');writeFileSync(cue,'Preparing physical Escape test; keep input untouched until PRESS ESCAPE NOW');
+ const n=ownState()?.placements??120,t=Date.now();const job=await start('gesture',{target,frame:'window',kind:'path',speed:20,start:{x:ox+20,y:oy+200},segments:[{type:'line',x:ox+420,y:oy+200}]});
+ await waitState(s=>s?.type==='pointerdown'&&s.at>=t);
+ const queued=[await start('gesture',{target,frame:'window',kind:'place',points:[{x:ox+50,y:oy+250}]}),await start('gesture',{target,frame:'window',kind:'place',points:[{x:ox+100,y:oy+250}]})];
+ expectEscape=true;writeFileSync(cue,'PRESS ESCAPE NOW once on your physical keyboard (within 18 seconds)');
+ const timeout=setTimeout(()=>{if(!physicalEscape)stop(Error('physical Escape not observed before bounded timeout'))},18000);
+ const replies=await Promise.all([job.reply,...queued.map(j=>j.reply)]);clearTimeout(timeout);assert.ok(physicalEscape,'real non-injected Escape observed');assert.ok(replies.every(r=>r.isError&&/UserStopped/.test(textOf(r))),'physical stop rejects active and queued input');await sleep(500);assert.equal(ownState().placements,n);assert.deepEqual((await observer.snapshot()).held,[]);
+ out.physicalEscape={performed:true,nonInjected:true,activeAndQueuedRefused:3,queuedPlacements:0,heldInputReleased:true};out.status='passed';
+}catch(error){out.status='stopped';out.error=String(error.message).replace(/Foreground is currently held by[^\n]*/g,'Unrelated foreground title omitted');process.exitCode=1}
+finally{armed=false;clearInterval(focusTimer);socket?.destroy();server.close();await observer.close();for(const c of children)try{execFileSync('taskkill.exe',['/T','/F','/PID',String(c.pid)],{stdio:'ignore',windowsHide:true})}catch{}assert.ok(path.resolve(dir).startsWith(path.resolve(tmpdir())+path.sep));try{rmSync(dir,{recursive:true,force:true})}catch{}}
+const dest=process.argv[process.argv.indexOf('--out')+1];if(dest)writeFileSync(dest,JSON.stringify(out,null,1));console.log(JSON.stringify(out,null,1));

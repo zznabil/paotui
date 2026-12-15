@@ -1,0 +1,15 @@
+{
+ "when": "2026-12-15T13:49:45.581Z",
+ "modelCalls": 0,
+ "physicalEscape": {
+  "performed": false
+ },
+ "cases": {},
+ "fixture": {
+  "id": "2625492",
+  "pid": 27728,
+  "title": "paotui-owned-primitives-18016"
+ },
+ "status": "stopped",
+ "error": "readiness timeout"
+}

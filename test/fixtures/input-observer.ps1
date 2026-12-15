@@ -1,0 +1,46 @@
+# Read-only physical-input metadata for an owner-attended fixture session.
+# Records counters, Escape count and held states, never typed text or pointer coordinates.
+$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading;
+public static class PaotuiInputObserver {
+ delegate IntPtr Hook(int code,IntPtr message,IntPtr data);
+ static Hook keyboard=Keyboard,mouse=Mouse;
+ static IntPtr kh,mh;
+ static Thread thread;
+ static uint threadId;
+ static ManualResetEvent ready=new ManualResetEvent(false);
+ static long physical,escapes;
+ static int failure;
+ [StructLayout(LayoutKind.Sequential)] struct Last {public uint size,tick;}
+ [StructLayout(LayoutKind.Sequential)] struct Msg {public IntPtr hwnd;public uint message;public UIntPtr wparam;public IntPtr lparam;public uint time;public int x,y;public uint priv;}
+ [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SetWindowsHookEx(int id,Hook callback,IntPtr module,uint tid);
+ [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+ [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h,int c,IntPtr w,IntPtr l);
+ [DllImport("user32.dll")] static extern int GetMessage(out Msg m,IntPtr h,uint min,uint max);
+ [DllImport("user32.dll")] static extern bool TranslateMessage(ref Msg m);
+ [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref Msg m);
+ [DllImport("user32.dll")] static extern bool PostThreadMessage(uint t,uint m,UIntPtr w,IntPtr l);
+ [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
+ [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+ [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
+ [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Last l);
+ [DllImport("user32.dll")] static extern short GetAsyncKeyState(int v);
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ static void Physical(bool escape){long n=Interlocked.Increment(ref physical);if(escape)Interlocked.Increment(ref escapes);Console.WriteLine("{\"type\":\"physical\",\"count\":"+n+",\"escape\":"+(escape?"true":"false")+"}");}
+ static IntPtr Keyboard(int c,IntPtr w,IntPtr l){if(c>=0&&(Marshal.ReadInt32(l,8)&0x12)==0)Physical(Marshal.ReadInt32(l)==27&&(w.ToInt64()==0x100||w.ToInt64()==0x104));return CallNextHookEx(kh,c,w,l);}
+ static IntPtr Mouse(int c,IntPtr w,IntPtr l){if(c>=0&&(Marshal.ReadInt32(l,12)&3)==0)Physical(false);return CallNextHookEx(mh,c,w,l);}
+ public static void Start(){thread=new Thread(()=>{threadId=GetCurrentThreadId();kh=SetWindowsHookEx(13,keyboard,GetModuleHandle(null),0);mh=SetWindowsHookEx(14,mouse,GetModuleHandle(null),0);if(kh==IntPtr.Zero||mh==IntPtr.Zero)failure=Marshal.GetLastWin32Error();ready.Set();Msg m;while(failure==0&&GetMessage(out m,IntPtr.Zero,0,0)>0){TranslateMessage(ref m);DispatchMessage(ref m);}if(kh!=IntPtr.Zero)UnhookWindowsHookEx(kh);if(mh!=IntPtr.Zero)UnhookWindowsHookEx(mh);});thread.IsBackground=true;thread.Start();if(!ready.WaitOne(2000))throw new Exception("input observer did not start");if(failure!=0)throw new Exception("input observer refused: "+failure);}
+ public static string Snapshot(){var held=new List<int>();for(int k=1;k<255;k++)if((GetAsyncKeyState(k)&0x8000)!=0)held.Add(k);var last=new Last{size=8};if(!GetLastInputInfo(ref last))throw new Exception("idle state unavailable");uint pid;var h=GetForegroundWindow();GetWindowThreadProcessId(h,out pid);return "{\"type\":\"state\",\"physical\":"+Interlocked.Read(ref physical)+",\"escapes\":"+Interlocked.Read(ref escapes)+",\"idleMs\":"+unchecked((uint)GetTickCount64()-last.tick)+",\"foreground\":\""+h.ToInt64()+"\",\"pid\":"+pid+",\"held\":["+string.Join(",",held)+"]}";}
+ public static void Stop(){if(thread!=null){PostThreadMessage(threadId,0x12,UIntPtr.Zero,IntPtr.Zero);thread.Join(1500);}}
+}
+'@
+[PaotuiInputObserver]::Start()
+try{
+ [Console]::WriteLine('{"type":"ready"}')
+ while($null -ne ($line=[Console]::ReadLine())){if($line -eq 'close'){break};[Console]::WriteLine([PaotuiInputObserver]::Snapshot())}
+}finally{[PaotuiInputObserver]::Stop()}

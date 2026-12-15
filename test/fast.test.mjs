@@ -643,6 +643,13 @@ test("native gesture batching sends a partial batch once and never replays its c
 	assert.equal(called("click").length, 0);
 });
 
+test("timed gesture leases cover the planned waits instead of expiring at the old five-second floor", async () => {
+	impl.features={takeoverBatch:true};
+	impl.takeoverBatch=async(_target,steps)=>({completed:steps.length,total:steps.length,stepMs:steps.map(()=>1)});
+	await call("gesture",{target:"9",kind:"keys",takeover:true,sequence:Array.from({length:4},()=>({waitMs:2000}))});
+	assert.ok(called("takeoverBatch")[0][3].maxLeaseMs>=9000);
+});
+
 test("a native batch activation refusal never downgrades a retry to advisory single-step takeover", async () => {
 	impl.features = { takeoverBatch:true };
 	impl.capture = async () => ({data:encodePng(img(400,300)),width:400,height:300,coordinateWidth:400,coordinateHeight:300});
