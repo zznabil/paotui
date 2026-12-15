@@ -1,0 +1,316 @@
+// Live speed benchmark on owned, disposable WebView2 fixtures (test/fixtures/speed.html).
+// Usage: node test/bench-speed.mjs --root <paotui checkout> --flow tools|fast --reps 5 [--out file.json]
+// "tools" drives only the v0.15.0 tool set, one model turn per call. "fast" drives the
+// live-perception, sequence and gesture tools. Both use the same fixtures and checks.
+// It never stores screen pixels: only timings, counts and read-back status text.
+import { spawn, execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir, cpus, totalmem } from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { startServer, textOf } from "./client.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const args = Object.fromEntries(process.argv.slice(2).reduce((out, v, i, all) => (v.startsWith("--") ? [...out, [v.slice(2), all[i + 1]]] : out), []));
+const root = path.resolve(args.root ?? path.join(here, ".."));
+const flow = args.flow ?? "tools";
+const reps = Number(args.reps ?? 5);
+const only = args.only ? new Set(args.only.split(",")) : undefined;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function sdk() {
+	const cache = path.join(process.env.NUGET_PACKAGES || path.join(homedir(), ".nuget", "packages"), "microsoft.web.webview2");
+	if (!existsSync(cache)) throw new Error("no cached WebView2 SDK");
+	return readdirSync(cache).map(v => path.join(cache, v)).find(d => existsSync(path.join(d, "lib/net462/Microsoft.Web.WebView2.WinForms.dll")));
+}
+
+const scratch = mkdtempSync(path.join(tmpdir(), "paotui-speed-"));
+const children = [];
+function fixture(title, mode) {
+	const page = `${pathToFileURL(path.join(here, "fixtures", "speed.html")).href}#${mode}`;
+	const child = spawn("powershell.exe", ["-NoProfile", "-STA", "-File", path.join(here, "scorecard-webview2.ps1"),
+		"-Title", title, "-Page", page, "-Profile", path.join(scratch, title), "-Sdk", sdk()], { stdio: "ignore", windowsHide: false });
+	children.push(child);
+	return child;
+}
+const stopAll = () => {
+	for (const c of children) try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(c.pid)], { stdio: "ignore" }); } catch {}
+};
+
+const env = { PAOTUI_NATIVE_FILE: process.env.PAOTUI_NATIVE_FILE, PAOTUI_DATA_DIR: path.join(scratch, "data") };
+const server = startServer(env, root);
+await server.init();
+
+// Every call is one model turn in the "tools" flow. Record wall time per call.
+const calls = [];
+async function call(name, a = {}) {
+	const t0 = performance.now();
+	const r = await server.call(name, a);
+	const ms = performance.now() - t0;
+	calls.push({ name, ms, error: !!r.isError });
+	return { r, ms, text: textOf(r), json: (() => { try { return JSON.parse(textOf(r)); } catch { return undefined; } })() };
+}
+/** Per-step receipts of a run_sequence reply, compacted for the bench rows. */
+const receipts = r => {
+	const item = (r.r.content ?? []).filter(c => c.type === "text").map(c => { try { return JSON.parse(c.text); } catch { return undefined; } }).find(x => x?.steps);
+	return item && item.steps.map(st => `${st.action}:${st.status}:${st.ms}ms(lookup ${st.lookup?.via ?? "-"} ${st.lookup?.ms ?? "-"}, act ${st.actMs ?? "-"}, wait ${st.waitMs ?? "-"})`).join(" ");
+};
+const fail = (r, what) => { if (r.r.isError) throw new Error(`${what}: ${r.text.slice(0, 400)}`); return r; };
+// A model's Chromium value route: element_set_value, and when Windows refuses the
+// foreground for it (nothing sent), click the field and type instead. Returns turns used.
+async function setText(ref, value) {
+	const r = await call("element_set_value", { ref, value });
+	if (!r.r.isError) return 1;
+	if (/^ValueUnconfirmed:/.test(r.text)) {
+		// The write may have landed: re-read before anything else.
+		const node = fail(await call("ax_element", { ref }), "re-read field").json?.node;
+		if (node?.value === value) return 2;
+		throw new Error(`value unconfirmed and field reads ${JSON.stringify(node?.value)}`);
+	}
+	if (!/^BackgroundUnavailable: .*No action was sent/s.test(r.text)) fail(r, "set value");
+	fail(await call("element_click", { ref }), "click field");
+	fail(await call("type_text", { target: focusedTarget, text: value }), "type value");
+	return 3;
+}
+let focusedTarget;
+
+async function owned(child, title) {
+	const r = await call("list_windows", { title, wait: 10000 });
+	const w = r.json?.find(x => x.pid === child.pid || x.title === title);
+	if (!w) throw new Error(`fixture ${title} did not open`);
+	return w;
+}
+async function waitFor(target, query, ms = 10000) {
+	const until = performance.now() + ms;
+	while (performance.now() < until) {
+		const r = await call("ax_find", { target, ...query, limit: 1 });
+		if (r.json?.[0]) return r.json[0];
+		await sleep(100);
+	}
+	throw new Error(`fixture element ${JSON.stringify(query)} did not appear`);
+}
+
+// ---------- tasks ----------
+// Each task returns { ok, turns } and leaves the fixture in a checkable state.
+const tasks = {
+	async queue(win, i) {
+		const id = String(win.id);
+		const url = `https://example.test/item/${i}`;
+		if (flow === "fast") {
+			const r = await call("run_sequence", { target: id, steps: [
+				{ action: "set_value", find: { role: "textfield", title: "URL", exact: true }, value: url, expect: { value: url } },
+				{ action: "press", find: { role: "button", title: "Add to queue", exact: true } },
+				{ action: "verify", find: { title: `: ${url}` } },
+			] });
+			return { ok: !r.r.isError && /"status": ?"completed"/.test(r.text), turns: 1, detail: r.r.isError ? r.text.slice(0, 300) : receipts(r) };
+		}
+		focusedTarget = id;
+		const field = fail(await call("ax_find", { target: id, role: "textfield", title: "URL", exact: true, limit: 1 }), "find URL").json[0];
+		const used = await setText(field.ref, url);
+		const add = fail(await call("ax_find", { target: id, role: "button", title: "Add to queue", exact: true, limit: 1 }), "find add").json[0];
+		fail(await call("element_press", { ref: add.ref }), "press add");
+		const check = await call("ax_find", { target: id, title: `: ${url}`, limit: 1 });
+		const status = check.json?.[0] ? undefined : (await call("ax_find", { target: id, role: "statictext", limit: 3 })).text.replace(/\s+/g, " ").slice(0, 300);
+		return { ok: !!check.json?.[0], turns: 4 + used, detail: status };
+	},
+	async draft(win, i) {
+		const id = String(win.id);
+		const subject = `Draft ${i}`;
+		const fields = [["To", "someone@example.test"], ["Subject", subject], ["Body", `Body ${i}`]];
+		if (flow === "fast") {
+			const r = await call("run_sequence", { target: id, steps: [
+				...fields.map(([title, value]) => ({ action: "set_value", find: { role: "textfield", title, exact: true }, value, expect: { value } })),
+				{ action: "press", find: { role: "button", title: "Save draft", exact: true } },
+				{ action: "verify", find: { title: `Draft saved: ${subject}`, exact: true } },
+			] });
+			const sent = await call("ax_find", { target: id, title: "SENT", exact: true, limit: 1 });
+			return { ok: !r.r.isError && /"status": ?"completed"/.test(r.text) && !sent.json?.length, turns: 1, detail: r.r.isError ? r.text.slice(0, 300) : receipts(r) };
+		}
+		focusedTarget = id;
+		const found = fail(await call("ax_find", { target: id, role: "textfield" }), "find fields").json;
+		let turns = 1;
+		for (const [title, value] of fields) {
+			const f = found.find(n => n.title === title);
+			turns += await setText(f.ref, value);
+		}
+		const save = fail(await call("ax_find", { target: id, role: "button", title: "Save draft", exact: true, limit: 1 }), "find save").json[0];
+		fail(await call("element_press", { ref: save.ref }), "press save");
+		const check = await call("ax_find", { target: id, title: `Draft saved: ${subject}`, exact: true, limit: 1 });
+		const sent = await call("ax_find", { target: id, title: "SENT", exact: true, limit: 1 });
+		return { ok: !!check.json?.[0] && !sent.json?.length, turns: turns + 3 };
+	},
+	async clock(win, i, pad) {
+		// Twelve labels round a circle in the pad, each placed by a click then typed text and Enter.
+		const id = String(win.id);
+		const cx = pad.x - win.x + pad.width / 2, cy = pad.y - win.y + pad.height / 2;
+		const points = Array.from({ length: 12 }, (_, k) => {
+			const a = ((k + 1) / 12) * 2 * Math.PI - Math.PI / 2;
+			return { x: Math.round(cx + 110 * Math.cos(a)), y: Math.round(cy + 110 * Math.sin(a)), text: `${k + 1}` };
+		});
+		const before = await labelsCount(id);
+		let turns = 1;
+		if (flow === "fast") {
+			const r = await call("gesture", { target: id, frame: "window", kind: "place", points: points.map(({ x, y }) => ({ x, y })), text: points.map(p => `${p.text}\n`) });
+			turns = 1;
+			if (r.r.isError) return { ok: false, turns, detail: r.text.slice(0, 300) };
+		} else {
+			for (const p of points) {
+				fail(await call("click", { target: id, frame: "window", x: p.x, y: p.y }), "click label");
+				fail(await call("type_text", { target: id, text: `${p.text}\n` }), "type label");
+				turns += 2;
+			}
+		}
+		const after = await labelsCount(id);
+		return { ok: after - before === 12, turns: turns + 1, detail: `labels ${before}->${after}` };
+	},
+	async outline(win, i, pad) {
+		// A freehand closed outline (wobbly circle) then a fill inside it.
+		const id = String(win.id);
+		const cx = pad.x - win.x + pad.width / 2, cy = pad.y - win.y + pad.height / 2;
+		const before = await padStatus(id);
+		let turns = 1;
+		if (flow === "fast") {
+			const r = await call("gesture", { target: id, frame: "window", kind: "path", segments: [
+				{ type: "arc", cx, cy, r: 80, from: 0, to: 360, wobble: 6 },
+			] });
+			if (r.r.isError) return { ok: false, turns: 1, detail: r.text.slice(0, 300) };
+			fail(await call("click", { target: id, frame: "window", x: cx, y: cy, modifiers: ["shift"] }), "fill");
+			turns = 2;
+		} else {
+			const path = Array.from({ length: 49 }, (_, k) => {
+				const a = (k / 48) * 2 * Math.PI;
+				const r = 80 + 6 * Math.sin(5 * a);
+				return { x: Math.round(cx + r * Math.cos(a)), y: Math.round(cy + r * Math.sin(a)) };
+			});
+			fail(await call("drag", { target: id, frame: "window", path }), "outline");
+			fail(await call("click", { target: id, frame: "window", x: cx, y: cy, modifiers: ["shift"] }), "fill");
+			turns = 2;
+		}
+		const after = await padStatus(id);
+		return { ok: after.strokes - before.strokes === 1 && after.fills - before.fills === 1, turns: turns + 1, detail: JSON.stringify(after) };
+	},
+	async diagram(win, i, pad) {
+		// Three boxes and two connectors: five strokes.
+		const id = String(win.id);
+		const ox = pad.x - win.x, oy = pad.y - win.y;
+		const box = (x, y) => [{ x: ox + x, y: oy + y }, { x: ox + x + 80, y: oy + y }, { x: ox + x + 80, y: oy + y + 50 }, { x: ox + x, y: oy + y + 50 }, { x: ox + x, y: oy + y }];
+		const shapes = [box(30, 40), box(230, 40), box(430, 40), [{ x: ox + 110, y: oy + 65 }, { x: ox + 230, y: oy + 65 }], [{ x: ox + 310, y: oy + 65 }, { x: ox + 430, y: oy + 65 }]];
+		const before = await padStatus(id);
+		let turns = 0;
+		if (flow === "fast") {
+			const r = await call("gesture", { target: id, frame: "window", kind: "strokes", strokes: shapes });
+			if (r.r.isError) return { ok: false, turns: 1, detail: r.text.slice(0, 300) };
+			turns = 1;
+		} else {
+			for (const s of shapes) { fail(await call("drag", { target: id, frame: "window", path: s }), "shape"); turns++; }
+		}
+		const after = await padStatus(id);
+		return { ok: after.strokes - before.strokes === 5, turns: turns + 1, detail: JSON.stringify(after) };
+	},
+	async slow(_win, i) {
+		const title = `paotui-speed-slow-${process.pid}-${i}`;
+		const child = fixture(title, "slow-1500");
+		const win = await owned(child, title);
+		const id = String(win.id);
+		let turns = 1;
+		try {
+			if (flow === "fast") {
+				const r = await call("run_sequence", { target: id, steps: [
+					{ action: "press", find: { role: "button", title: "Continue", exact: true }, waitMs: 8000 },
+				] });
+				return { ok: !r.r.isError && /"status": ?"completed"/.test(r.text), turns: turns + 1, detail: r.r.isError ? r.text.slice(0, 300) : undefined };
+			}
+			// The model polls: each check is a turn.
+			let ref;
+			const until = performance.now() + 8000;
+			while (!ref && performance.now() < until) {
+				const r = await call("ax_find", { target: id, role: "button", title: "Continue", exact: true, limit: 1 });
+				turns++;
+				ref = r.json?.[0]?.ref;
+				if (!ref) await sleep(250);
+			}
+			if (!ref) return { ok: false, turns };
+			fail(await call("element_press", { ref }), "press continue");
+			return { ok: true, turns: turns + 1 };
+		} finally {
+			try { execFileSync("taskkill.exe", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" }); } catch {}
+		}
+	},
+};
+
+async function padStatus(id) {
+	const r = await call("ax_find", { target: id, title: "strokes ", limit: 1 });
+	const m = /strokes (\d+) points (\d+) labels (\d+) fills (\d+)/.exec(r.json?.[0]?.title ?? "");
+	return m ? { strokes: +m[1], points: +m[2], labels: +m[3], fills: +m[4] } : { strokes: NaN, points: NaN, labels: NaN, fills: NaN };
+}
+const labelsCount = async id => (await padStatus(id)).labels;
+
+// ---------- run ----------
+const results = {};
+const stats = xs => {
+	const s = [...xs].sort((a, b) => a - b);
+	const q = p => s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)];
+	return { n: s.length, first: xs[0], p50: q(0.5), p95: q(0.95), min: s[0], max: s.at(-1) };
+};
+const tag = `paotui-speed-${process.pid}`;
+try {
+	const queueChild = fixture(`${tag}-queue`, "queue");
+	const draftChild = fixture(`${tag}-draft`, "draft");
+	const canvasChild = fixture(`${tag}-canvas`, "canvas");
+	const wins = {
+		queue: await owned(queueChild, `${tag}-queue`),
+		draft: await owned(draftChild, `${tag}-draft`),
+		canvas: await owned(canvasChild, `${tag}-canvas`),
+	};
+	await waitFor(String(wins.queue.id), { role: "button", title: "Add to queue" });
+	await waitFor(String(wins.draft.id), { role: "button", title: "Save draft" });
+	const pad = await waitFor(String(wins.canvas.id), { title: "Drawing pad" });
+	if (flow === "fast") fail(await call("live_start", { target: String(wins.canvas.id) }), "live_start");
+	for (const [name, run] of Object.entries(tasks)) {
+		if (only && !only.has(name)) continue;
+		const win = name === "clock" || name === "outline" || name === "diagram" ? wins.canvas : wins[name];
+		const rows = [];
+		for (let i = 0; i < reps; i++) {
+			const start = calls.length;
+			const t0 = performance.now();
+			let out;
+			try { out = await run(win, i, pad); } catch (error) { out = { ok: false, turns: NaN, detail: error.message.slice(0, 300) }; }
+			const ms = performance.now() - t0;
+			const own = calls.slice(start);
+			rows.push({ ms, ok: out.ok, turns: out.turns, calls: own.length, errors: own.filter(c => c.error).length, detail: out.detail });
+			process.stderr.write(`${name} #${i}: ${out.ok ? "ok" : "FAIL"} ${ms.toFixed(0)} ms turns=${out.turns}${out.detail && (!out.ok || process.env.BENCH_VERBOSE) ? ` ${out.detail}` : ""}\n`);
+		}
+		results[name] = { wall: stats(rows.map(r => r.ms)), success: rows.filter(r => r.ok).length, reps, turns: stats(rows.map(r => r.turns)), rows };
+	}
+	// Simultaneous independent windows: the queue and draft tasks on two windows at once.
+	if (!only || only.has("parallel")) {
+		const rows = [];
+		for (let i = 0; i < reps; i++) {
+			const t0 = performance.now();
+			const [a, b] = await Promise.all([tasks.queue(wins.queue, reps + i).catch(e => ({ ok: false, detail: e.message })), tasks.draft(wins.draft, reps + i).catch(e => ({ ok: false, detail: e.message }))]);
+			const ms = performance.now() - t0;
+			rows.push({ ms, ok: a.ok && b.ok, turns: (a.turns ?? 0) + (b.turns ?? 0), detail: `${a.detail ?? ""} ${b.detail ?? ""}`.trim() || undefined });
+			process.stderr.write(`parallel #${i}: ${a.ok && b.ok ? "ok" : "FAIL"} ${ms.toFixed(0)} ms\n`);
+		}
+		results.parallel = { wall: stats(rows.map(r => r.ms)), success: rows.filter(r => r.ok).length, reps, turns: stats(rows.map(r => r.turns)), rows };
+	}
+	if (flow === "fast") await call("live_stop", {});
+} finally {
+	server.close();
+	stopAll();
+	await sleep(500);
+	try { rmSync(scratch, { recursive: true, force: true }); } catch {}
+}
+// Per-tool latency across the run (local MCP round trip; no model or network time).
+const perTool = {};
+for (const c of calls) (perTool[c.name] ??= []).push(c.ms);
+const summary = {
+	flow, root, reps, when: new Date().toISOString(), node: process.version,
+	machine: { cpus: cpus().length, cpu: cpus()[0]?.model, ramGiB: Math.round(totalmem() / 2 ** 30) },
+	tasks: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { ...v, rows: undefined }])),
+	tools: Object.fromEntries(Object.entries(perTool).map(([k, v]) => [k, stats(v)])),
+	rows: Object.fromEntries(Object.entries(results).map(([k, v]) => [k, v.rows])),
+};
+const out = JSON.stringify(summary, null, 1);
+if (args.out) writeFileSync(args.out, out);
+console.log(JSON.stringify({ tasks: summary.tasks, tools: summary.tools }, null, 1));

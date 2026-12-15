@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Owned, disposable speed fixture. Nothing leaves this page: no network, no storage.
+     Modes (location.hash): #queue, #draft, #canvas, #slow-<ms>. -->
+<meta charset="utf-8">
+<title>speed fixture</title>
+<style>
+	body { font: 14px system-ui, sans-serif; margin: 8px; background: #fff; }
+	section { display: none; }
+	section.on { display: block; }
+	input, textarea { font: inherit; width: 300px; }
+	canvas { border: 1px solid #333; background: #fff; touch-action: none; display: block; }
+	#spinner { width: 40px; height: 40px; background: #36c; animation: spin 0.6s linear infinite; }
+	@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+<section id="queue">
+	<label>URL <input id="url" aria-label="URL"></label>
+	<button id="add">Add to queue</button>
+	<ul id="items" aria-label="Queue"></ul>
+	<p id="qstatus" role="status">Queued 0</p>
+</section>
+<section id="draft">
+	<p><label>To <input id="to" aria-label="To"></label></p>
+	<p><label>Subject <input id="subject" aria-label="Subject"></label></p>
+	<p><label>Body <textarea id="body" aria-label="Body" rows="3"></textarea></label></p>
+	<button id="save">Save draft</button>
+	<button id="send">Send</button>
+	<p id="dstatus" role="status">No draft</p>
+</section>
+<section id="canvas">
+	<canvas id="pad" width="560" height="300" aria-label="Drawing pad"></canvas>
+	<p id="cstatus" role="status">strokes 0 points 0 labels 0 fills 0</p>
+	<ol id="labels" aria-label="Labels"></ol>
+</section>
+<section id="slow">
+	<div id="spinner" aria-label="Loading"></div>
+	<p id="sstatus" role="status">Loading</p>
+	<button id="ready" hidden>Continue</button>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const mode = (location.hash || "#queue").slice(1);
+const [name, arg] = mode.split("-");
+$(name).classList.add("on");
+document.title = `${document.title} ${mode}`;
+
+// Queue: the URL is added only when it parses, so a verification read means a real write.
+let queued = 0;
+$("add").onclick = () => {
+	const value = $("url").value.trim();
+	try { new URL(value); } catch { $("qstatus").textContent = `Rejected ${value}`; return; }
+	const li = document.createElement("li");
+	li.textContent = value;
+	$("items").append(li);
+	$("url").value = "";
+	$("qstatus").textContent = `Queued ${++queued}: ${value}`;
+};
+$("url").addEventListener("keydown", e => { if (e.key === "Enter") $("add").click(); });
+
+// Draft: Save draft never sends. A Send press is recorded so a bench can prove it never happened.
+// Saving starts a new empty draft, so each run types into empty fields.
+$("save").onclick = () => {
+	$("dstatus").textContent = `Draft saved: ${$("subject").value}`;
+	for (const id of ["to", "subject", "body"]) $(id).value = "";
+};
+$("send").onclick = () => { $("dstatus").textContent = "SENT"; };
+
+// Canvas: strokes, label placements and fills, summarised in text for accessibility read-back.
+const pad = $("pad"), g = pad.getContext("2d");
+let strokes = [], current = null, labels = [], fills = 0, pendingLabel = null;
+const at = e => { const r = pad.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
+const summary = () => {
+	const points = strokes.reduce((n, s) => n + s.length, 0);
+	$("cstatus").textContent = `strokes ${strokes.length} points ${points} labels ${labels.length} fills ${fills}`;
+};
+const inside = ([x, y], poly) => {
+	let hit = false;
+	for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+		const [xi, yi] = poly[i], [xj, yj] = poly[j];
+		if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+	}
+	return hit;
+};
+pad.addEventListener("pointerdown", e => {
+	pad.setPointerCapture(e.pointerId);
+	current = [at(e)];
+	g.beginPath(); g.moveTo(...current[0]);
+});
+pad.addEventListener("pointermove", e => {
+	if (!current) return;
+	const p = at(e); current.push(p); g.lineTo(...p); g.stroke();
+});
+pad.addEventListener("pointerup", e => {
+	if (!current) return;
+	const p = at(e); current.push(p);
+	const moved = current.some(([x, y]) => Math.hypot(x - current[0][0], y - current[0][1]) > 4);
+	if (moved) strokes.push(current);
+	else if (e.shiftKey) {
+		// Shift+click fills the newest closed stroke that contains the point.
+		const closed = strokes.filter(s => Math.hypot(s[0][0] - s.at(-1)[0], s[0][1] - s.at(-1)[1]) < 12);
+		const poly = closed.reverse().find(s => inside(p, s));
+		if (poly) { g.fillStyle = "#9cf"; g.beginPath(); g.moveTo(...poly[0]); for (const q of poly) g.lineTo(...q); g.fill(); fills++; }
+	} else pendingLabel = { x: p[0], y: p[1], text: "" };
+	current = null;
+	summary();
+});
+document.addEventListener("keydown", e => {
+	if (!pendingLabel || $("canvas").className !== "on") return;
+	if (e.key === "Enter") {
+		labels.push(pendingLabel);
+		const li = document.createElement("li");
+		li.textContent = `${pendingLabel.text}@${pendingLabel.x},${pendingLabel.y}`;
+		$("labels").append(li);
+		g.fillStyle = "#000"; g.fillText(pendingLabel.text, pendingLabel.x, pendingLabel.y);
+		pendingLabel = null;
+		summary();
+	} else if (e.key.length === 1) pendingLabel.text += e.key;
+});
+
+// Slow: a spinner until the delay passes, then a Continue button appears.
+if (name === "slow") setTimeout(() => {
+	$("spinner").remove();
+	$("sstatus").textContent = "Ready";
+	$("ready").hidden = false;
+}, Number(arg) || 1500);
+</script>

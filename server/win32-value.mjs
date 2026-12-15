@@ -43,40 +43,116 @@ if ($value -is [string]) {
 	} catch {}
 }
 
+/** How long an idle warm watcher host stays alive. */
+const HOST_IDLE_MS = 5 * 60_000;
+const OUTCOMES = ["confirmed", "unconfirmed", "reverted", "different"];
+
+/**
+ * One warm PowerShell host that compiled the watcher once and serves one watch
+ * at a time. A watch that ends without the host consuming its "verify" line
+ * (an early outcome, a stop or a timeout) retires the host, so a stale reader
+ * can never swallow the next request.
+ */
+class WatchHost {
+	constructor() {
+		this.child = spawn(powershell(), ["-NoProfile", "-Mta", "-NonInteractive", "-Command", valueWatchScript], {
+			windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
+		});
+		this.busy = false;
+		this.closed = false;
+		this.listener = undefined;
+		this.child.stdin.on("error", () => {});
+		this.child.on("error", () => this.retire());
+		this.child.once("close", () => {
+			this.closed = true;
+			this.listener?.("closed");
+		});
+		createInterface({ input: this.child.stdout }).on("line", line => this.listener?.(line));
+		this.idle();
+	}
+
+	idle() {
+		clearTimeout(this.idleTimer);
+		this.idleTimer = setTimeout(() => this.retire(), HOST_IDLE_MS);
+		this.idleTimer.unref?.();
+	}
+
+	retire() {
+		clearTimeout(this.idleTimer);
+		this.closed = true;
+		try { this.child.kill(); } catch {}
+	}
+}
+
+let host;
+const takeHost = () => {
+	if (!host || host.closed || host.busy) {
+		if (host?.busy === false) host.retire();
+		host = new WatchHost();
+	}
+	return host;
+};
+
+/** Start the warm watcher host early, so the first Chromium write does not pay its start-up. */
+export function warmValueWatcher() {
+	if (process.platform === "win32" && (!host || host.closed)) host = new WatchHost();
+}
+
+/** Stop the warm host (server shutdown). */
+export function stopValueWatcher() {
+	host?.retire();
+	host = undefined;
+}
+
 /** Watch Chromium value changes and check renderer responsiveness before confirming a write. */
-function watchWin32Value(window, id, expected, timeout) {
+function watchWin32Value(window, id, expected, timeout, observeMs = 1500) {
 	if (timeout <= 0) return;
 	const runtime = runtimeIdText(window, id);
 	if (!runtime) return;
-	const child = spawn(powershell(), ["-NoProfile", "-Mta", "-NonInteractive", "-Command", valueWatchScript], {
-		timeout, windowsHide: true, stdio: ["pipe", "pipe", "ignore"],
-		env: { ...process.env, PAOTUI_UIA_EXPECTED: JSON.stringify(expected),
-			PAOTUI_UIA_WINDOW_ID: String(window.id), PAOTUI_UIA_OWNER_PID: String(window.pid), PAOTUI_UIA_RUNTIME_ID: runtime },
-	});
-	let resolveReady;
+	const h = takeHost();
+	h.busy = true;
+	clearTimeout(h.idleTimer);
+	let settled = false, cancelled = false, drainTimer;
+	let resolveReady, resolveResult;
 	const ready = new Promise(resolve => { resolveReady = resolve; });
-	let resolveResult;
 	const result = new Promise(resolve => { resolveResult = resolve; });
-	const stop = () => child.kill();
+	const end = (outcome, inSync) => {
+		if (settled) return;
+		settled = true;
+		clearTimeout(startup);
+		clearTimeout(deadline);
+		clearTimeout(drainTimer);
+		resolveReady(false);
+		resolveResult(outcome);
+		h.listener = undefined;
+		if (inSync && !h.closed) {
+			h.busy = false;
+			h.idle();
+		} else h.retire();
+	};
+	// Cancel the host's watch and wait for its outcome line, so the host stays in sync.
+	const stop = () => {
+		if (settled || cancelled) return;
+		cancelled = true;
+		if (h.closed) return end("unconfirmed", false);
+		h.child.stdin.write("cancel\n");
+		drainTimer = setTimeout(() => end("unconfirmed", false), 3000);
+	};
 	const startup = setTimeout(stop, Math.min(2500, timeout / 2));
-	const lines = createInterface({ input: child.stdout });
-	lines.on("line", line => {
+	const deadline = setTimeout(stop, timeout);
+	h.listener = line => {
 		if (line === "ready") {
 			clearTimeout(startup);
 			resolveReady(true);
-		} else if (["confirmed", "unconfirmed", "reverted", "different"].includes(line)) resolveResult(line);
-	});
-	child.stdin.on("error", () => {});
-	child.on("error", () => {});
-	child.once("close", () => {
-		clearTimeout(startup);
-		resolveReady(false);
-		resolveResult("unconfirmed");
-	});
+		} else if (OUTCOMES.includes(line)) end(cancelled ? "unconfirmed" : line, true);
+		else if (line === "closed") end("unconfirmed", false);
+	};
+	if (h.closed) end("unconfirmed", false);
+	else h.child.stdin.write(`watch\t${window.id}\t${window.pid}\t${runtime.replace(/\s+/g, "")}\t${Math.round(observeMs)}\t${Buffer.from(String(expected), "utf8").toString("base64")}\n`);
 	return {
 		ready,
 		finish() {
-			if (!child.stdin.destroyed) child.stdin.end("verify\n");
+			if (!settled && !cancelled && !h.closed) h.child.stdin.write("verify\n");
 			return result;
 		},
 		stop,

@@ -261,7 +261,9 @@ sealed class RendererProbe : IDisposable
 
 public sealed class ValueWatch
 {
-    const int ObservationMs = 1500;
+    // How long a confirmed write must hold before the final renderer check.
+    // Callers that re-check the field later (guarded sequences) may pass less.
+    readonly int observationMs;
     const int PollMs = 50;
     const int AxDeliveryMs = 150;
     const int FinalReadMs = 120;
@@ -275,7 +277,7 @@ public sealed class ValueWatch
     bool reverted;
     bool armed;
 
-    ValueWatch(string expected) { this.expected = expected; }
+    ValueWatch(string expected, int observationMs) { this.expected = expected; this.observationMs = observationMs; }
 
     static AutomationElement FindField(long hwnd, int pid, int[] id)
     {
@@ -377,7 +379,7 @@ public sealed class ValueWatch
             lock (gate)
             {
                 if (reverted) return "reverted";
-                if (finishAt >= 0 && now - finishAt >= ObservationMs)
+                if (finishAt >= 0 && now - finishAt >= observationMs)
                 {
                     if (current != expected) return current == null ? "unconfirmed" : "different";
                     if (!sawMatchNotification && !(expected.Length == 0 && sawDifferent && sawTextNotification))
@@ -390,11 +392,11 @@ public sealed class ValueWatch
         return CheckFinalValue(field, hwnd, pid, id);
     }
 
-    public static string Run(long hwnd, int pid, int[] id, string expected)
+    public static string Run(long hwnd, int pid, int[] id, string expected, int observationMs, Task<string> finish)
     {
         var field = FindField(hwnd, pid, id);
         if (field == null) return "unconfirmed";
-        var watch = new ValueWatch(expected);
+        var watch = new ValueWatch(expected, Math.Max(100, Math.Min(1500, observationMs)));
         AutomationPropertyChangedEventHandler handler = watch.OnChanged;
         Automation.AddAutomationPropertyChangedEventHandler(field, TreeScope.Element, handler, ValuePattern.ValueProperty);
         AutomationEventHandler textHandler = null;
@@ -405,7 +407,6 @@ public sealed class ValueWatch
                 textHandler = watch.OnTextChanged;
                 Automation.AddAutomationEventHandler(TextPattern.TextChangedEvent, field, TreeScope.Element, textHandler);
             }
-            var finish = Task.Run(() => Console.ReadLine());
             var initial = ReadValue(field);
             lock (watch.gate)
             {
@@ -423,7 +424,57 @@ public sealed class ValueWatch
         }
     }
 }
+// The warm host's only stdin reader. Requests run one at a time on a worker task;
+// "verify" or "cancel" lines finish the current watch, so a cancelled or early
+// watch never leaves a reader behind that could take the next request.
+// Request line: watch<TAB>hwnd<TAB>pid<TAB>id,id<TAB>observeMs<TAB>base64(UTF-8 expected value)
+public static class WatchHost
+{
+    public static void Serve()
+    {
+        var gate = new object();
+        TaskCompletionSource<string> finish = null;
+        Task current = null;
+        string line;
+        while ((line = Console.In.ReadLine()) != null)
+        {
+            line = line.Trim();
+            if (line.Length == 0) continue;
+            if (line == "verify" || line == "cancel")
+            {
+                lock (gate) { if (finish != null) finish.TrySetResult(line); }
+                continue;
+            }
+            var parts = line.Split('\t');
+            if (parts.Length != 6 || parts[0] != "watch") continue;
+            if (current != null && !current.IsCompleted)
+            {
+                lock (gate) { if (finish != null) finish.TrySetResult("cancel"); }
+                current.Wait(5000);
+            }
+            var tcs = new TaskCompletionSource<string>();
+            lock (gate) finish = tcs;
+            current = Task.Run(() =>
+            {
+                string outcome;
+                try
+                {
+                    var id = parts[3].Split(',').Select(int.Parse).ToArray();
+                    var expected = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[5]));
+                    outcome = ValueWatch.Run(long.Parse(parts[1]), int.Parse(parts[2]), id, expected, int.Parse(parts[4]), tcs.Task);
+                }
+                catch { outcome = "unconfirmed"; }
+                lock (gate) { if (finish == tcs) finish = null; }
+                Console.Out.WriteLine(outcome);
+                Console.Out.Flush();
+            });
+        }
+        lock (gate) { if (finish != null) finish.TrySetResult("cancel"); }
+        if (current != null) current.Wait(3000);
+    }
+}
+
 '@
 
-$expected = ConvertFrom-Json -InputObject $env:PAOTUI_UIA_EXPECTED
-[ValueWatch]::Run([Int64]$env:PAOTUI_UIA_WINDOW_ID, [int]$env:PAOTUI_UIA_OWNER_PID, [int[]]($env:PAOTUI_UIA_RUNTIME_ID.Split(',')), $expected)
+# A warm host: compile once, then serve watches until stdin closes (see WatchHost).
+[WatchHost]::Serve()

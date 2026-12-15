@@ -60,5 +60,5 @@ export class InputAudit {
 export const inputActions = new Set([
 	"click", "move_mouse", "drag", "scroll", "type_text", "press_keys", "hold_keys", "hold_mouse",
 	"element_press", "element_set_value", "element_focus", "element_click", "element_type", "element_press_keys",
-	"menu_items", "menu_select", "raise_window", "open_application",
+	"menu_items", "menu_select", "raise_window", "open_application", "run_sequence", "gesture",
 ]);

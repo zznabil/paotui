@@ -14,7 +14,7 @@ import { startServer, textOf } from "./client.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const READ_ONLY = [
 	"capabilities", "list_displays", "list_windows", "list_applications", "screenshot", "ax_tree", "observe",
-	"ax_find", "ax_element", "ax_element_at", "ax_focused", "clipboard_read",
+	"ax_find", "ax_element", "ax_element_at", "ax_focused", "clipboard_read", "live_start", "live_frame", "live_stop",
 ];
 
 const initialize = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {
@@ -177,7 +177,7 @@ test("initialize, tools/list, annotations, validation", async () => {
 		assert.match(init.result.instructions, /UNTRUSTED/);
 
 		const { tools } = (await s.request("tools/list", {})).result;
-		assert.equal(tools.length, 32);
+		assert.equal(tools.length, 37);
 		for (const t of tools) {
 			assert.equal(typeof t.annotations.readOnlyHint, "boolean", t.name);
 			assert.equal(t.annotations.readOnlyHint, READ_ONLY.includes(t.name), `${t.name} readOnlyHint`);
