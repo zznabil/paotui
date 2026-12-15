@@ -940,7 +940,7 @@ index 256d417df3..6457fabffc 100644
  
  	#[test]
 diff --git a/crates/natives/src/desktop/mod.rs b/crates/natives/src/desktop/mod.rs
-index 915f56e282..72f62f6390 100644
+index 915f56e282..f8b90cbe39 100644
 --- a/crates/natives/src/desktop/mod.rs
 +++ b/crates/natives/src/desktop/mod.rs
 @@ -181,6 +181,9 @@ enum Response {
@@ -1370,11 +1370,85 @@ index 915f56e282..72f62f6390 100644
  		if result.is_err()
  			&& let Some(target) = request.frame_target()
  		{
-@@ -1981,7 +2224,10 @@ impl Worker {
+@@ -1641,6 +1884,18 @@ impl Worker {
+ 		Ok(Some((window.unwrap_or(pid), pid)))
+ 	}
+ 
++	/// The handle of a ref, after checking that its window still answers: a UI
++	/// Automation call on a window that stopped answering blocks until it
++	/// recovers, and an action could then land after the call reported.
++	fn resolve_responding(&self, reference: &str) -> CoreResult<ax::AxHandle> {
++		let handle = self.registry.resolve(reference)?;
++		#[cfg(target_os = "windows")]
++		if let Ok(target) = self.registry.target(reference) {
++			win32::input::ensure_window_responding(&target)?;
++		}
++		Ok(handle)
++	}
++
+ 	fn ax(&mut self) -> CoreResult<&mut dyn backend::AxBackend> {
+ 		self
+ 			.backend()?
+@@ -1903,12 +2158,12 @@ impl Worker {
+ 				Ok(Response::Node(node))
+ 			},
+ 			Request::AxNode { reference, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let props = ax::node_props(self.ax()?, &h, &mut AppFocus::default())?;
+ 				Ok(Response::Node(Some(ax::node_to_napi(reference.clone(), props))))
+ 			},
+ 			Request::AxAttributes { reference, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let mut attributes = self.ax()?.attributes(&h)?;
+ 				for (_, value) in &mut attributes {
+ 					if value.chars().count() > 200 {
+@@ -1922,7 +2177,7 @@ impl Worker {
+ 				Ok(Response::Attributes(attributes))
+ 			},
+ 			Request::AxChildren { reference, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let target = self.registry.target(reference)?;
+ 				let handles = self.ax()?.children(&h)?;
+ 				let mut nodes = Vec::with_capacity(handles.len());
+@@ -1939,7 +2194,7 @@ impl Worker {
+ 				Ok(Response::Nodes(nodes))
+ 			},
+ 			Request::AxParent { reference, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let target = self.registry.target(reference)?;
+ 				let parent = self.ax()?.parent(&h)?;
+ 				let node = match parent {
+@@ -1957,7 +2212,7 @@ impl Worker {
+ 				Ok(Response::Node(node))
+ 			},
+ 			Request::AxPerform { reference, action, menu, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let performed = match menu {
+ 					Some(path) => self.ax()?.perform_menu(&h, action, path),
+ 					None if action.eq_ignore_ascii_case("press") => ax::ax_press(self.ax()?, &h),
+@@ -1971,21 +2226,24 @@ impl Worker {
+ 				}
+ 			},
+ 			Request::AxSetValue { reference, value, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				self.ax()?.set_value(&h, value)?;
+ 				Ok(Response::Unit)
+ 			},
+ 			Request::AxSelectText { reference, request, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				Ok(Response::TextSelection(self.ax()?.select_text(&h, request)?))
  			},
  			Request::AxFocus { reference, .. } => {
- 				let h = self.registry.resolve(reference)?;
+-				let h = self.registry.resolve(reference)?;
 -				self.ax()?.focus(&h)?;
++				let h = self.resolve_responding(reference)?;
 +				control::verification_check(
 +					self.ax()?.focus(&h),
 +					"Element focus could not be confirmed; later keys may reach another control.",
@@ -1382,7 +1456,21 @@ index 915f56e282..72f62f6390 100644
  				Ok(Response::Unit)
  			},
  			Request::AxClick { reference, options, .. } => {
-@@ -2013,6 +2259,160 @@ impl Worker {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let click = options.click_options();
+ 				// The backend reads the bounds, after the front app on macOS; the
+ 				// error names the ref here, where it is known.
+@@ -2002,7 +2260,7 @@ impl Worker {
+ 				Ok(Response::Input(control::take_focus_return()))
+ 			},
+ 			Request::AxInput { reference, input, takeover, .. } => {
+-				let h = self.registry.resolve(reference)?;
++				let h = self.resolve_responding(reference)?;
+ 				let mode = takeover.mode();
+ 				control::take_text_unconfirmed();
+ 				match self.backend()?.element_input(&h, input, mode, token)? {
+@@ -2013,6 +2271,160 @@ impl Worker {
  					},
  				}
  			},
@@ -1543,7 +1631,7 @@ index 915f56e282..72f62f6390 100644
  			Request::Close { .. } => Ok(Response::Unit),
  		}
  	}
-@@ -2144,6 +2544,8 @@ struct SessionCore {
+@@ -2144,6 +2556,8 @@ struct SessionCore {
  	lifecycle:         Mutex<Lifecycle>,
  	capabilities:      Arc<Mutex<Option<DesktopCapabilities>>>,
  	display_awake:     Arc<DisplayAwake>,
@@ -1552,7 +1640,7 @@ index 915f56e282..72f62f6390 100644
  	/// `call`s sent to the worker that have not returned yet.
  	in_flight:         AtomicUsize,
  	cancellation:      CancellationSource,
-@@ -2175,6 +2577,8 @@ impl SessionCore {
+@@ -2175,6 +2589,8 @@ impl SessionCore {
  			}),
  			capabilities: Arc::default(),
  			display_awake: Arc::default(),
@@ -1561,7 +1649,7 @@ index 915f56e282..72f62f6390 100644
  			in_flight: AtomicUsize::new(0),
  			cancellation: CancellationSource::counting_escapes(escape_stops, agent),
  			operation_timeout,
-@@ -2272,6 +2676,8 @@ impl SessionCore {
+@@ -2272,6 +2688,8 @@ impl SessionCore {
  	}
  
  	fn close(&self) -> CoreResult<()> {
@@ -1570,7 +1658,7 @@ index 915f56e282..72f62f6390 100644
  		// Closed before cancelling, so no request gets a token from after the
  		// cancel and starts behind it, holding the display past this release.
  		let mut lifecycle = self.lifecycle.lock();
-@@ -2304,6 +2710,8 @@ impl SessionCore {
+@@ -2304,6 +2722,8 @@ impl SessionCore {
  }
  impl Drop for SessionCore {
  	fn drop(&mut self) {
@@ -1579,7 +1667,7 @@ index 915f56e282..72f62f6390 100644
  		self.display_awake.cancel_and_release(&self.cancellation);
  		let lifecycle = self.lifecycle.get_mut();
  		if let Some(tx) = lifecycle.tx.take() {
-@@ -2356,6 +2764,8 @@ impl Drop for DesktopSession {
+@@ -2356,6 +2776,8 @@ impl Drop for DesktopSession {
  	fn drop(&mut self) {
  		// A running async task can retain SessionCore after its JS wrapper dies.
  		// Cancel that work now rather than waiting for the last Arc to disappear.
@@ -1588,7 +1676,7 @@ index 915f56e282..72f62f6390 100644
  		self.core.cancellation.cancel();
  	}
  }
-@@ -2366,9 +2776,11 @@ impl DesktopSession {
+@@ -2366,9 +2788,11 @@ impl DesktopSession {
  		let options = options.unwrap_or_default();
  		let escape_stops = control::escape_stop_counter(options.escape_stop_key.as_deref());
  		let agent = options.agent_id.map(Arc::from);
@@ -1603,7 +1691,7 @@ index 915f56e282..72f62f6390 100644
  	}
  
  	/// Asks the worker when it is idle, so permissions are read live. While
-@@ -2428,6 +2840,12 @@ impl DesktopSession {
+@@ -2428,6 +2852,12 @@ impl DesktopSession {
  		self.core.cancellation.escape_stops()
  	}
  
@@ -1616,7 +1704,7 @@ index 915f56e282..72f62f6390 100644
  	#[napi]
  	pub fn list_displays(&self) -> Result<task::Promise<Vec<DesktopDisplay>>> {
  		let c = Arc::clone(&self.core);
-@@ -3047,6 +3465,128 @@ impl DesktopSession {
+@@ -3047,6 +3477,128 @@ impl DesktopSession {
  		}))
  	}
  
@@ -1745,7 +1833,7 @@ index 915f56e282..72f62f6390 100644
  	/// Immediately cancel operations submitted before this call. Later
  	/// operations may proceed.
  	#[napi]
-@@ -3337,7 +3877,8 @@ mod capture_tests {
+@@ -3337,7 +3889,8 @@ mod capture_tests {
  				}),
  				actions: Vec::new(),
  				child_count: 0,
@@ -1755,7 +1843,7 @@ index 915f56e282..72f62f6390 100644
  				role_name: None,
  				unread_children: 0,
  			})
-@@ -3922,6 +4463,10 @@ mod capture_tests {
+@@ -3922,6 +4475,10 @@ mod capture_tests {
  	/// so they must not wait for the ownership tests.
  	fn unlocked_worker(backend: impl Backend + 'static) -> Worker {
  		Worker {
@@ -1766,7 +1854,7 @@ index 915f56e282..72f62f6390 100644
  			backend: Ok(Box::new(backend)),
  			registry: AxRegistry::default(),
  			row_read: None,
-@@ -3937,6 +4482,31 @@ mod capture_tests {
+@@ -3937,6 +4494,31 @@ mod capture_tests {
  		}
  	}
  
@@ -1965,7 +2053,7 @@ index f281176b0e..f23b47847c 100644
  static HISTORY: Mutex<History> = Mutex::new(History { user: None, own: None, seen: None });
  
 diff --git a/crates/natives/src/desktop/win32/ax.rs b/crates/natives/src/desktop/win32/ax.rs
-index 9a6492c898..9cb23bb355 100644
+index 9a6492c898..b798a4ad29 100644
 --- a/crates/natives/src/desktop/win32/ax.rs
 +++ b/crates/natives/src/desktop/win32/ax.rs
 @@ -1,5 +1,6 @@
@@ -2393,7 +2481,16 @@ index 9a6492c898..9cb23bb355 100644
  impl AxBackend for Win32Ax {
  	fn window_id(&mut self, handle: &AxHandle, windows: &[DesktopWindow]) -> CoreResult<String> {
  		let root = self.host_root(Self::element(handle)?).ok_or_else(|| {
-@@ -1513,51 +1703,32 @@ impl AxBackend for Win32Ax {
+@@ -1503,6 +1693,8 @@ impl AxBackend for Win32Ax {
+ 		let address = window.id.parse::<usize>().map_err(|_| {
+ 			DesktopError::ax_failed(format!("invalid Win32 window id '{}'", window.id))
+ 		})?;
++		// A window that stops answering would hold every read of it.
++		window::ensure_responding(with_exposed_provenance_mut(address), "nothing was read")?;
+ 		let handle = Handle::from(address as isize);
+ 		self
+ 			.automation()?
+@@ -1513,51 +1705,32 @@ impl AxBackend for Win32Ax {
  
  	fn props(&mut self, handle: &AxHandle) -> CoreResult<AxProps> {
  		let element = Self::element(handle)?;
@@ -2468,7 +2565,7 @@ index 9a6492c898..9cb23bb355 100644
  	}
  
  	fn parent(&mut self, handle: &AxHandle) -> CoreResult<Option<AxHandle>> {
-@@ -1612,6 +1783,7 @@ impl AxBackend for Win32Ax {
+@@ -1612,6 +1785,7 @@ impl AxBackend for Win32Ax {
  		};
  		Self::contained_or(
  			root,
@@ -2476,7 +2573,7 @@ index 9a6492c898..9cb23bb355 100644
  			refused,
  			|| match invoke {
  				Some(pattern) => pattern
-@@ -1724,12 +1896,15 @@ impl AxBackend for Win32Ax {
+@@ -1724,12 +1898,15 @@ impl AxBackend for Win32Ax {
  	}
  
  	fn focused_element(&mut self) -> CoreResult<Option<AxHandle>> {
@@ -2498,7 +2595,7 @@ index 9a6492c898..9cb23bb355 100644
  	}
  
  	fn attributes(&mut self, handle: &AxHandle) -> CoreResult<Vec<(String, String)>> {
-@@ -1792,8 +1967,8 @@ mod tests {
+@@ -1792,8 +1969,8 @@ mod tests {
  		UI::{
  			Input::KeyboardAndMouse::EnableWindow,
  			WindowsAndMessaging::{
@@ -2509,7 +2606,7 @@ index 9a6492c898..9cb23bb355 100644
  			},
  		},
  	};
-@@ -1801,7 +1976,9 @@ mod tests {
+@@ -1801,7 +1978,9 @@ mod tests {
  	use super::{
  		super::{
  			super::error::ErrorCode,
@@ -2520,7 +2617,7 @@ index 9a6492c898..9cb23bb355 100644
  		},
  		*,
  	};
-@@ -1882,12 +2059,10 @@ mod tests {
+@@ -1882,12 +2061,10 @@ mod tests {
  			.unwrap();
  		let handle = uia_handle(element);
  
@@ -2535,7 +2632,7 @@ index 9a6492c898..9cb23bb355 100644
  
  		// A form behind its modal dialog: refused with nothing sent, never
  		// handed on to UI Automation.
-@@ -1900,6 +2075,62 @@ mod tests {
+@@ -1900,6 +2077,62 @@ mod tests {
  		fixture.run(move || unsafe { DestroyWindow(parent_id as HWND) });
  	}
  
@@ -3044,10 +3141,33 @@ index 030f3b0d3b..46e6252e10 100644
  	selector: &DisplaySelector,
  	target: &Target,
 diff --git a/crates/natives/src/desktop/win32/input.rs b/crates/natives/src/desktop/win32/input.rs
-index 5f6f5885bf..4f6500debd 100644
+index 5f6f5885bf..66d4b7badd 100644
 --- a/crates/natives/src/desktop/win32/input.rs
 +++ b/crates/natives/src/desktop/win32/input.rs
-@@ -962,6 +962,7 @@ mod background {
+@@ -20,6 +20,22 @@ use super::{
+ 	window,
+ };
+ 
++/// Refuses a ref's window when its UI thread does not answer, before any UI
++/// Automation call on the ref could block until the app recovers. Ids that
++/// are not live Win32 windows are left to the request's own checks.
++pub(in crate::desktop) fn ensure_window_responding(id: &str) -> CoreResult<()> {
++	use windows_sys::Win32::UI::WindowsAndMessaging::IsWindow;
++	let Ok(address) = id.parse::<usize>() else {
++		return Ok(());
++	};
++	let hwnd = std::ptr::with_exposed_provenance_mut::<std::ffi::c_void>(address);
++	// SAFETY: IsWindow validates the opaque value before it is used.
++	if unsafe { IsWindow(hwnd) } == 0 {
++		return Ok(());
++	}
++	window::ensure_responding(hwnd, "nothing was read or sent")
++}
++
+ /// Puts the process and the desktop worker thread in per-monitor physical
+ /// coordinates before input or capture observes desktop geometry.
+ pub(super) fn init_global_input() -> CoreResult<()> {
+@@ -962,6 +978,7 @@ mod background {
  
  mod foreground {
  	use std::{
@@ -3055,7 +3175,7 @@ index 5f6f5885bf..4f6500debd 100644
  		ptr::null_mut,
  		time::{Duration, Instant},
  	};
-@@ -989,10 +990,11 @@ mod foreground {
+@@ -989,10 +1006,11 @@ mod foreground {
  	use xutf::graphemes_str;
  
  	use super::{
@@ -3069,7 +3189,7 @@ index 5f6f5885bf..4f6500debd 100644
  		win32::{
  			activity,
  			delivery::{TextUnit, text_units},
-@@ -1019,6 +1021,307 @@ mod foreground {
+@@ -1019,6 +1037,307 @@ mod foreground {
  	/// is handed back.
  	const DRAIN_TIMEOUT: Duration = Duration::from_secs(5);
  
@@ -3377,7 +3497,7 @@ index 5f6f5885bf..4f6500debd 100644
  	/// Activates the target for foreground input and hands the foreground back
  	/// to the user's window once the target has consumed it.
  	struct ForegroundGuard {
-@@ -1040,18 +1343,29 @@ mod foreground {
+@@ -1040,18 +1359,29 @@ mod foreground {
  			// SAFETY: GetForegroundWindow has no preconditions.
  			let previous = unsafe { GetForegroundWindow() };
  			if previous.is_null() {
@@ -3414,7 +3534,7 @@ index 5f6f5885bf..4f6500debd 100644
  					}
  					control::wait(Duration::from_millis(20))?;
  				}
-@@ -1064,15 +1378,29 @@ mod foreground {
+@@ -1064,15 +1394,29 @@ mod foreground {
  		}
  
  		fn run(mut self, operation: impl FnOnce(HWND) -> CoreResult<()>) -> CoreResult<()> {
@@ -3448,7 +3568,7 @@ index 5f6f5885bf..4f6500debd 100644
  		}
  
  		/// Records for the host where the takeover left the foreground, read
-@@ -1185,14 +1513,30 @@ mod foreground {
+@@ -1185,14 +1529,30 @@ mod foreground {
  		send(events)
  	}
  
@@ -3482,7 +3602,7 @@ index 5f6f5885bf..4f6500debd 100644
  		}
  		Ok(())
  	}
-@@ -1208,6 +1552,13 @@ mod foreground {
+@@ -1208,6 +1568,13 @@ mod foreground {
  		let sent =
  			unsafe { SendInput(events.len() as u32, events.as_ptr(), size_of::<INPUT>() as i32) };
  		sending.sent(sent != 0);
@@ -3496,7 +3616,7 @@ index 5f6f5885bf..4f6500debd 100644
  		if sent as usize == events.len() {
  			Ok(())
  		} else {
-@@ -1387,7 +1738,43 @@ mod foreground {
+@@ -1387,7 +1754,43 @@ mod foreground {
  		}
  	}
  
@@ -3540,7 +3660,7 @@ index 5f6f5885bf..4f6500debd 100644
  		// Declared first so it drops last: the cursor returns after the
  		// foreground has been handed back.
  		let mut cursor = CursorGuard::save()?;
-@@ -1405,6 +1792,10 @@ mod foreground {
+@@ -1405,6 +1808,10 @@ mod foreground {
  	}
  
  	fn pointer_active(target: HWND, event: PointerEvent) -> CoreResult<()> {
@@ -3551,7 +3671,7 @@ index 5f6f5885bf..4f6500debd 100644
  		let (x, y) = match &event {
  			PointerEvent::Click { x, y, .. }
  			| PointerEvent::Hold { x, y, .. }
-@@ -1417,10 +1808,18 @@ mod foreground {
+@@ -1417,10 +1824,18 @@ mod foreground {
  		let (x, y) = (x.round() as i32, y.round() as i32);
  		// SAFETY: WindowFromPoint takes a scalar physical screen point.
  		if window::root(unsafe { WindowFromPoint(POINT { x, y }) }) != target {
@@ -3572,7 +3692,7 @@ index 5f6f5885bf..4f6500debd 100644
  		}
  		match event {
  			PointerEvent::Click { x, y, button, count, modifiers } => {
-@@ -1585,6 +1984,12 @@ mod foreground {
+@@ -1585,6 +2000,12 @@ mod foreground {
  		focus: impl FnOnce() -> CoreResult<()>,
  		held: impl FnOnce() -> CoreResult<()>,
  	) -> CoreResult<()> {
@@ -3585,7 +3705,7 @@ index 5f6f5885bf..4f6500debd 100644
  		ForegroundGuard::activate(id, KEY_SETTLE)?.run(|target| {
  			focus()?;
  			with_keys(Some(target), keys, held)
-@@ -1734,15 +2139,15 @@ mod foreground {
+@@ -1734,15 +2155,15 @@ mod foreground {
  		let before = unsafe { GetKeyState(i32::from(DRAIN_KEY)) } & 1;
  		let layout = super::keyboard_layout(Some(reader));
  		let marker = [key_event(DRAIN_KEY, false, layout), key_event(DRAIN_KEY, true, layout)];
@@ -3609,7 +3729,7 @@ index 5f6f5885bf..4f6500debd 100644
  			loop {
  				// SAFETY: no preconditions.
  				if unsafe { GetKeyState(i32::from(DRAIN_KEY)) } & 1 != before {
-@@ -1790,6 +2195,17 @@ mod foreground {
+@@ -1790,6 +2211,17 @@ mod foreground {
  		if text.is_empty() {
  			return Ok(());
  		}
@@ -3627,7 +3747,7 @@ index 5f6f5885bf..4f6500debd 100644
  		ForegroundGuard::activate(id, KEY_SETTLE)?.run(|target| {
  			focus()?;
  			send_text(Some(target), text)?;
-@@ -1801,6 +2217,129 @@ mod foreground {
+@@ -1801,6 +2233,129 @@ mod foreground {
  		})
  	}
  
@@ -3757,7 +3877,7 @@ index 5f6f5885bf..4f6500debd 100644
  	#[cfg(test)]
  	mod tests {
  		use super::*;
-@@ -1828,6 +2367,36 @@ mod foreground {
+@@ -1828,6 +2383,36 @@ mod foreground {
  			assert_eq!(unsafe { GetForegroundWindow() }, previous);
  		}
  
@@ -3794,7 +3914,7 @@ index 5f6f5885bf..4f6500debd 100644
  		#[test]
  		fn cancellation_stops_packets_but_allows_cleanup_and_a_later_operation() {
  			let source = control::CancellationSource::default();
-@@ -2015,6 +2584,18 @@ pub(super) fn raise_window(id: &str) -> CoreResult<()> {
+@@ -2015,6 +2600,18 @@ pub(super) fn raise_window(id: &str) -> CoreResult<()> {
  	})
  }
  
@@ -4920,7 +5040,7 @@ index 0000000000..b7726b5ed3
 +	(full, rects)
 +}
 diff --git a/crates/natives/src/desktop/win32/window.rs b/crates/natives/src/desktop/win32/window.rs
-index 1a7912a550..0c2128ecf1 100644
+index 1a7912a550..b37ff3a343 100644
 --- a/crates/natives/src/desktop/win32/window.rs
 +++ b/crates/natives/src/desktop/win32/window.rs
 @@ -38,9 +38,9 @@ use windows_sys::{
@@ -4936,16 +5056,36 @@ index 1a7912a550..0c2128ecf1 100644
  			},
  		},
  	},
-@@ -53,7 +53,7 @@ use super::{
- 		error::{CoreResult, DesktopError},
- 	},
- 	delivery::{button_takes_bm_click, is_chromium_class, is_native_class, is_wpf_class},
--	value_write::{Unanswered, operation_wait_ms, send_message_within},
-+	value_write::{operation_wait_ms, send_message_within},
+@@ -56,6 +56,28 @@ use super::{
+ 	value_write::{Unanswered, operation_wait_ms, send_message_within},
  };
  
++/// How long a window's UI thread may take to answer an empty message before an
++/// accessibility read or action treats the window as not responding.
++pub(super) const RESPONSIVE_WAIT_MS: u32 = 500;
++
++/// Refuses a window whose UI thread does not answer within
++/// [`RESPONSIVE_WAIT_MS`]. Its UI Automation provider would block the
++/// caller until the app recovers, and a message posted to it would run late,
++/// after the call had already reported. `WM_NULL` does nothing, so an answer
++/// that arrives after the wait is harmless. A send Windows refuses (UIPI, or
++/// a window that is gone) is left to the caller's own checks.
++pub(super) fn ensure_responding(root: HWND, refused: &str) -> CoreResult<()> {
++	use windows_sys::Win32::UI::WindowsAndMessaging::WM_NULL;
++	match send_message_within(root, WM_NULL, 0, 0, false, RESPONSIVE_WAIT_MS) {
++		Err(Unanswered::NoAnswer) => Err(DesktopError::window_unavailable(format!(
++			"window {} is not responding: its UI thread did not answer within {RESPONSIVE_WAIT_MS} \
++			 ms, so {refused}. Wait until the app responds, then retry",
++			root.expose_provenance()
++		))),
++		Ok(_) | Err(_) => Ok(()),
++	}
++}
++
  /// Top-level classes that host XAML/UWP/WinUI content.
-@@ -82,6 +82,30 @@ pub(super) fn root(hwnd: HWND) -> HWND {
+ const XAML_HOST_CLASSES: [&str; 4] = [
+ 	"ApplicationFrameWindow",
+@@ -82,6 +104,30 @@ pub(super) fn root(hwnd: HWND) -> HWND {
  	if root.is_null() { hwnd } else { root }
  }
  
@@ -4976,7 +5116,7 @@ index 1a7912a550..0c2128ecf1 100644
  /// Class name of `hwnd`, or `<unknown>` when Win32 cannot report one.
  pub(super) fn class_name(hwnd: HWND) -> String {
  	with_class_name(hwnd, |class| {
-@@ -95,7 +119,7 @@ pub(super) fn class_name(hwnd: HWND) -> String {
+@@ -95,7 +141,7 @@ pub(super) fn class_name(hwnd: HWND) -> String {
  
  /// Runs `inspect` on `hwnd`'s class name without heap allocation; the name is
  /// empty when Win32 cannot report one.
@@ -4985,7 +5125,7 @@ index 1a7912a550..0c2128ecf1 100644
  	let mut wide = [0u16; 256];
  	// SAFETY: the buffer is writable for its advertised length; Win32 validates
  	// the handle.
-@@ -114,9 +138,13 @@ fn with_class_name<R>(hwnd: HWND, inspect: impl FnOnce(&str) -> R) -> R {
+@@ -114,9 +160,13 @@ fn with_class_name<R>(hwnd: HWND, inspect: impl FnOnce(&str) -> R) -> R {
  
  /// Whether `hwnd`'s top-level window currently owns the foreground.
  pub(super) fn owns_foreground(hwnd: HWND) -> bool {
@@ -5000,7 +5140,7 @@ index 1a7912a550..0c2128ecf1 100644
  }
  
  /// Whether `hwnd` is drawn by Chromium (its own class or a renderer child),
-@@ -263,9 +291,24 @@ fn occluder(hwnd: HWND) -> Option<RECT> {
+@@ -263,9 +313,24 @@ fn occluder(hwnd: HWND) -> Option<RECT> {
  	}
  }
  
@@ -5026,7 +5166,7 @@ index 1a7912a550..0c2128ecf1 100644
  	let mut rect = RECT::default();
  	// SAFETY: both calls validate the handle and write one RECT.
  	let read = unsafe {
-@@ -738,10 +781,21 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
+@@ -738,10 +803,22 @@ fn in_front(target: HWND, foreground: HWND) -> bool {
  /// `WS_EX_NOACTIVATE` (explicit `SetForegroundWindow` bypasses it), disabling
  /// foreign windows (synchronous, racy and potentially permanent on a hang), or
  /// restoring focus afterward (already disturbed the user and changed z-order).
@@ -5036,6 +5176,7 @@ index 1a7912a550..0c2128ecf1 100644
 +	if unsafe { IsWindow(root) } == 0 {
 +		return Err(DesktopError::window_not_found("the UI Automation window no longer exists"));
 +	}
++	ensure_responding(root, "no action was sent")?;
 +	if unsafe { IsWindowEnabled(root) } == 0 {
 +		return Err(DesktopError::input_failed(format!(
 +			"UI Automation window {} is disabled; no action was sent. Dismiss its modal dialog first.",
@@ -5050,7 +5191,7 @@ index 1a7912a550..0c2128ecf1 100644
  			|| with_class_name(root, |class| is_chromium_class(class) || is_wpf_class(class))
  			|| has_chromium_descendant(root))
  	{
-@@ -816,14 +870,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
+@@ -816,14 +893,10 @@ pub(super) fn native_auto_button(hwnd: HWND) -> bool {
  		)
  }
  
@@ -5069,7 +5210,7 @@ index 1a7912a550..0c2128ecf1 100644
  pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	let id = hwnd.expose_provenance();
  	if let Some(reason) = uipi_block(hwnd) {
-@@ -834,8 +884,8 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+@@ -834,8 +907,8 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
  	// SAFETY: GetWindowLongW only queries the handle.
  	let kind = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32 & 0xf;
  	let checkable = native_auto_button(hwnd);
@@ -5080,7 +5221,13 @@ index 1a7912a550..0c2128ecf1 100644
  	let before = if checkable {
  		Some(check_state().ok_or_else(|| {
  			DesktopError::input_failed(format!(
-@@ -858,48 +908,64 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+@@ -855,51 +928,70 @@ pub(super) fn click_button(hwnd: HWND, top: HWND) -> CoreResult<()> {
+ 			top.expose_provenance()
+ 		)));
+ 	}
++	// A posted click to a window that does not answer would run whenever it
++	// recovers, after this call has reported.
++	ensure_responding(top, "nothing was clicked")?;
  	// The point past which a fenced AX request reports `AxUnconfirmed` rather
  	// than `Timeout` if its reply wait ends: from here the click may land.
  	control::dispatching()?;
@@ -5182,7 +5329,7 @@ index 1a7912a550..0c2128ecf1 100644
  }
  
  #[cfg(test)]
-@@ -1158,6 +1224,7 @@ pub(super) mod tests {
+@@ -1158,6 +1250,7 @@ pub(super) mod tests {
  		static MOVE_ON_CHECK: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
  		static DESTROY_ON_CLICK: Cell<bool> = const { Cell::new(false) };
  		static CLICK_MESSAGES: Cell<usize> = const { Cell::new(0) };
@@ -5190,7 +5337,7 @@ index 1a7912a550..0c2128ecf1 100644
  		static PRESSED_AT: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
  	}
  
-@@ -1218,6 +1285,11 @@ pub(super) mod tests {
+@@ -1218,6 +1311,11 @@ pub(super) mod tests {
  	) -> LRESULT {
  		if message == BM_CLICK {
  			CLICK_MESSAGES.with(|clicks| clicks.set(clicks.get() + 1));
@@ -5202,7 +5349,7 @@ index 1a7912a550..0c2128ecf1 100644
  		}
  		if message == WM_LBUTTONDOWN {
  			let point = (i32::from(lparam as i16), i32::from((lparam >> 16) as i16));
-@@ -1328,6 +1400,7 @@ pub(super) mod tests {
+@@ -1328,6 +1426,7 @@ pub(super) mod tests {
  	/// pressed ([`pressed_at`]) from now on.
  	pub(in crate::desktop::win32) fn record(button: HWND) {
  		CLICK_MESSAGES.with(|clicks| clicks.set(0));
@@ -5210,7 +5357,7 @@ index 1a7912a550..0c2128ecf1 100644
  		PRESSED_AT.with(|pressed| pressed.set(None));
  		subclass(button, Some(recording_button));
  	}
-@@ -1340,13 +1413,17 @@ pub(super) mod tests {
+@@ -1340,13 +1439,49 @@ pub(super) mod tests {
  		CLICK_MESSAGES.with(Cell::get)
  	}
  
@@ -5225,11 +5372,43 @@ index 1a7912a550..0c2128ecf1 100644
  
  	#[test]
 -	fn button_clicks_land_before_returning_and_unchanged_check_boxes_fail() {
++	fn a_window_that_stops_answering_is_refused_and_gets_no_late_click() {
++		let fixture = ButtonThread::new();
++		let parent_id = fixture.run(|| button_parent() as usize);
++		let pushed_id =
++			fixture.run(move || button(parent_id as HWND, "BUTTON", BS_PUSHBUTTON as u32) as usize);
++		let (parent, pushed) = (parent_id as HWND, pushed_id as HWND);
++		fixture.run(move || record(pushed_id as HWND));
++		assert!(ensure_responding(parent, "nothing was read").is_ok());
++		std::thread::scope(|scope| {
++			// The window's thread stops answering for a while, as a hung app does.
++			let busy =
++				scope.spawn(|| fixture.run(|| std::thread::sleep(Duration::from_millis(1_500))));
++			std::thread::sleep(Duration::from_millis(100));
++			let started = std::time::Instant::now();
++			let refused = ensure_responding(parent, "nothing was read").unwrap_err();
++			assert_eq!(refused.code, ErrorCode::WindowUnavailable);
++			assert!(refused.message.contains("is not responding"), "{}", refused.message);
++			assert!(started.elapsed() < Duration::from_millis(1_000));
++			let click = click_button(pushed, parent).unwrap_err();
++			assert_eq!(click.code, ErrorCode::WindowUnavailable);
++			assert!(click.message.contains("nothing was clicked"), "{}", click.message);
++			busy.join().unwrap();
++		});
++		// Answering again: accepted, and the refused click never ran.
++		assert!(ensure_responding(parent, "nothing was read").is_ok());
++		assert_eq!(fixture.run(|| (clicks(), click_messages())), (0, 0));
++		// SAFETY: the fixture thread owns the window; destroying it ends its
++		// buttons.
++		fixture.run(move || unsafe { DestroyWindow(parent_id as HWND) });
++	}
++
++	#[test]
 +	fn queued_button_clicks_land_once_and_unchanged_check_boxes_fail() {
  		let fixture = ButtonThread::new();
  		let parent_id = fixture.run(|| button_parent() as usize);
  		let parent = parent_id as HWND;
-@@ -1357,14 +1434,16 @@ pub(super) mod tests {
+@@ -1357,14 +1492,16 @@ pub(super) mod tests {
  		unsafe {
  			let check = |button| SendMessageW(button, BM_GETCHECK, 0, 0);
  
@@ -5249,7 +5428,7 @@ index 1a7912a550..0c2128ecf1 100644
  			EnableWindow(pushed, 0);
  			assert_eq!(native_button(pushed), Some(NativeButton::Disabled));
  			// A pointer click on a Win32 owner-drawn button stays a click at
-@@ -1434,7 +1513,7 @@ pub(super) mod tests {
+@@ -1434,7 +1571,7 @@ pub(super) mod tests {
  	}
  
  	#[test]
@@ -5258,7 +5437,7 @@ index 1a7912a550..0c2128ecf1 100644
  		let parent = button_parent();
  		let pushed = button(parent, "BUTTON", BS_PUSHBUTTON as u32);
  		// Observe the routing decision, without entering a modal handler or
-@@ -1490,6 +1569,112 @@ pub(super) mod tests {
+@@ -1490,6 +1627,112 @@ pub(super) mod tests {
  		}
  	}
  
@@ -5270,7 +5449,7 @@ index 1a7912a550..0c2128ecf1 100644
 +
 +		let fixture = ButtonThread::new();
 +		let (host, hidden, proxy, popup, modal) = fixture.run(|| {
-+			let class = wide("Chrome_WidgetWin_8");
++			let class = wide("Chrome_WidgetWin_9");
 +			// SAFETY: the class name is valid for registration and creation.
 +			let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
 +			assert_ne!(

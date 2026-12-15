@@ -406,11 +406,31 @@ test("run_sequence enters text, submits and verifies in one call with receipts",
 	assert.equal(report.steps[0].observed.value, "https://a.test");
 	assert.equal(called("axSetValue").length, 1);
 	assert.equal(called("axPerform").length, 1);
-	// The same queries again hit the validated cache.
+	// Sequence steps always search the whole window: a cached ref cannot prove that no duplicate appeared.
 	const again = reportOf(await call("run_sequence", { target: "9", steps: [
 		{ action: "press", find: { role: "button", title: "Add", exact: true } },
 	] }));
-	assert.equal(again.steps[0].lookup.via, "cache");
+	assert.equal(again.steps[0].lookup.via, "search");
+});
+
+test("a duplicate target that appears after an earlier lookup stops the sequence before any press", async () => {
+	const q = { role: "button", title: "Add", exact: true };
+	// Seed every lookup path: a plain find, an explicit cached find and a completed sequence.
+	reportOf(await call("run_sequence", { target: "9", steps: [{ action: "verify", find: q }] }));
+	await call("ax_find", { target: "9", ...q });
+	await call("ax_find", { target: "9", ...q, cache: true });
+	impl.nodes.e9 = { ...impl.nodes.e2, ref: "e9", x: 300 };
+	await assert.rejects(call("run_sequence", { target: "9", steps: [{ action: "press", find: q }] }),
+		error => /Ambiguous: 2 elements match/.test(error.message));
+	assert.equal(called("axPerform").length, 0, "neither duplicate was pressed");
+});
+
+test("input to a window drops its cached refs", async () => {
+	const cached = async () => /cache: (\w+)/.exec((await call("ax_find", { target: "9", title: "Add", cache: true })).content[1].resource.text)[1];
+	await cached();
+	assert.equal(await cached(), "cache");
+	await call("element_press", { ref: "e2" });
+	assert.equal(await cached(), "search", "the press may have changed the window, so the ref is searched again");
 });
 
 test("run_sequence stops before a consequential press without approval", async () => {
@@ -470,6 +490,33 @@ test("run_sequence stops on Escape between steps", async () => {
 		return true;
 	});
 	assert.equal(called("axPerform").length, 1);
+});
+
+test("Escape refuses every input call that was already queued, then lets new calls run", async () => {
+	let first = true;
+	impl.axPerform = async () => {
+		if (first) { first = false; await sleep(50); impl.escapeStops = 1; }
+	};
+	const queued = [call("element_press", { ref: "e2" }), call("element_press", { ref: "e2" }), call("element_press", { ref: "e2" })];
+	const settled = await Promise.allSettled(queued);
+	assert.equal(settled[0].status, "fulfilled");
+	assert.match(settled[1].reason.message, /^UserStopped: the user pressed Escape/);
+	assert.match(settled[2].reason.message, /^UserStopped: the user pressed Escape while element_press was waiting in the queue; nothing was sent/);
+	assert.equal(called("axPerform").length, 1, "nothing queued behind the Escape went out");
+	await call("element_press", { ref: "e2" });
+	assert.equal(called("axPerform").length, 2, "a call made after the stop was reported runs normally");
+});
+
+test("a cancel during a stuck before-input audit replies at once and sends nothing", async () => {
+	impl.capture = () => new Promise(() => {}); // the target stops answering capture
+	const id = "audit-cancel";
+	const reply = call("element_press", { ref: "e2" }, id);
+	await sleep(100);
+	const t0 = performance.now();
+	cancelRequest(id);
+	await assert.rejects(reply, /^Error: Cancelled: element_press was cancelled before it started; nothing was sent/);
+	assert.ok(performance.now() - t0 < 100, `replied in ${(performance.now() - t0).toFixed(0)} ms`);
+	assert.equal(called("axPerform").length, 0);
 });
 
 test("gesture places a clock ring with labels in one call", async () => {

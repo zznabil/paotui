@@ -1,0 +1,62 @@
+{
+ "when": "2026-12-15T11:53:36.779Z",
+ "hangMs": 25000,
+ "modelCalls": 0,
+ "scope": "background accessibility and capture only; no foreground input",
+ "before": {
+  "find": 104.5
+ },
+ "live": {
+  "started": {
+   "ws": 268.5,
+   "processes": 3,
+   "handles": 2081
+  }
+ },
+ "cancelledSequence": {
+  "replyMs": 1.6,
+  "isError": true,
+  "text": "Cancelled: run_sequence was cancelled before it started; nothing was sent"
+ },
+ "healthyFindAfterCancel": {
+  "ms": 24.1
+ },
+ "hungPress": {
+  "ms": 2030.1,
+  "error": "WindowUnavailable: window 8390532 is not responding: its UI thread did not answer within 500 ms, so nothing was read or sent. Wait until the app responds, then retry"
+ },
+ "hungFind": {
+  "ms": 518.3,
+  "error": "WindowUnavailable: window 8390532 is not responding: its UI thread did not answer within 500 ms, so nothing was read. Wait until the app responds, then retry"
+ },
+ "listWindowsDuringHang": {
+  "ms": 3.7
+ },
+ "healthyFindAfter": {
+  "ms": 18.6
+ },
+ "healthyLiveFrame": {
+  "ms": 1007.9,
+  "error": "StaleFrame: no frame of window 7801494 was confirmed within 1000 ms of the request; older pixels were not returned"
+ },
+ "liveStopMs": 311.8,
+ "afterStop": {
+  "ws": 151.7,
+  "processes": 2,
+  "handles": 591
+ },
+ "baseline": {
+  "ws": 149.7,
+  "processes": 2,
+  "handles": 587
+ },
+ "recoveredAfterMs": 24538,
+ "hungFinalState": "awake Actions 0",
+ "healthyFinalState": "ready Actions 0",
+ "lateDelivery": false,
+ "findAfterRecovery": {
+  "ms": 19.4,
+  "found": 1
+ },
+ "foregroundUnchanged": true
+}

@@ -69,6 +69,11 @@ function tool(name, title, description, inputSchema, annotations, run) {
 
 // ---------- session ----------
 let escapeSeen;
+// Calls are numbered as they arrive. When an Escape is acknowledged, every input call
+// that arrived before that point is refused: the user stopped all of it, not one call.
+let callSeq = 0;
+let escapeFence = 0;
+const fenceEscape = () => { escapeFence = callSeq; };
 let queue = Promise.resolve();
 /** Calls queued or running, by request id, so a client cancel reaches the right one. */
 const calls = new Map();
@@ -247,7 +252,10 @@ function valueText(value) {
 function checkEscape(s, writeStarted = false, acknowledge = true) {
 	const stops = s.escapeStops;
 	if (stops > escapeSeen) {
-		if (acknowledge) escapeSeen = stops;
+		if (acknowledge) {
+			escapeSeen = stops;
+			fenceEscape();
+		}
 		throw new Error(
 			"UserStopped: the user pressed Escape to stop computer input. " +
 			(writeStarted ? "The value write may have applied. " : "Nothing was sent. ") +
@@ -1643,15 +1651,18 @@ const centre = n => ({ x: Math.round(n.x + n.width / 2), y: Math.round(n.y + n.h
 const lookupQuery = f => pick(f, ["role", "title", "value", "exact", "within"]);
 
 /**
- * Resolve a query to one element: a validated cache hit, a scoped reacquisition
- * at the old position, or a full search. Returns { node, via, ms, count } or
- * { node: undefined, ambiguous } with the candidates.
+ * Resolve a query to one element. By default this is a full search: only it can
+ * show that no second match (a duplicate target) or better-ranked match appeared
+ * since an earlier lookup, and UI Automation offers no change signal that proves
+ * a tree unchanged. With reuse (ax_find cache: true, an explicit opt-in) it tries
+ * a validated cache hit, then a scoped reacquisition at the old position, before
+ * searching. Returns { node, via, ms, count } or { node: undefined, ambiguous }.
  */
-async function resolveElement(ctx, s, target, query, { nth, whole = false } = {}) {
+async function resolveElement(ctx, s, target, query, { nth, whole = false, reuse = false } = {}) {
 	const t0 = performance.now();
 	const q = lookupQuery(query);
 	const watcher = liveHub.get(target);
-	const entry = nth === undefined ? axCache.get(target, q) : undefined;
+	const entry = reuse && nth === undefined ? axCache.get(target, q) : undefined;
 	if (entry) {
 		const sameEpoch = watcher ? entry.epoch === watcher.epoch : sameWindow(entry.window, await windowRow(ctx, target));
 		if (sameEpoch) {
@@ -2357,7 +2368,7 @@ const TOOLS = [
 				exact: bool("Only elements whose whole title/value equals the given text (case-insensitive, trimmed)."),
 				limit: int("Max results."),
 				within: str("Ref of a container (from ax_tree/ax_find) to search instead of the whole window. Much faster in big windows: cost grows with the container's size, not the window's."),
-				cache: bool("Reuse the ref of an earlier unique match of the same query after checking that it still matches with the same bounds in the same window (default false). On a miss it looks at the old position, then searches the whole window. Queries with several matches are never cached."),
+				cache: bool("Reuse the ref of an earlier unique match of the same query after checking that it still matches with the same bounds in the same window (default false). On a miss it looks at the old position, then searches the whole window. Queries with several matches are never cached, and input to the window drops its cached refs. A reused reply does not show a second match that appeared elsewhere since; omit cache when that matters."),
 			},
 			["target"],
 		),
@@ -2366,7 +2377,7 @@ const TOOLS = [
 			const s = await getSession(ctx);
 			if (a.cache && !isScreen(a.target) && !(a.limit <= 0)) {
 				// Same reply as an uncached ax_find; only a single-element reply is cached and reused.
-				const hit = await resolveElement(ctx, s, String(a.target), a, { whole: true });
+				const hit = await resolveElement(ctx, s, String(a.target), a, { whole: true, reuse: true });
 				const nodes = hit.list ?? (hit.node ? [hit.node] : []);
 				if (nodes.some(n => n.role === "textfield")) warmValueWatcher();
 				return [json(nodes), hint(`cache: ${hit.via} in ${hit.ms.toFixed(1)} ms`)];
@@ -2928,7 +2939,7 @@ const TOOLS = [
 	tool(
 		"run_sequence",
 		"Run guarded sequence",
-		'Run up to 50 local steps on one window in a single call, with a receipt per step. Before each step it checks Escape, cancellation, the window and its process, and that the user did not move to another app. It resolves elements by query (cached refs, checked again before use), waits for real UI changes instead of fixed sleeps, checks postconditions and stops at the first divergence. Completed steps are never repeated. Actions: focus, set_value, type, press, click, keys, verify, wait. A press or click on a control named like Send, Submit, Delete, Pay or Confirm stops with ApprovalRequired unless the step has approved: true, which you may set only when the user authorised that exact action.',
+		'Run up to 50 local steps on one window in a single call, with a receipt per step. Before each step it checks Escape, cancellation, the window and its process, and that the user did not move to another app. It resolves each element by a fresh search of the window (or a within container), so a duplicate stops the step as Ambiguous; it waits for real UI changes instead of fixed sleeps, checks postconditions and stops at the first divergence. Completed steps are never repeated. Actions: focus, set_value, type, press, click, keys, verify, wait. A press or click on a control named like Send, Submit, Delete, Pay or Confirm stops with ApprovalRequired unless the step has approved: true, which you may set only when the user authorised that exact action.',
 		obj({
 			target: str("Window id from list_windows."),
 			steps: {
@@ -3155,6 +3166,7 @@ async function execute(entry, name, args, call) {
 			if (recycleWrite) note = recycle(ctx);
 			if (/^UserStopped:/.test(message)) {
 				if (writer.escapeStops > escapeSeen) escapeSeen = writer.escapeStops;
+				fenceEscape();
 				throw error;
 			}
 			checkEscape(writer, !!ctx.valueWriteStarted);
@@ -3195,8 +3207,10 @@ async function execute(entry, name, args, call) {
 		clearTimeout(timer);
 		clearTimeout(graceTimer);
 		call.active = false;
+		// Late cancels (during the after-input audit) end the capture rather than wait for it.
 		call.abort = () => {
 			call.cancelled = true;
+			call.skipAudit?.();
 		};
 	}
 }
@@ -3206,6 +3220,8 @@ async function executeWithAudit(entry, name, rawArgs, call) {
 	validate(entry.def.inputSchema, rawArgs ?? {});
 	const args = normalise(name, rawArgs);
 	if (!inputActions.has(name)) return execute(entry, name, args, call);
+	if (call.seq <= escapeFence)
+		throw new Error(`UserStopped: the user pressed Escape while ${name} was waiting in the queue; nothing was sent. Stop using the computer, tell the user what you did and what remains, and continue only if they ask.`);
 	await getNative();
 	const target = name === "open_application" ? "desktop" : args.target ?? args.id ?? refTargets.get(args.ref);
 	const audit = new InputAudit(() => openSession("audit", 750), () => dropSession("audit", 0));
@@ -3221,8 +3237,17 @@ async function executeWithAudit(entry, name, rawArgs, call) {
 	try { result = await execute(entry, name, args, call); }
 	catch (error) { failure = error; }
 	finally { release(); }
+	if (/^UserStopped:/.test(failure?.message ?? "")) {
+		// This reply already tells the agent to stop: acknowledge the Escape and refuse what queued behind it.
+		const stops = call.context?.mainSession?.escapeStops;
+		if (Number.isFinite(stops) && stops > (escapeSeen ?? 0)) escapeSeen = stops;
+		fenceEscape();
+	}
 	// Live frames confirmed before this point no longer count as fresh for the target.
 	liveHub.noteInput(liveTarget);
+	// Input can add, remove or rename controls: refs cached for the window are no longer trusted.
+	if (liveTarget) axCache.invalidate(liveTarget);
+	else axCache.clear();
 	const warnings = call.context?.verificationWarnings ?? [];
 	warnings.push(...(call.context?.mainSession?.verificationWarnings ?? []));
 	const report = failure ? { content: [], structuredContent: failure.structured } : result;
@@ -3242,10 +3267,13 @@ export function callTool(name, args, { requestId }) {
 	const unqueued = UNQUEUED.has(name);
 	const key = requestId ?? Symbol(name);
 	const call = {
+		seq: ++callSeq,
 		unqueued,
 		cancelled: false,
+		// Early cancels (queued, or during the before-input audit) end the capture rather than wait for it.
 		abort: () => {
 			call.cancelled = true;
+			call.skipAudit?.();
 		},
 	};
 	calls.set(key, call);

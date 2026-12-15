@@ -6,13 +6,15 @@ const frame = { data: Buffer.from("fixture") };
 const result = audit => audit.attach({ content: [{ type: "text", text: "delivered" }] });
 
 test("cancellation releases an in-flight audit without waiting for its capture deadline", async () => {
-	let finish;
-	const audit = new InputAudit(async () => ({ capture: () => new Promise(resolve => { finish = resolve; }) }), () => {});
+	let finish, discarded = 0;
+	const audit = new InputAudit(async () => ({ capture: () => new Promise(resolve => { finish = resolve; }) }), () => { discarded++; });
 	const pending = audit.capture("before", "12");
 	await new Promise(resolve => setImmediate(resolve));
 	audit.skip();
 	await pending;
 	assert.deepEqual(audit.captures, []);
+	await new Promise(resolve => setImmediate(resolve));
+	assert.equal(discarded, 1, "the possibly stuck capture worker is discarded, not left waiting on the app");
 	finish(frame);
 	await new Promise(resolve => setImmediate(resolve));
 	assert.deepEqual(audit.captures, [], "late pixels cannot attach to the cancelled reply");

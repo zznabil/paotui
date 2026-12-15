@@ -61,7 +61,7 @@ npx --offline paotui uninstall omp
 - `fallback` tries background first. If background is unavailable before sending input, it tries real input.
 - `refuse` never takes over and refuses foreground-only calls.
 
-Physical Escape stops takeover. The next input call reports `UserStopped`. Stop and report.
+Physical Escape stops takeover. The next input call reports `UserStopped`, and so does every input call that was already queued behind it; nothing of theirs is sent. Stop and report.
 
 Real input brings the target forward and attempts to restore focus. Keys you type meanwhile can land in the wrong window.
 
@@ -122,12 +122,14 @@ All three are opt-in. Existing tools and their replies are unchanged. [Measureme
 | Pixels after an action | `live_frame` (default `fresh: true`) | Returns only pixels confirmed after the last input to that window and at most `maxAgeMs` (default 100) before the call; an older confirmation captures again. Otherwise it fails with `StaleFrame`; it never returns older pixels. An idle window is captured every 500 ms, so the age bound is what catches a small change the app makes by itself. |
 | Only what changed | `live_frame` with `sinceSeq` | A crop of the changed tiles when exactly one frame passed, else the full frame. `changedWindowRects` are window-frame rectangles. |
 | Input from a live frame | `frame: "window"` with live pixels × `windowScale` | Live frames never replace the screenshot input frame or the before/after audit images. |
-| Repeated lookups | `ax_find` with `cache: true` | Reuses a ref only after reading it again: same role, title, value rules and bounds, same window identity. On a miss it hit-tests the old position, then searches the window. Several matches are never cached. |
-| Several local steps in one call | `run_sequence` | Up to 50 steps with a receipt each. Checks Escape, cancellation, window, process and foreground before each step. Waits on live frames (or a short backoff) for postconditions. Stops at the first divergence and never repeats completed steps. |
+| Repeated lookups | `ax_find` with `cache: true` | Reuses a ref only after reading it again: same role, title, value rules and bounds, same window identity. On a miss it hit-tests the old position, then searches the window. Several matches are never cached, and input to the window drops its cached refs. A reused reply cannot show a second match that appeared elsewhere since; omit `cache` when that matters. |
+| Several local steps in one call | `run_sequence` | Up to 50 steps with a receipt each. Every `find` searches the whole window (or its `within` container), so a duplicate target that appeared since an earlier lookup stops the step as `Ambiguous`. Checks Escape, cancellation, window, process and foreground before each step. Waits on live frames (or a short backoff) for postconditions. Stops at the first divergence and never repeats completed steps. |
 | Drawing, placements, timed keys | `gesture` | `path`, `strokes`, `place` and `keys` in one call. Each step goes out once. Takeover steps hand focus back as single calls do. |
 | Visual feedback beside MCP | `live_start` with `stream: true` | A random-name local named pipe, never a network listener. Clients MUST send the returned token first. Each client holds at most one unsent frame. [Client](../scripts/live-client.mjs) |
 
-**Invalidation:** a move, resize, scale change, title change (navigation), another process behind the same id or a closed window starts a new epoch. It drops cached refs of that window and is listed in `live_frame` `invalidations`.
+**Invalidation:** a move, resize, scale change, title change (navigation), another process behind the same id or a closed window starts a new epoch. It drops cached refs of that window and is listed in `live_frame` `invalidations`. Input to a window also drops its cached refs.
+
+**Windows that stop answering:** before an accessibility read or action on a window or a ref, Paotui checks that the window's UI thread answers within 500 ms. If it does not, the call fails with `WindowUnavailable` and nothing is read or sent, instead of waiting for the app to recover or posting a click that would run later. Retry once the app responds.
 
 **Speculation:** after a window settles, a separate read-only worker reads focus, dialogues of the same process, loading state and up to 16 visible controls (`prepared`). It never sends input. One preparation runs at a time. A read that takes longer than 400 ms is abandoned and its worker replaced.
 

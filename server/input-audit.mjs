@@ -42,7 +42,15 @@ export class InputAudit {
 			}
 		};
 		try {
-			await Promise.race([read(), new Promise(resolve => { this.cancelCapture = resolve; }), new Promise(resolve => {
+			// A cancel ends the wait at once and discards the worker, which may be stuck
+			// on a window that stopped answering: cleanup must not wait for the app.
+			await Promise.race([read(), new Promise(resolve => {
+				this.cancelCapture = () => {
+					expired = true;
+					Promise.resolve().then(() => this.discard()).catch(error => this.warnings.push(`${phase} capture cleanup: ${error?.message ?? error}`));
+					resolve();
+				};
+			}), new Promise(resolve => {
 				timer = setTimeout(() => {
 					expired = true;
 					this.warnings.push(`${phase} capture exceeded ${CAPTURE_MS} ms; capture and display fallback remain unconfirmed.`);
