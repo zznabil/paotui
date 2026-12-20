@@ -1492,7 +1492,9 @@ for (const first of ["A", "B"]) test(`OMP keeps the shared store after owner ${f
 	invoke(["uninstall", "omp"]);
 	const server = path.join(temp, last, "mcp.json");
 	assert.deepEqual(parse(server).mcpServers.paotui.args, [launcher]);
-	assert.equal(parse(path.join(plugins, "node_modules", "paotui", "package.json")).name, "paotui");
+	const installedPackage = parse(path.join(plugins, "node_modules", "paotui", "package.json"));
+	assert.equal(installedPackage.name, "paotui");
+	assert.deepEqual(installedPackage.omp, {});
 	assert.ok(!existsSync(path.join(temp, first, "mcp.json")));
 	env.PI_CODING_AGENT_DIR = path.join(temp, last);
 	invoke(["uninstall", "omp"]);
@@ -1589,6 +1591,6 @@ for (const edited of [false, true]) test(`OMP upgrade ${edited ? "preserves an e
 		invoke(["install", "omp"]);
 		for (const name of names) assert.equal(existsSync(path.join(store, name)), false);
 		assert.deepEqual(parse(configs.omp.file).mcpServers.paotui.args, [launcher]);
-		assert.equal(parse(path.join(store, "package.json")).omp, undefined);
+		assert.equal(parse(path.join(store, "package.json")).omp?.extensions, undefined);
 	}
 });

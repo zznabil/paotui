@@ -19,11 +19,11 @@ async function withBrowser(test) {
 	class Session {
 		capabilities = { backend: "win32", takeover: true };
 		screenState = {};
-		escapeStops = 0;
+		get escapeStops() { return state.escapeStops ?? 0; }
 		setRunDeadline() {}
 		async close() {}
 		async listWindows() {
-			return [{ id: "1", pid: 5, focused: state.front === "1" }, { id: "2", pid: 42, focused: state.front === "2" }];
+			return [{ id: "1", pid: state.targetPid ?? 5, focused: state.front === "1" }, { id: "2", pid: 42, focused: state.front === "2" }];
 		}
 		async click(_target, _x, _y, opts) {
 			state.clickModes.push(opts.takeover);
@@ -50,11 +50,15 @@ async function withBrowser(test) {
 			const target = state.pressTarget ?? "1";
 			if (state.front !== target)
 				throw new Error(`BackgroundUnavailable: window ${target} (Chrome_WidgetWin_1) can take foreground during UI Automation actions; no action was sent; use coordinate input instead`);
+			const failure = state.pressFailure?.();
+			if (failure) throw new Error(failure);
 			state.presses++;
 		}
 		async raiseWindow(id) {
 			if (id === "2" && state.blockRestore) throw new Error("could not restore previous focus");
 			state.activations.push(id);
+			const failure = state.raiseFailure?.(id);
+			if (failure) throw new Error(failure);
 			state.front = id;
 			state.afterRaise?.(id);
 		}
@@ -191,6 +195,83 @@ test("the default takes over for a foreground-only AX press and hands focus back
 		const pressed = await invoke("element_press", { ref: "e1" });
 		assert.match(pressed.content.map(c => c.text).join("\n"), /^press sent on e1[\s\S]*ran in takeover.*focus was handed back/);
 		assert.deepEqual([state.presses, state.front, state.clicks], [1, "2", 0]);
+	});
+});
+
+test("#100 a guarded AX press retries refused activation and delivers exactly once", async t => {
+	const setTimeout = globalThis.setTimeout;
+	t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) =>
+		setTimeout(callback, ms === 250 || ms === 750 ? 0 : ms, ...args));
+	await withBrowser(async state => {
+		let refusals = 2;
+		state.raiseFailure = id => id === "1" && refusals-- > 0
+			? "InputFailed: Windows refused to raise window 1 (foreground lock)" : undefined;
+		const pressed = await invoke("element_press", { ref: "e1" });
+		assert.match(pressed.content.map(c => c.text ?? "").join("\n"), /retry worked/);
+		assert.deepEqual([state.presses, state.front, state.activations], [1, "2", ["1", "1", "1", "2"]]);
+	});
+});
+
+test("#100 a persistent AX foreground refusal stops after three activation attempts", async t => {
+	const setTimeout = globalThis.setTimeout;
+	t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) =>
+		setTimeout(callback, ms === 250 || ms === 750 ? 0 : ms, ...args));
+	await withBrowser(async state => {
+		state.raiseFailure = () => "InputFailed: Windows refused to raise window 1 (foreground lock)";
+		await assert.rejects(invoke("element_press", { ref: "e1" }), /refused it 3 times in a row.*Foreground is currently held by id 2.*Ask the user/);
+		assert.deepEqual([state.presses, state.front, state.activations], [0, "2", ["1", "1", "1"]]);
+	});
+});
+
+test("#100 an uncertain AX delivery is never replayed", async () => {
+	await withBrowser(async state => {
+		state.pressFailure = () => {
+			state.presses++;
+			return "InputFailed: the action may have been sent";
+		};
+		await assert.rejects(invoke("element_press", { ref: "e1" }), /action may have been sent/);
+		assert.deepEqual([state.presses, state.front, state.activations], [1, "2", ["1", "2"]]);
+	});
+});
+
+test("#100 an AX guard naming another window does not retry activation", async () => {
+	await withBrowser(async state => {
+		state.afterRaise = id => { if (id === "1") state.pressTarget = "3"; };
+		await assert.rejects(invoke("element_press", { ref: "e1" }), /Window 3 .*No action was sent/);
+		assert.deepEqual([state.presses, state.front, state.activations], [0, "2", ["1", "2"]]);
+	});
+});
+
+test("#100 a replaced HWND does not receive another activation or AX action", async t => {
+	const setTimeout = globalThis.setTimeout;
+	t.mock.method(globalThis, "setTimeout", (callback, ms, ...args) =>
+		setTimeout(callback, ms === 250 ? 0 : ms, ...args));
+	await withBrowser(async state => {
+		state.raiseFailure = () => {
+			state.targetPid = 6;
+			return "InputFailed: Windows refused to raise window 1 (foreground lock)";
+		};
+		await assert.rejects(invoke("element_press", { ref: "e1" }), /no longer available; no input was sent/);
+		assert.deepEqual([state.presses, state.front, state.activations], [0, "2", ["1"]]);
+	});
+});
+
+test("#100 Escape during AX activation recovery stops further input", async () => {
+	await withBrowser(async state => {
+		state.raiseFailure = () => {
+			state.escapeStops = 1;
+			return "InputFailed: Windows refused to raise window 1 (foreground lock)";
+		};
+		await assert.rejects(invoke("element_press", { ref: "e1" }), /UserStopped: the user pressed Escape/);
+		assert.deepEqual([state.presses, state.front, state.activations], [0, "2", ["1"]]);
+	});
+});
+
+test("#100 an AX permission refusal does not trigger activation retries", async () => {
+	await withBrowser(async state => {
+		state.raiseFailure = () => "PermissionDenied: restricted target";
+		await assert.rejects(invoke("element_press", { ref: "e1" }), /PermissionDenied: restricted target/);
+		assert.deepEqual([state.presses, state.front, state.activations], [0, "2", ["1"]]);
 	});
 });
 

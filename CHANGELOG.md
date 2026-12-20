@@ -4,6 +4,13 @@ All notable changes to this plugin. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+## [0.15.1]
+
+### Fixed
+
+- Retry foreground-only accessibility actions after Windows refuses activation, but only when the native guard confirms that the same window's action was not sent. Stop after three attempts, preserve Escape cancellation and never replay uncertain delivery. [Issue #100](https://github.com/zznabil/paotui/issues/100)
+- Include OMP plugin metadata so user-level installs remain discoverable without manual manifest edits.
+
 ## [0.15.0]
 
 ### Changed
