@@ -422,7 +422,7 @@ function retireTakeoverRule(plan, file) {
 
 function ompPackageFiles(ctx) {
 	return [
-		["package.json", json({ ...manifest(ctx), private: true })],
+		["package.json", json({ ...manifest(ctx), private: true, omp: {} })],
 		[path.join("skills", "paotui", "SKILL.md"), skill(ctx.guidance)],
 		...ompRules.map(rule => {
 			const file = `${rule}.md`;

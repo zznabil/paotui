@@ -64,7 +64,8 @@ jobs:
           agy_archive="$agy_dir/agy.zip"
           curl -fsSL --retry 3 "https://github.com/google-antigravity/antigravity-cli/releases/download/$AGY_VERSION/agy_cli_windows_x64.zip" -o "$agy_archive"
           printf '%s  %s\n' "$AGY_SHA256" "$agy_archive" | sha256sum --check
-          unzip -q "$agy_archive" antigravity.exe -d "$agy_dir"
+          bsdtar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
+          "$bsdtar" -xf "$agy_archive" -C "$agy_dir" antigravity.exe
           mv "$agy_dir/antigravity.exe" "$agy_dir/agy.exe"
           agy_version="$("$agy_dir/agy.exe" --version)"
           echo "Antigravity CLI $agy_version"

@@ -896,12 +896,20 @@ async function guardedAx(ctx, s, action) {
 		const owner = windows?.find(w => String(w.id) === target);
 		if (owner?.pid === undefined) throw error;
 		const window = { probe, target, owner };
-		const send = () => withExactWindow(ctx, s, "the UI Automation window", window, true, () => {
-			checkInputReady(ctx, s);
-			return action();
-		}, focus => { ctx.axTakeover = focus; });
+		const send = async () => {
+			try {
+				return await withExactWindow(ctx, s, "the UI Automation window", window, true, () => {
+					checkInputReady(ctx, s);
+					return action();
+				}, focus => { ctx.axTakeover = focus; });
+			} catch (retry) {
+				// Only this exact native guard proves the same window's action was not dispatched.
+				if (AX_FOREGROUND_REFUSED.exec(retry?.message ?? "")?.[1] !== target) throw retry;
+				throw new Error(`InputFailed: Windows refused to activate the exact target window ${target}; no input was sent`, { cause: retry });
+			}
+		};
 		try {
-			return await sendActivating(s, send);
+			return await sendActivating(s, send, undefined, ctx.verificationWarnings);
 		} catch (retry) {
 			const msg = retry?.message ?? String(retry);
 			if (ACTIVATE_REFUSED.test(msg))
